@@ -52,10 +52,13 @@ import { setCurrentSong, usePlaybackStore } from '../../../stores/usePlaybackSto
 // it from a play of that same song, so it takes `startRestore()` at that moment and asks the answer
 // after each wait: no, once a song was asked for again, or once the plays in flight were dropped.
 
-/** The key, for reading only. `usePlaybackRuntimeRefs` hands this out as `currentSongRef`. */
+/** The key, for reading only. `usePlaybackRuntimeRefs` hands this out as `currentSongRef`, and `useTvVoicePlay` reads it directly. */
 export type AskedSongKeyRef = { readonly current: string | null };
 
 let askedSongKey: string | null = null;
+
+/** A live read of the key of the song last asked for, without keeping a second mutable copy. */
+export const useAskedSongKeyRef = (): AskedSongKeyRef => askedSongKeyRef;
 
 export const askedSongKeyRef: AskedSongKeyRef = {
     get current() {
