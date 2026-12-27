@@ -171,11 +171,7 @@ public class FoliaMusicWidgetProvider extends AppWidgetProvider {
     }
 
     private static PendingIntent buildOpenPlayerIntent(Context context, int appWidgetId, String launchTarget) {
-        String resolvedTarget = FoliaWidgetStore.resolveConcreteLaunchTarget(context, launchTarget);
-        Class<?> targetClass = "car".equals(resolvedTarget)
-            ? CarActivity.class
-            : "tv".equals(resolvedTarget) ? TvActivity.class : MainActivity.class;
-        Intent intent = new Intent(context, targetClass)
+        Intent intent = new Intent(context, CarActivity.class)
             .setAction(ACTION_OPEN_PLAYER)
             .putExtra(EXTRA_OPEN_PLAYER, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);

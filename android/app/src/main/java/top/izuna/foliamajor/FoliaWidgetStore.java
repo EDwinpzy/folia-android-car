@@ -445,13 +445,7 @@ final class FoliaWidgetStore {
     }
 
     static String resolveConcreteLaunchTarget(Context context, String rawTarget) {
-        if ("car".equals(rawTarget) || "tv".equals(rawTarget) || "phone".equals(rawTarget)) {
-            return rawTarget;
-        }
-        if (context == null) return "phone";
-        if (EntryActivity.isAutomotiveSurface(context)) return "car";
-        if (EntryActivity.isTelevisionSurface(context)) return "tv";
-        return "phone";
+        return "car";
     }
 
     private static List<LyricLine> parseLines(String rawJson) {
