@@ -414,13 +414,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     }
 
     private Class<?> activityClassForTarget(String target) {
-        if ("car".equals(target)) return CarActivity.class;
-        if ("tv".equals(target)) return TvActivity.class;
-        if (EntryActivity.isAutomotiveSurface(this)) return CarActivity.class;
-        if (EntryActivity.isTelevisionSurface(this)) {
-            return TvActivity.class;
-        }
-        return MainActivity.class;
+        return CarActivity.class;
     }
 
     private PendingIntent buildSessionActivityIntent() {

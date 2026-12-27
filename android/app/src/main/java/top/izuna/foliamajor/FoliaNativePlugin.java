@@ -358,11 +358,8 @@ public class FoliaNativePlugin extends Plugin {
     }
 
     private static void launchSurfaceForWidget(Context context, String targetSurface) {
-        Class<?> targetClass = "car".equals(targetSurface)
-            ? CarActivity.class
-            : "tv".equals(targetSurface) ? TvActivity.class : MainActivity.class;
         try {
-            Intent launch = new Intent(context, targetClass)
+            Intent launch = new Intent(context, CarActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             context.startActivity(launch);
         } catch (Exception error) {
