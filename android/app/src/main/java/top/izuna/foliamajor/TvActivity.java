@@ -56,7 +56,7 @@ public class TvActivity extends MainActivity {
      */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getKeyCode() != KeyEvent.KEYCODE_MENU || !"/tv.html".equals(getStartPath())) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_MENU) {
             return super.dispatchKeyEvent(event);
         }
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
@@ -78,10 +78,14 @@ public class TvActivity extends MainActivity {
         postFocusWebView(250);
     }
 
+    protected boolean shouldLockLandscapeOrientation() {
+        return true;
+    }
+
     @Override
     public void onResume() {
         super.onResume();
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        applyRequestedOrientation();
         enterTvMode();
         focusWebView();
         postFocusWebView(250);
@@ -112,8 +116,14 @@ public class TvActivity extends MainActivity {
     }
 
     /** TV pages always own the whole panel; the phone adaptive-layout preference is ignored here. */
+    private void applyRequestedOrientation() {
+        setRequestedOrientation(shouldLockLandscapeOrientation()
+            ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+    }
+
     private void enterTvMode() {
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        applyRequestedOrientation();
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);
         window.setStatusBarColor(Color.TRANSPARENT);

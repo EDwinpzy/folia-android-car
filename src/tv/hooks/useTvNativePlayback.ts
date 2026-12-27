@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TvPlayerModel } from '../model/tvTypes';
+import { useTvWidgetMediaActions } from './useTvWidgetBridge';
 import {
     buildTvNativePlaybackIdentity,
     buildTvNativePlaybackPayload,
@@ -38,6 +39,7 @@ export const useTvNativePlayback = (
     const {
         audioRef,
         currentSong,
+        lyrics,
         queue,
         status,
         duration,
@@ -86,6 +88,7 @@ export const useTvNativePlayback = (
             positionSeconds,
             durationSeconds: duration,
             launchTarget: launchTarget === 'car' ? 'car' : 'tv',
+            lyrics,
         });
 
         if (!payload) {
@@ -109,6 +112,7 @@ export const useTvNativePlayback = (
         duration,
         foregroundRevision,
         launchTarget,
+        lyrics,
         plugin,
         positionRevision,
         queue,
@@ -239,6 +243,8 @@ export const useTvNativePlayback = (
             return false;
         }
     }, [pause, plugin]);
+
+    useTvWidgetMediaActions(player, plugin, launchTarget);
 
     return {
         available: Boolean(plugin),

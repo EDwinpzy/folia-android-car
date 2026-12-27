@@ -33,6 +33,7 @@ import { useTvPerformanceProfile } from './hooks/useTvPerformanceProfile';
 import { useTvPlayer } from './hooks/useTvPlayer';
 import { useTvRemote } from './hooks/useTvRemote';
 import { useTvVoicePlay } from './hooks/useTvVoicePlay';
+import { useTvWidgetOpenPlayer } from './hooks/useTvWidgetBridge';
 import { getPlaybackSongKey } from '../utils/appPlaybackGuards';
 import { clickFocusedTvElement } from './input/focusDom';
 import { isTvDirection, type TvRemoteAction } from './input/tvKeys';
@@ -300,7 +301,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             return true;
         }
 
-        if (!isCar && route.page === 'player' && action === 'menu') {
+        if (route.page === 'player' && action === 'menu') {
             cancelPendingChromeReveal();
             trackSkipGestureRef.current.clear();
             if (route.overlay !== 'queue') console.info('[TV Player] Menu opened queue');
@@ -408,6 +409,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         }
         setRoute(current => ({ ...current, page: 'player', overlay: isCar ? 'controls' : null }));
     }, [isCar]);
+
+    useTvWidgetOpenPlayer(openPlayer);
 
     const openCarQueue = useCallback(() => {
         cancelRadioPlayback();

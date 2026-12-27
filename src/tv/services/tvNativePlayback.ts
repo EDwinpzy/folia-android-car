@@ -1,7 +1,8 @@
 // src/tv/services/tvNativePlayback.ts
 
 import { getSongAlbumLabel, getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
-import type { SongResult } from '../../types';
+import type { LyricData, SongResult } from '../../types';
+import { buildWidgetLyricLines, type WidgetLyricLine } from '../../utils/lyrics/widgetLyricLines';
 import { getPlaybackSongKey } from '../../utils/appPlaybackGuards';
 import type { TvPlaybackStatus } from '../model/tvTypes';
 import { resolveTvSongCoverUrl } from './tvPlaybackSource';
@@ -40,6 +41,7 @@ export type TvNativePlaybackPayload = {
     duration: number;
     launchTarget: TvNativePlaybackLaunchTarget;
     queue: TvNativePlaybackQueueItem[];
+    lyricLines: WidgetLyricLine[];
     requestNotificationPermission: false;
 };
 
@@ -47,6 +49,8 @@ export type TvNativePlaybackPlugin = {
     updatePlaybackState: (payload: TvNativePlaybackPayload) => Promise<unknown>;
     clearPlaybackState: () => Promise<unknown>;
     consumeQueuePlayRequest?: () => Promise<{ index?: number } | undefined>;
+    consumeWidgetMediaActions?: () => Promise<{ actions?: string[] } | undefined>;
+    consumeOpenPlayerRequest?: () => Promise<{ open?: boolean } | undefined>;
     moveTaskToBack?: () => Promise<unknown>;
     exitApp?: () => Promise<unknown>;
     addListener: (
@@ -119,6 +123,7 @@ export const buildTvNativePlaybackPayload = ({
     positionSeconds,
     durationSeconds,
     launchTarget = 'tv',
+    lyrics = null,
 }: {
     song: SongResult | null;
     queue?: SongResult[];
@@ -126,6 +131,7 @@ export const buildTvNativePlaybackPayload = ({
     positionSeconds: number;
     durationSeconds: number;
     launchTarget?: TvNativePlaybackLaunchTarget;
+    lyrics?: LyricData | null;
 }): TvNativePlaybackPayload | null => {
     if (!song) return null;
     const duration = Number.isFinite(durationSeconds) ? Math.max(0, durationSeconds) : 0;
@@ -149,6 +155,7 @@ export const buildTvNativePlaybackPayload = ({
             songKey: getPlaybackSongKey(queueSong),
             duration: Math.max(0, Math.round(queueSong.durationMs ?? 0)),
         })),
+        lyricLines: buildWidgetLyricLines(lyrics),
         requestNotificationPermission: false,
     };
 };
@@ -166,6 +173,7 @@ export const buildTvNativePlaybackIdentity = (payload: TvNativePlaybackPayload):
         payload.duration,
         payload.launchTarget,
         payload.queue,
+        payload.lyricLines,
     ])
 );
 

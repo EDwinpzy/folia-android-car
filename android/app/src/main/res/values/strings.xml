@@ -1,7 +1,17 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Music</string>
     <string name="title_activity_main">Music</string>
     <string name="package_name">top.izuna.foliamajor</string>
     <string name="custom_url_scheme">top.izuna.foliamajor</string>
+    <string name="widget_music_name">Folia Music</string>
+    <string name="widget_music_description">Album art, lyrics and playback controls on your home screen</string>
+    <string name="widget_music_empty_title">Folia Music</string>
+    <string name="widget_music_empty_hint">Tap to open player</string>
+    <string name="widget_music_default_artist">Lyrics Reimagined</string>
+    <string name="widget_music_lyric_placeholder">Sing along with Folia</string>
+    <string name="widget_action_play">Play</string>
+    <string name="widget_action_pause">Pause</string>
+    <string name="widget_action_previous">Previous track</string>
+    <string name="widget_action_next">Next track</string>
 </resources>

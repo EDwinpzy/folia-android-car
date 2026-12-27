@@ -75,6 +75,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     private WifiManager.WifiLock wifiLock;
     private static volatile String powerDiagnostic = "inactive";
     private static final long SERVICE_HEARTBEAT_INTERVAL_MS = 10_000L;
+    private static final long WIDGET_REFRESH_INTERVAL_MS = 1_000L;
     /**
      * `service-start` 的重复记录间隔。前台服务每次收到播放状态推送都会走一遍 `onStartCommand`，
      * 崩溃历史只留 20 条，不节流的话这些重复记录会把真正的退出原因挤掉。
@@ -84,6 +85,16 @@ public class FoliaPlaybackService extends MediaBrowserService {
     private volatile long lastServiceStartRecordAt = 0L;
     private volatile boolean lastServiceStartPlaying = false;
     private volatile String lastServiceStartSongKey = "";
+    private final Runnable widgetRefreshRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!running || !cachedPlaying) return;
+            if (FoliaMusicWidgetProvider.hasPlacedWidgets(FoliaPlaybackService.this)) {
+                FoliaWidgetStore.refreshAllWidgetsIfChanged(FoliaPlaybackService.this);
+            }
+            mainHandler.postDelayed(this, WIDGET_REFRESH_INTERVAL_MS);
+        }
+    };
     private final Runnable serviceHeartbeatRunnable = new Runnable() {
         @Override
         public void run() {
@@ -192,7 +203,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
         if (mediaSession != null) mediaSession.setSessionActivity(buildSessionActivityIntent());
         String queueJson = intent.getStringExtra("queue");
         if (queueJson != null) updateBrowseQueue(queueJson);
-        cachedPlaying = intent.getBooleanExtra("playing", false);
+        boolean isRedelivery = (flags & START_FLAG_REDELIVERY) != 0;
+        cachedPlaying = !isRedelivery && intent.getBooleanExtra("playing", false);
         cachedPositionMs = intent.getLongExtra("position", 0);
         cachedDurationMs = intent.getLongExtra("duration", 0);
         if (cachedTitle == null) cachedTitle = "";
@@ -208,6 +220,12 @@ public class FoliaPlaybackService extends MediaBrowserService {
             appliedArtworkUrl = "";
             appliedArtworkBitmap = null;
             retainedArtwork = null;
+        }
+        if (isRedelivery) {
+            FoliaWidgetStore.setPausedFromService(this, false);
+            FoliaWidgetStore.refreshAllWidgetsIfChanged(this);
+        } else {
+            syncWidgetPlayback(intent.getStringExtra("widgetLyricLines"));
         }
         if (!currentArtworkUrl.equals(lastRequestedCoverUrl)) {
             lastRequestedCoverUrl = currentArtworkUrl;
@@ -229,6 +247,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
         String requestedCover = currentArtworkUrl;
         loadArtwork(requestedCover, bitmap -> {
             if (!requestedCover.equals(currentArtworkUrl)) return;
+            if (bitmap != null) FoliaWidgetStore.saveCoverAsync(this, requestedCover, bitmap);
             mediaSession.setMetadata(buildMetadata(cachedTitle, cachedArtist, cachedAlbum, cachedDurationMs, bitmap, cachedCoverUrl, cachedSongKey));
             FoliaNativePlugin.notePlaybackArtworkApplied(bitmap != null);
             NotificationManager manager = getSystemService(NotificationManager.class);
@@ -766,11 +785,53 @@ public class FoliaPlaybackService extends MediaBrowserService {
         }
     }
 
+    private void syncWidgetPlayback(String widgetLyricLines) {
+        if (cachedTitle.trim().isEmpty()) return;
+        FoliaWidgetStore.savePlayback(
+            this,
+            cachedTitle,
+            cachedArtist,
+            cachedAlbum,
+            cachedSongKey,
+            currentArtworkUrl,
+            cachedPlaying,
+            cachedPositionMs,
+            cachedDurationMs,
+            cachedLaunchTarget
+        );
+        if (widgetLyricLines != null && !cachedSongKey.isEmpty()) {
+            FoliaWidgetStore.saveLyrics(this, cachedSongKey, widgetLyricLines);
+        }
+        if (retainedArtworkAvailableForWidget()) {
+            FoliaWidgetStore.saveCoverAsync(this, currentArtworkUrl, appliedArtworkBitmap);
+        }
+        scheduleWidgetRefresh();
+        if (FoliaMusicWidgetProvider.hasPlacedWidgets(this)) {
+            FoliaWidgetStore.refreshAllWidgetsIfChanged(this);
+        }
+    }
+
+    private boolean retainedArtworkAvailableForWidget() {
+        return !currentArtworkUrl.isEmpty()
+            && currentArtworkUrl.equals(appliedArtworkUrl)
+            && appliedArtworkBitmap != null;
+    }
+
+    private void scheduleWidgetRefresh() {
+        mainHandler.removeCallbacks(widgetRefreshRunnable);
+        if (cachedPlaying) {
+            mainHandler.postDelayed(widgetRefreshRunnable, WIDGET_REFRESH_INTERVAL_MS);
+        }
+    }
+
     @Override
     public void onDestroy() {
         recordServiceLifecycle("service-destroy", "Foreground playback service destroyed");
         running = false;
         mainHandler.removeCallbacks(serviceHeartbeatRunnable);
+        mainHandler.removeCallbacks(widgetRefreshRunnable);
+        FoliaWidgetStore.setPausedFromService(this, true);
+        FoliaWidgetStore.refreshAllWidgetsIfChanged(this);
         updatePlaybackLocks(false);
         artworkExecutor.shutdownNow();
         if (mediaSession != null) {

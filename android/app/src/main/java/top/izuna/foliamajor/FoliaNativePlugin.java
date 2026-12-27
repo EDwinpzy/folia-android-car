@@ -52,6 +52,7 @@ import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -60,6 +61,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.CountDownLatch;
@@ -93,6 +95,7 @@ import okhttp3.ResponseBody;
 )
 public class FoliaNativePlugin extends Plugin {
     private static volatile FoliaNativePlugin instance;
+    private static final ConcurrentHashMap<String, FoliaNativePlugin> activePlugins = new ConcurrentHashMap<>();
     private static final Object VOICE_PLAY_LOCK = new Object();
     private static final Object QUEUE_PLAY_LOCK = new Object();
     private static final long VOICE_PLAY_REQUEST_TTL_MS = 120_000L;
@@ -103,6 +106,12 @@ public class FoliaNativePlugin extends Plugin {
     private static long pendingVoicePlayAt;
     private static int pendingQueuePlayIndex = -1;
     private static long pendingQueuePlayAt;
+    private static final Object WIDGET_ACTION_LOCK = new Object();
+    private static final Object WIDGET_OPEN_LOCK = new Object();
+    private static final int MAX_WIDGET_MEDIA_ACTIONS = 8;
+    private static final Map<String, ArrayList<String>> pendingWidgetMediaActionsBySurface = new HashMap<>();
+    private static final Map<String, ArrayList<Long>> pendingWidgetMediaActionTimesBySurface = new HashMap<>();
+    private static final Map<String, Long> pendingOpenPlayerRequestAtBySurface = new HashMap<>();
     private static volatile String playbackArtworkCover = "";
     private static volatile String playbackArtworkStatus = "none";
     private static volatile String playbackArtworkDetail = "";
@@ -134,13 +143,28 @@ public class FoliaNativePlugin extends Plugin {
     @Override
     public void load() {
         instance = this;
+        String surface = surfaceForActivity(getActivity());
+        if (!"auto".equals(surface)) {
+            activePlugins.put(surface, this);
+        }
     }
 
     @Override
     protected void handleOnDestroy() {
         httpExecutor.shutdownNow();
         if (instance == this) instance = null;
+        String surface = surfaceForActivity(getActivity());
+        if (!"auto".equals(surface)) {
+            activePlugins.remove(surface, this);
+        }
         super.handleOnDestroy();
+    }
+
+    static String surfaceForActivity(Activity activity) {
+        if (activity instanceof CarActivity) return "car";
+        if (activity instanceof TvActivity) return "tv";
+        if (activity != null) return "phone";
+        return "auto";
     }
 
     static void emitMediaAction(String action) {
@@ -279,6 +303,142 @@ public class FoliaNativePlugin extends Plugin {
         }
         JSObject result = new JSObject();
         if (index >= 0) result.put("index", index);
+        call.resolve(result);
+    }
+
+    /**
+     * Queues a home-widget transport command. When the WebView is not alive yet, starts the saved
+     * surface so its bridge can drain the queued action after restoring the last queue.
+     */
+    static void dispatchWidgetMediaAction(Context context, String action) {
+        if (action == null) return;
+        String normalized = action.trim().toLowerCase(Locale.ROOT);
+        if (!"play".equals(normalized) && !"pause".equals(normalized) && !"toggle".equals(normalized)
+            && !"next".equals(normalized) && !"previous".equals(normalized)
+            && !"stop".equals(normalized)) {
+            return;
+        }
+        String targetSurface = FoliaWidgetStore.resolveConcreteLaunchTarget(context);
+        long now = SystemClock.elapsedRealtime();
+        synchronized (WIDGET_ACTION_LOCK) {
+            ArrayList<String> actions = pendingWidgetMediaActionsBySurface.get(targetSurface);
+            ArrayList<Long> times = pendingWidgetMediaActionTimesBySurface.get(targetSurface);
+            if (actions == null) {
+                actions = new ArrayList<>();
+                times = new ArrayList<>();
+                pendingWidgetMediaActionsBySurface.put(targetSurface, actions);
+                pendingWidgetMediaActionTimesBySurface.put(targetSurface, times);
+            }
+            pruneWidgetMediaActionsLocked(actions, times, now);
+            while (actions.size() >= MAX_WIDGET_MEDIA_ACTIONS) {
+                actions.remove(0);
+                times.remove(0);
+            }
+            actions.add(normalized);
+            times.add(now);
+        }
+
+        FoliaNativePlugin plugin = activePlugins.get(targetSurface);
+        Activity activity = plugin != null ? plugin.getActivity() : null;
+        if (plugin != null && activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
+            final Context appContext = context != null ? context.getApplicationContext() : null;
+            activity.runOnUiThread(() -> {
+                if (plugin.hasListeners("widgetMediaAction")) {
+                    plugin.notifyListeners("widgetMediaAction", new JSObject());
+                } else if (appContext != null) {
+                    launchSurfaceForWidget(appContext, targetSurface);
+                }
+            });
+            return;
+        }
+
+        if (context != null) {
+            launchSurfaceForWidget(context, targetSurface);
+        }
+    }
+
+    private static void launchSurfaceForWidget(Context context, String targetSurface) {
+        Class<?> targetClass = "car".equals(targetSurface)
+            ? CarActivity.class
+            : "tv".equals(targetSurface) ? TvActivity.class : MainActivity.class;
+        try {
+            Intent launch = new Intent(context, targetClass)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            context.startActivity(launch);
+        } catch (Exception error) {
+            Log.w("FoliaNativePlugin", "Unable to launch surface for widget action", error);
+        }
+    }
+
+    private static void pruneWidgetMediaActionsLocked(
+        ArrayList<String> actions,
+        ArrayList<Long> times,
+        long now
+    ) {
+        for (int i = actions.size() - 1; i >= 0; i -= 1) {
+            long age = now - times.get(i);
+            if (age < 0L || age > VOICE_PLAY_REQUEST_TTL_MS) {
+                actions.remove(i);
+                times.remove(i);
+            }
+        }
+    }
+
+    /** Atomically drains widget transport commands so listeners and mount checks never double-run. */
+    @PluginMethod
+    public void consumeWidgetMediaActions(PluginCall call) {
+        JSArray actions = new JSArray();
+        String surface = surfaceForActivity(getActivity());
+        long now = SystemClock.elapsedRealtime();
+        synchronized (WIDGET_ACTION_LOCK) {
+            ArrayList<String> pending = pendingWidgetMediaActionsBySurface.get(surface);
+            ArrayList<Long> times = pendingWidgetMediaActionTimesBySurface.get(surface);
+            if (pending != null && times != null) {
+                pruneWidgetMediaActionsLocked(pending, times, now);
+                for (int i = 0; i < pending.size(); i += 1) {
+                    actions.put(pending.get(i));
+                }
+                pending.clear();
+                times.clear();
+            }
+        }
+        JSObject result = new JSObject();
+        result.put("actions", actions);
+        call.resolve(result);
+    }
+
+    /** Queues a request to reveal the player page after a home-widget body tap. */
+    static void offerOpenPlayerRequest(String targetSurface) {
+        String surface = ("car".equals(targetSurface) || "tv".equals(targetSurface) || "phone".equals(targetSurface))
+            ? targetSurface
+            : "phone";
+        synchronized (WIDGET_OPEN_LOCK) {
+            pendingOpenPlayerRequestAtBySurface.put(surface, SystemClock.elapsedRealtime());
+        }
+        FoliaNativePlugin plugin = activePlugins.get(surface);
+        Activity activity = plugin != null ? plugin.getActivity() : null;
+        if (plugin == null || activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        activity.runOnUiThread(() -> {
+            if (plugin.hasListeners("openPlayerRequest")) {
+                plugin.notifyListeners("openPlayerRequest", new JSObject());
+            }
+        });
+    }
+
+    /** Consumes the queued open-player request once. */
+    @PluginMethod
+    public void consumeOpenPlayerRequest(PluginCall call) {
+        boolean open = false;
+        String surface = surfaceForActivity(getActivity());
+        synchronized (WIDGET_OPEN_LOCK) {
+            Long requestedAt = pendingOpenPlayerRequestAtBySurface.remove(surface);
+            if (requestedAt != null && requestedAt > 0L) {
+                long age = SystemClock.elapsedRealtime() - requestedAt;
+                open = age >= 0L && age <= VOICE_PLAY_REQUEST_TTL_MS;
+            }
+        }
+        JSObject result = new JSObject();
+        result.put("open", open);
         call.resolve(result);
     }
 
@@ -1369,6 +1529,8 @@ public class FoliaNativePlugin extends Plugin {
         intent.putExtra("coverUrl", call.getString("coverUrl", ""));
         intent.putExtra("songKey", call.getString("songKey", ""));
         intent.putExtra("launchTarget", call.getString("launchTarget", "phone"));
+        JSArray lyricLines = call.getArray("lyricLines");
+        intent.putExtra("widgetLyricLines", lyricLines != null ? lyricLines.toString() : "[]");
         String queueJson = call.getString("queue");
         if (queueJson == null) {
             JSArray queueArray = call.getArray("queue");

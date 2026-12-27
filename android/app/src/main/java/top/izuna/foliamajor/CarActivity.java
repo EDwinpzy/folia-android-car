@@ -14,6 +14,12 @@ public class CarActivity extends TvActivity {
         return "/car.html";
     }
 
+    /** Car windows adapt to head-unit split-screen and freeform sizes instead of forcing landscape. */
+    @Override
+    protected boolean shouldLockLandscapeOrientation() {
+        return false;
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

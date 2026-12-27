@@ -45,6 +45,17 @@
         <receiver
             android:name=".PlaybackActionReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".FoliaMusicWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_music_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/folia_music_widget_info" />
+        </receiver>
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
@@ -52,7 +63,11 @@
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
-            android:exported="false" />
+            android:exported="false">
+            <meta-data
+                android:name="android.supports_size_changes"
+                android:value="true" />
+        </activity>
         <activity
             android:name=".TvActivity"
             android:banner="@drawable/tv_banner"
@@ -63,6 +78,9 @@
             android:resizeableActivity="false"
             android:screenOrientation="landscape"
             android:theme="@style/AppTheme.NoActionBarLaunch">
+            <meta-data
+                android:name="android.supports_size_changes"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -75,9 +93,12 @@
             android:exported="true"
             android:label="@string/title_activity_main"
             android:launchMode="singleTask"
-            android:resizeableActivity="false"
-            android:screenOrientation="landscape"
-            android:theme="@style/AppTheme.NoActionBarLaunch" />
+            android:resizeableActivity="true"
+            android:theme="@style/AppTheme.NoActionBarLaunch">
+            <meta-data
+                android:name="android.supports_size_changes"
+                android:value="true" />
+        </activity>
         <activity
             android:name=".EntryActivity"
             android:excludeFromRecents="true"

@@ -3709,7 +3709,7 @@ img {
 .tv-app.is-car .tv-home-page {
     background:
         linear-gradient(180deg, rgba(6, 6, 12, 0.34), rgba(6, 6, 12, 0.9) 88%),
-        radial-gradient(ellipse at 10% -12%, rgba(139, 92, 246, 0.14), transparent 40%);
+        radial-gradient(ellipse at 10% -12%, rgba(255, 82, 110, 0.10), transparent 40%);
 }
 
 .tv-app.is-car .tv-home-page::before,
@@ -3722,10 +3722,9 @@ img {
     transition: none;
 }
 
-.tv-app.is-car [data-tv-focusable="true"]:focus {
-    outline: 4px solid #c4b5fd;
-    outline-offset: -6px;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+.tv-app.is-car:not(.is-touch-input) [data-tv-focusable="true"]:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--tv-accent);
 }
 
 .tv-app.is-car button {
@@ -3776,10 +3775,10 @@ img {
     display: grid;
     place-items: center;
     flex: 0 0 clamp(50px, 5.2vh, 58px);
-    border: 1px solid rgba(196, 181, 253, 0.24);
+    border: 1px solid rgba(255, 82, 110, 0.24);
     border-radius: 16px;
-    background: rgba(167, 139, 250, 0.12);
-    color: #d9ccff;
+    background: rgba(255, 82, 110, 0.12);
+    color: #ff849b;
 }
 
 .tv-car-header-brand > span:last-child {
@@ -3953,8 +3952,8 @@ img {
     width: clamp(76px, 7.8vh, 84px);
     height: clamp(76px, 7.8vh, 84px);
     min-width: clamp(76px, 7.8vh, 84px);
-    border-color: rgba(167, 139, 250, 0.58);
-    background: linear-gradient(145deg, #9f7df8, #7650df);
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.14);
     color: #fff;
 }
 
@@ -3963,13 +3962,12 @@ img {
     height: 33px;
 }
 
-.tv-app.is-car .tv-control-buttons button[data-tv-focusable="true"]:focus {
-    outline: 4px solid #c4b5fd;
-    outline-offset: -6px;
-    border-color: #fff;
-    background: #fff;
-    color: #09090e;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+.tv-app.is-car:not(.is-touch-input) .tv-control-buttons button[data-tv-focusable="true"]:focus {
+    outline: none;
+    border-color: transparent;
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    box-shadow: 0 0 0 2px var(--tv-accent);
 }
 
 .tv-app.is-car .tv-search-field {
@@ -4153,8 +4151,8 @@ img {
 }
 
 .tv-app.is-car.is-touch-input .tv-control-buttons button.is-primary:focus {
-    border-color: rgba(167, 139, 250, 0.58);
-    background: linear-gradient(145deg, #9f7df8, #7650df);
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.14);
     color: #fff;
 }
 

@@ -1642,6 +1642,7 @@ export default function App() {
         toggle: () => togglePlay(),
         next: () => { void handleNextTrack(); },
         previous: () => { void handlePrevTrack(); },
+        openPlayer: navigateToPlayer,
     });
     const {
         isPlayerView,

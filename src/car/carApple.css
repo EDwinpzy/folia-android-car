@@ -70,8 +70,8 @@
 .tv-app.is-car.is-touch-input .tv-control-buttons button:focus,
 .tv-app.is-car.is-touch-input .tv-media-card:focus,
 .tv-app.is-car.is-touch-input .tv-track-row:focus,
-.tv-app.is-car .tv-play-all:focus,
-.tv-app.is-car .tv-play-all:focus-visible,
+.tv-app.is-car.is-touch-input .tv-play-all:focus,
+.tv-app.is-car.is-touch-input .tv-play-all:focus-visible,
 .tv-app.is-car.is-touch-input .car-topbar-actions button:focus {
     outline: none !important;
     box-shadow: none !important;
@@ -959,4 +959,64 @@
         background: #141518 !important;
         border-color: rgba(255, 255, 255, 0.32) !important;
     }
+}
+
+/* D-pad / steering-wheel focus on touch-first car surfaces: unified accent halo, no legacy purple or white-invert. */
+.tv-app.is-car:not(.is-touch-input) [data-tv-focusable="true"]:focus,
+.tv-app.is-car:not(.is-touch-input) button:focus,
+.tv-app.is-car:not(.is-touch-input) input:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-control-buttons button:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-control-buttons button[data-tv-focusable="true"]:focus {
+    outline: none !important;
+    box-shadow: 0 0 0 2px var(--apple-accent), 0 0 22px rgba(255, 82, 110, 0.28) !important;
+    border-color: transparent !important;
+}
+
+.tv-app.is-car:not(.is-touch-input) .tv-control-buttons button:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-control-buttons button.is-primary:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-control-buttons button[data-tv-focusable="true"]:focus {
+    background: rgba(255, 255, 255, 0.15) !important;
+    color: var(--apple-label) !important;
+}
+
+.tv-app.is-car:not(.is-touch-input) .tv-control-buttons button.is-utility.is-liked:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-control-buttons button.is-utility.is-liked[data-tv-focusable="true"]:focus {
+    background: rgba(255, 55, 95, 0.18) !important;
+    color: var(--apple-red) !important;
+}
+
+.tv-app.is-car:not(.is-touch-input) .tv-track-row:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-media-card:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-collection-card:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-effects-option:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-provider-option:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-play-all:focus,
+.tv-app.is-car:not(.is-touch-input) button:focus,
+.tv-app.is-car:not(.is-touch-input) [role="button"]:focus {
+    background-color: rgba(255, 255, 255, 0.09) !important;
+    color: var(--apple-label) !important;
+}
+
+.tv-app.is-car:not(.is-touch-input) .tv-exit-option:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-exit-option.is-danger:focus {
+    border-color: var(--apple-accent) !important;
+    background-color: rgba(255, 82, 110, 0.16) !important;
+    color: var(--apple-label) !important;
+}
+
+/* Range sliders adjust value with left/right arrows; a boxy rectangle halo reads like a layout bug. */
+.tv-app.is-car:not(.is-touch-input) input[type="range"]:focus {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+}
+
+.tv-app.is-car:not(.is-touch-input) .tv-row-empty:focus {
+    box-shadow: none !important;
+    background-color: transparent !important;
+}
+/* cockpit.css is imported after car.css; beat its `padding: env(safe-area-inset-*)` without relying on order. */
+.tv-app.is-car .tv-page.car-cockpit {
+    padding-top: 0;
+    padding-bottom: 0;
 }

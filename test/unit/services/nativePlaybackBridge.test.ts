@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildNativePlaybackIdentity } from '@/services/nativePlaybackBridge';
+import {
+    buildNativePlaybackIdentity,
+    createOpenPlayerLatch,
+    filterReadyWidgetActions,
+} from '@/services/nativePlaybackBridge';
 
 // test/unit/services/nativePlaybackBridge.test.ts
 // 锁屏推送按内容去重：播放进度不属于「内容」。位置进身份的话，每秒的心跳都会让去重失效，
@@ -7,7 +11,8 @@ import { buildNativePlaybackIdentity } from '@/services/nativePlaybackBridge';
 
 vi.mock('@/stores/motionSignals', () => ({ currentTime: { get: () => 0 } }));
 vi.mock('@/stores/usePlaybackStore', () => ({
-    usePlaybackStore: { getState: () => ({}), subscribe: () => () => undefined },
+    usePlaybackStore: { getState: () => ({ currentSong: null }), subscribe: () => () => undefined },
+    selectDisplayLyrics: () => null,
     selectDisplaySong: () => null,
     selectDisplayPlayerState: () => 'idle',
     selectDisplayDuration: () => 0,
@@ -23,6 +28,8 @@ const payload = (overrides: Record<string, unknown> = {}) => ({
     playing: true,
     position: 1_000,
     duration: 200_000,
+    launchTarget: 'phone' as const,
+    lyricLines: [],
     ...overrides,
 });
 
@@ -41,5 +48,35 @@ describe('native playback push identity', () => {
         expect(buildNativePlaybackIdentity(payload({ coverUrl: 'https://example.test/2.jpg' }))).not.toBe(base);
         expect(buildNativePlaybackIdentity(payload({ songKey: 'netease:2' }))).not.toBe(base);
         expect(buildNativePlaybackIdentity(payload({ playing: false }))).not.toBe(base);
+        expect(buildNativePlaybackIdentity(payload({ lyricLines: [[1_000, '第一句']] }))).not.toBe(base);
+    });
+
+    it('flushes a cold-start openPlayer request once the mounted handler registers', () => {
+        const latch = createOpenPlayerLatch();
+        const opened = vi.fn();
+
+        latch.request();
+        latch.request();
+        expect(opened).not.toHaveBeenCalled();
+
+        latch.register(opened);
+        expect(opened).toHaveBeenCalledTimes(1);
+
+        latch.register(null);
+        latch.request();
+        latch.register(opened);
+        expect(opened).toHaveBeenCalledTimes(2);
+        latch.register(opened);
+        expect(opened).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops cold-start widget actions whose session state is still unavailable', () => {
+        const readiness: Record<string, boolean> = {
+            play: false,
+            next: true,
+            pause: true,
+        };
+        expect(filterReadyWidgetActions(['play', 'next', '', 'pause'], action => Boolean(readiness[action] ?? false)))
+            .toEqual(['next', 'pause']);
     });
 });

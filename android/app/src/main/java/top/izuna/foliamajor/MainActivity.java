@@ -3,7 +3,6 @@ package top.izuna.foliamajor;
 import android.content.ComponentCallbacks2;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.RenderProcessGoneDetail;
@@ -37,6 +36,8 @@ public class MainActivity extends BridgeActivity {
     private static final String WEBVIEW_UPDATE_KEY = "last_cleared_update_time";
     private static final String VOICE_REQUEST_HANDLED =
         "top.izuna.foliamajor.extra.VOICE_REQUEST_HANDLED";
+    private static final String WIDGET_OPEN_HANDLED =
+        "top.izuna.foliamajor.extra.WIDGET_OPEN_HANDLED";
     private int rendererRecoveries = 0;
     private long lastUserLeaveRecordAt = 0L;
     private long lastTrimMemoryRecordAt = 0L;
@@ -59,6 +60,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(top.izuna.foliamajor.coloros.FoliaColorOsLyricsPlugin.class);
         Intent launchIntent = getIntent();
         handleVoiceIntent(launchIntent);
+        handleWidgetOpenIntent(launchIntent);
         super.onCreate(savedInstanceState);
         attachYtmSignInLauncher();
         CrashDiagnostics.recordText(
@@ -107,6 +109,7 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleVoiceIntent(intent);
+        handleWidgetOpenIntent(intent);
     }
 
     private void handleVoiceIntent(Intent intent) {
@@ -124,6 +127,17 @@ public class MainActivity extends BridgeActivity {
         } else {
             FoliaNativePlugin.offerVoicePlayRequest(request.query);
         }
+    }
+
+    private void handleWidgetOpenIntent(Intent intent) {
+        if (intent == null || intent.getBooleanExtra(WIDGET_OPEN_HANDLED, false)) return;
+        boolean open = intent.getBooleanExtra(FoliaMusicWidgetProvider.EXTRA_OPEN_PLAYER, false)
+            || FoliaMusicWidgetProvider.ACTION_OPEN_PLAYER.equals(intent.getAction());
+        if (!open) return;
+        // BridgeActivity.load() replays getIntent() through onNewIntent; consume only once.
+        intent.putExtra(WIDGET_OPEN_HANDLED, true);
+        intent.removeExtra(FoliaMusicWidgetProvider.EXTRA_OPEN_PLAYER);
+        FoliaNativePlugin.offerOpenPlayerRequest(FoliaNativePlugin.surfaceForActivity(this));
     }
 
     /**

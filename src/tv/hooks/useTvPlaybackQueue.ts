@@ -1,7 +1,7 @@
 // src/tv/hooks/useTvPlaybackQueue.ts
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getFromCache, saveToCache } from '../../services/db';
+import { getFromCache, getLocalSong, saveToCache } from '../../services/db';
 import { retireBlobUrl } from '../../services/playbackBlobUrls';
 import { useAudioSettingsStore } from '../../stores/useAudioSettingsStore';
 import {
@@ -373,8 +373,31 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
             commitQueue(restoredQueue, restoredIndex);
             tvSongRef.current = lastSong;
             setTvSong(lastSong);
+            const restoreRequestId = requestIdRef.current;
+            const isRestoreCurrent = () => (
+                mountedRef.current
+                && requestIdRef.current === restoreRequestId
+                && tvSongRef.current === lastSong
+            );
+            void (async () => {
+                const localSong = isLocalPlaybackSong(lastSong) && lastSong.localRef?.songId
+                    ? (await getLocalSong(lastSong.localRef.songId)) ?? null
+                    : null;
+                await loadTvSongLyrics({
+                    song: lastSong,
+                    localSong,
+                    userId,
+                    isCurrent: isRestoreCurrent,
+                    onLyrics: nextLyrics => {
+                        if (isRestoreCurrent()) setLyrics(nextLyrics);
+                    },
+                    onLoadingChange: loading => {
+                        if (isRestoreCurrent()) setIsLyricsLoading(loading);
+                    },
+                });
+            })().catch(() => undefined);
         }).catch(() => undefined);
-    }, [commitQueue]);
+    }, [commitQueue, userId]);
 
     useEffect(() => {
         mountedRef.current = true;

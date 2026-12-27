@@ -3,8 +3,8 @@
     --tv-safe-x: clamp(14px, 2.5vw, 54px);
     --tv-safe-y: clamp(10px, 2.5vh, 32px);
     --tv-control-dock-h: clamp(136px, 18vh, 152px);
-    --tv-accent: #65e5ca;
-    --tv-accent-soft: #193a40;
+    --tv-accent: #ff526e;
+    --tv-accent-soft: rgba(255, 82, 110, 0.16);
     --tv-text-faint: #a6b7c9;
     --tv-text-muted: #afc1d2;
     --car-art: clamp(48px, 5vw, 82px);
@@ -86,7 +86,7 @@
 .tv-app.is-car .tv-control-buttons button.is-primary {
     border-color: transparent;
     background: var(--tv-accent);
-    color: #08262a;
+    color: #ffffff;
 }
 
 .tv-app.is-car .tv-overlay-panel,
@@ -110,13 +110,14 @@
 
 .tv-app.is-car .tv-search-submit {
     background: var(--tv-accent);
-    color: #08262a;
+    color: #ffffff;
     border-color: transparent;
 }
 
 .tv-app.is-car:not(.is-touch-input) [data-tv-focusable="true"]:focus,
 .tv-app.is-car:not(.is-touch-input) .tv-control-buttons button[data-tv-focusable="true"]:focus {
-    outline-color: #b1fff0;
+    outline: 2px solid var(--tv-accent);
+    outline-offset: 2px;
 }
 
 .tv-app.is-car.is-touch-input .tv-control-buttons button[data-tv-focusable="true"]:focus {
@@ -477,4 +478,11 @@ html.legacy-flex-gap .is-car .tv-login-status > * + * {
     }
     .tv-app.is-car .tv-track-copy strong { font-size: 2.5vh; }
     .tv-app.is-car .tv-track-copy small { font-size: 2.05vh; }
+}
+
+/* Fullscreen car head-unit windows have no phone status bar. Chromium env(safe-area-inset-top) still reports
+ * the status-bar height (42dp at 320dpi, leaving a 84px band at top) even when system bars are hidden. */
+.tv-app.is-car .car-cockpit {
+    padding-top: 0;
+    padding-bottom: 0;
 }

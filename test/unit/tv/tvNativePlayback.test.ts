@@ -50,6 +50,33 @@ describe('TV native playback bridge', () => {
         })]);
     });
 
+    it('includes lyrics in the payload and identity so late lyrics still sync to widgets', () => {
+        const withoutLyrics = buildTvNativePlaybackPayload({
+            song,
+            status: 'playing',
+            positionSeconds: 10,
+            durationSeconds: 215,
+            lyrics: null,
+        })!;
+        const withLyrics = buildTvNativePlaybackPayload({
+            song,
+            status: 'playing',
+            positionSeconds: 10,
+            durationSeconds: 215,
+            lyrics: {
+                lines: [
+                    { startTime: 1.5, endTime: 4, fullText: '第一句', words: [] },
+                    { startTime: 6, endTime: 8, fullText: '第二句', words: [] },
+                ],
+            },
+        })!;
+
+        expect(withoutLyrics.lyricLines).toEqual([]);
+        expect(withLyrics.lyricLines).toEqual([[1500, '第一句'], [6000, '第二句']]);
+        expect(buildTvNativePlaybackIdentity(withLyrics)).not.toBe(buildTvNativePlaybackIdentity(withoutLyrics));
+        expect(buildTvNativePlaybackIdentity(withLyrics)).toBe(buildTvNativePlaybackIdentity(withLyrics));
+    });
+
     it('does not publish or restart the service without a song', () => {
         expect(buildTvNativePlaybackPayload({
             song: null,
