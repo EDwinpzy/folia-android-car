@@ -42,6 +42,19 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+        <service
+            android:name=".FoliaPlaybackTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_widget_play"
+            android:label="@string/widget_music_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
         <receiver
             android:name=".PlaybackActionReceiver"
             android:exported="false" />
@@ -95,6 +108,13 @@
                 android:name="android.supports_size_changes"
                 android:value="true" />
         </activity>
+        <!-- Static shortcuts start with CLEAR_TASK. Never place their dispatcher in the player task. -->
+        <activity
+            android:name=".CarShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".EntryActivity"
             android:excludeFromRecents="true"
@@ -102,6 +122,7 @@
             android:label="@string/title_activity_main"
             android:noHistory="true"
             android:theme="@android:style/Theme.NoDisplay">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

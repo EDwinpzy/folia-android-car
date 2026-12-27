@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="voice"
+        android:icon="@drawable/ic_shortcut_voice"
+        android:shortcutShortLabel="@string/shortcut_voice">
+        <intent
+            android:action="android.speech.action.RECOGNIZE_SPEECH"
+            android:targetPackage="top.izuna.foliamajor"
+            android:targetClass="top.izuna.foliamajor.CarShortcutActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="resume"
+        android:icon="@drawable/ic_widget_play"
+        android:shortcutShortLabel="@string/shortcut_resume">
+        <intent
+            android:action="top.izuna.foliamajor.action.VOICE_COMMAND_V1"
+            android:targetPackage="top.izuna.foliamajor"
+            android:targetClass="top.izuna.foliamajor.CarShortcutActivity">
+            <extra android:name="operation" android:value="PLAY_ENTRY" />
+            <extra android:name="entry" android:value="music.resume" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="liked"
+        android:icon="@drawable/ic_shortcut_liked"
+        android:shortcutShortLabel="@string/shortcut_liked">
+        <intent
+            android:action="top.izuna.foliamajor.action.VOICE_COMMAND_V1"
+            android:targetPackage="top.izuna.foliamajor"
+            android:targetClass="top.izuna.foliamajor.CarShortcutActivity">
+            <extra android:name="operation" android:value="PLAY_ENTRY" />
+            <extra android:name="entry" android:value="music.liked" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="personal_fm"
+        android:icon="@drawable/ic_shortcut_fm"
+        android:shortcutShortLabel="@string/shortcut_fm">
+        <intent
+            android:action="top.izuna.foliamajor.action.VOICE_COMMAND_V1"
+            android:targetPackage="top.izuna.foliamajor"
+            android:targetClass="top.izuna.foliamajor.CarShortcutActivity">
+            <extra android:name="operation" android:value="PLAY_ENTRY" />
+            <extra android:name="entry" android:value="music.personal_fm" />
+        </intent>
+    </shortcut>
+</shortcuts>

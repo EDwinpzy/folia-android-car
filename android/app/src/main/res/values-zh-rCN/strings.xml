@@ -10,4 +10,11 @@
     <string name="widget_action_pause">暂停</string>
     <string name="widget_action_previous">上一首</string>
     <string name="widget_action_next">下一首</string>
+    <string name="shortcut_voice">语音点歌</string>
+    <string name="shortcut_resume">继续播放</string>
+    <string name="shortcut_liked">我喜欢的音乐</string>
+    <string name="shortcut_fm">私人 FM</string>
+    <string name="voice_music_prompt">说出歌名、歌手或播放指令</string>
+    <string name="voice_music_unavailable">当前设备无法使用系统语音识别</string>
+    <string name="tile_music_action">Folia 音乐，%1$s</string>
 </resources>

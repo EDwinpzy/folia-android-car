@@ -1,6 +1,5 @@
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
-import { UserRound } from 'lucide-react';
 import { TvRadioCards } from '../tv/components/TvHomeLibrarySection';
 import { TvPlaylistCard } from '../tv/components/TvPlaylistCard';
 import type { ProviderCollection } from '../types/onlineMusic';
@@ -18,11 +17,10 @@ export const CarDiscover = (props: CarDiscoverProps) => {
     const radio = section === 'radio';
     if (!account.isAuthenticated) return (
         <div className="car-empty-state">
-            <div className="car-empty-icon"><UserRound size={30} strokeWidth={1.8} /></div>
             <p>{radio ? t('tv.home.loginForRadio') : t('tv.home.loginForPlaylists')}</p>
             <div className="car-actions">
                 <button type="button" className="car-primary-pill" data-tv-focusable="true" data-tv-focus-key="car-online-login"
-                    onClick={onOpenAccount}>{t('tv.home.login')}</button>
+                    onClick={onOpenAccount}>{t('options.settingsWindowName')}</button>
             </div>
         </div>
     );

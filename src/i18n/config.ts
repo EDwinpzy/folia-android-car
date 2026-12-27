@@ -97,7 +97,7 @@ const syncDocumentLanguage = (value: string | null | undefined) => {
  * i18next pick at startup used its own best match instead, which sent zh-HK to zh-CN
  * and id to en.
  */
-const detectSystemLanguage = (): Exclude<AppLanguagePreference, 'system'> => (
+export const detectSystemLanguage = (): Exclude<AppLanguagePreference, 'system'> => (
   normalizeSupportedLanguage(typeof navigator !== 'undefined' ? (navigator.languages?.[0] ?? navigator.language) : 'en')
 );
 

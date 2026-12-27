@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { useAskedSongKeyRef } from '../../components/app/playback/currentSong';
 import { omni } from '../../services/onlineMusic/omni';
 import type { SongResult } from '../../types';
 import { selectTvVoicePlayQueue } from '../model/tvVoicePlay';
@@ -47,8 +48,9 @@ export const useTvVoicePlay = ({
 }: {
     onPlayTracks: (songs: SongResult[], startIndex: number) => void;
     onResume: () => void;
-    onPlayEntry: (entry: string, query: string | null) => Promise<boolean> | boolean;
+    onPlayEntry: (entry: string, query: string | null, canPlay: () => boolean) => Promise<boolean> | boolean;
 }): void => {
+    const currentSongKeyRef = useAskedSongKeyRef();
     const onPlayTracksRef = useRef(onPlayTracks);
     onPlayTracksRef.current = onPlayTracks;
     const onResumeRef = useRef(onResume);
@@ -62,9 +64,10 @@ export const useTvVoicePlay = ({
         const query = rawQuery.trim();
         if (!query) return;
         const requestId = ++requestRef.current;
+        const songKeyAtRequest = currentSongKeyRef.current;
         try {
             const page = await omni.searchSongs(query, { limit: 40, offset: 0 });
-            if (requestRef.current !== requestId) return;
+            if (requestRef.current !== requestId || currentSongKeyRef.current !== songKeyAtRequest) return;
             const playable = selectTvVoicePlayQueue(page.items, query);
             if (!playable) {
                 console.warn(`[TV Voice] No playable result for "${query}" (${page.items.length} rows)`);
@@ -92,8 +95,11 @@ export const useTvVoicePlay = ({
         const playEntry = async (entry: string, query: string | null) => {
             const attempt = ++entryAttemptRef.current;
             const deadline = Date.now() + 20_000;
-            while (!disposed && entryAttemptRef.current === attempt) {
-                const played = await onPlayEntryRef.current(entry, query);
+            const songKeyAtRequest = currentSongKeyRef.current;
+            const canPlay = () => !disposed && entryAttemptRef.current === attempt
+                && currentSongKeyRef.current === songKeyAtRequest;
+            while (canPlay()) {
+                const played = await onPlayEntryRef.current(entry, query, canPlay);
                 if (disposed || entryAttemptRef.current !== attempt) return;
                 if (played) return;
                 if (Date.now() >= deadline) {
@@ -108,6 +114,7 @@ export const useTvVoicePlay = ({
             try {
                 const request = await plugin.consumeVoicePlayRequest();
                 if (disposed || !request) return;
+                requestRef.current += 1;
                 if (request.entry) {
                     await playEntry(request.entry, request.query ?? null);
                     return;

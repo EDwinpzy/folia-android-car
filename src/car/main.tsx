@@ -3,7 +3,7 @@
 import { Buffer } from 'buffer';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import '../i18n/config';
+import i18n, { detectSystemLanguage } from '../i18n/config';
 import { installNativeAndroidBridge } from '../services/nativeAndroidBridge';
 import { useOnlineProviderAccountStore } from '../stores/useOnlineProviderAccountStore';
 import { TvApp } from '../tv/TvApp';
@@ -12,9 +12,14 @@ import '../tv/tv.css';
 import './car.css';
 import './carApple.css';
 import './cockpit.css';
+import './carQueue.css';
 
 // @ts-ignore The online provider adapters expect Node's Buffer during request signing.
 globalThis.Buffer = Buffer;
+
+const syncSystemLanguage = () => void i18n.changeLanguage(detectSystemLanguage());
+syncSystemLanguage();
+window.addEventListener('languagechange', syncSystemLanguage);
 
 void installNativeAndroidBridge({ installPlaybackBridge: false });
 void hydrateTvProviderAccount(useOnlineProviderAccountStore.getState().activeProviderId)

@@ -10,7 +10,6 @@ import { useTvSearch } from '../hooks/useTvSearch';
 import { isTvSpaceKey, resolveTvRemoteAction } from '../input/tvKeys';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
 import { TvOverlayCloseButton } from './TvOverlayCloseButton';
-import { useCarSheetPresentation } from '../../car/carMotion';
 import { dismissTvOverlayOnBackdrop } from './tvOverlayDismiss';
 
 // src/tv/components/TvSearchOverlay.tsx
@@ -28,12 +27,14 @@ export const TvSearchOverlay = ({
     car?: boolean;
 }) => {
     const { t } = useTranslation();
-    const panelRef = useRef<HTMLDivElement>(null);
-    const sheetHandlers = useCarSheetPresentation(car, panelRef, onClose);
     const search = useTvSearch();
     const inputRef = useRef<HTMLInputElement>(null);
     const firstResultRef = useRef<HTMLButtonElement>(null);
     const shouldFocusResultsRef = useRef(false);
+
+    useEffect(() => {
+        if (car) inputRef.current?.focus({ preventScroll: true });
+    }, [car]);
 
     const submitSearch = useCallback(() => {
         shouldFocusResultsRef.current = true;
@@ -55,20 +56,17 @@ export const TvSearchOverlay = ({
     return (
         <section
             id="tv-layer-search"
-            data-tv-layer="search"
-            className="tv-overlay tv-search-overlay"
-            onClick={dismissTvOverlayOnBackdrop(onClose)}
+            data-tv-layer={car ? undefined : 'search'}
+            className={car ? 'car-detail' : 'tv-overlay tv-search-overlay'}
+            onClick={car ? undefined : dismissTvOverlayOnBackdrop(onClose)}
         >
             <div
-                ref={panelRef}
-                className={`tv-overlay-panel tv-search-panel${car ? ' is-car-sheet' : ''}`}
-                role="dialog"
-                aria-modal="true"
+                className={car ? 'car-detail-content' : 'tv-overlay-panel tv-search-panel'}
+                role={car ? 'region' : 'dialog'}
+                aria-modal={car ? undefined : true}
                 aria-labelledby="tv-search-title"
-                {...sheetHandlers}
             >
-                {car && <div className="car-sheet-grabber" aria-hidden="true"><span /></div>}
-                <header className="tv-overlay-header" style={car ? { touchAction: 'none' } : undefined}>
+                <header className="tv-overlay-header">
                     <div>
                         <span className="tv-overlay-icon"><Search size={22} /></span>
                         <span>

@@ -1,94 +1,142 @@
 // src/tv/components/TvQueueOverlay.tsx
 
-import { ListMusic } from 'lucide-react';
-import { useRef } from 'react';
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
+import { ListMusic, Music2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useCarSheetPresentation } from '../../car/carMotion';
 import { getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
 import type { SongResult } from '../../types';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
 import { TvOverlayCloseButton } from './TvOverlayCloseButton';
 import { dismissTvOverlayOnBackdrop } from './tvOverlayDismiss';
 
-export const TvQueueOverlay = ({
-    queue,
-    currentIndex,
-    onPlay,
-    onClose,
-    showCloseButton = true,
-    car = false,
-}: {
+type QueueProps = {
     queue: SongResult[];
     currentIndex: number;
     onPlay: (index: number) => void;
     onClose?: () => void;
     showCloseButton?: boolean;
     car?: boolean;
-}) => {
+    isPlaying?: boolean;
+};
+
+const QueueContents = ({
+    queue,
+    currentIndex,
+    onPlay,
+    onClose,
+    showCloseButton = true,
+    car,
+    isPlaying,
+}: QueueProps) => {
     const { t } = useTranslation();
-    const panelRef = useRef<HTMLDivElement>(null);
-    const sheetHandlers = useCarSheetPresentation(car, panelRef, onClose);
+
+    return (
+        <>
+            <header className="tv-overlay-header">
+                <div>
+                    <span className="tv-overlay-icon"><ListMusic size={22} /></span>
+                    <span>
+                        <h2 id="tv-queue-title">{t('tv.player.queue')}</h2>
+                        {car && <small>{t('tv.common.trackCount', { count: queue.length })}</small>}
+                    </span>
+                </div>
+                {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
+            </header>
+            <div
+                className="tv-overlay-list"
+                data-tv-focus-group="queue-list"
+                data-tv-focus-axis="vertical"
+            >
+                {queue.length === 0 && (
+                    <div className="tv-overlay-empty">{t('tv.player.queueEmpty')}</div>
+                )}
+                {queue.map((song, index) => {
+                    const current = index === currentIndex;
+                    const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.row);
+                    const cover = coverUrl
+                        ? <img src={coverUrl} alt="" loading="lazy" decoding="async" />
+                        : <span className="tv-track-cover-fallback">{car && <Music2 size={20} />}</span>;
+                    return (
+                        <button
+                            key={`${song.id}-${index}`}
+                            type="button"
+                            className={`tv-track-row${current ? ' is-current' : ''}`}
+                            data-tv-focusable="true"
+                            data-tv-focus-key={current ? 'queue-current' : `queue-${song.id}-${index}`}
+                            aria-current={current || undefined}
+                            onClick={() => onPlay(index)}
+                        >
+                            <span className="tv-track-index">
+                                {current && !car ? <ListMusic size={18} /> : index + 1}
+                            </span>
+                            {car ? (
+                                <span className="car-queue-cover" aria-hidden="true">
+                                    {cover}
+                                    {current && (
+                                        <span className="tv-playing-bars" data-playing={isPlaying}>
+                                            <i /><i /><i />
+                                        </span>
+                                    )}
+                                </span>
+                            ) : cover}
+                            <span className="tv-track-copy">
+                                <strong>{song.name}</strong>
+                                <small>{getSongArtistLabel(song) || '—'}</small>
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+        </>
+    );
+};
+
+// Keep the closing panel visible only for the slide, without intercepting player input.
+const CarQueueSidebar = (props: QueueProps) => {
+    const present = useIsPresent();
+    const reducedMotion = useReducedMotion();
+    return (
+        <motion.aside
+            id="tv-layer-queue"
+            data-tv-layer="queue"
+            className="tv-queue-panel car-queue-sidebar"
+            aria-labelledby="tv-queue-title"
+            inert={!present || undefined}
+            aria-hidden={!present || undefined}
+            initial={{ x: '100%' }}
+            animate={{ x: '0%' }}
+            exit={{ x: '100%' }}
+            transition={{ duration: reducedMotion ? 0 : 0.26, ease: [0.2, 0.8, 0.2, 1] }}
+        >
+            <QueueContents {...props} />
+        </motion.aside>
+    );
+};
+
+export const TvQueueOverlay = ({ open = true, ...props }: QueueProps & { open?: boolean }) => {
+    if (props.car) {
+        return (
+            <AnimatePresence>
+                {open && <CarQueueSidebar key="queue" {...props} />}
+            </AnimatePresence>
+        );
+    }
+    if (!open) return null;
 
     return (
         <section
             id="tv-layer-queue"
             data-tv-layer="queue"
             className="tv-overlay tv-queue-overlay"
-            onClick={dismissTvOverlayOnBackdrop(onClose)}
+            onClick={dismissTvOverlayOnBackdrop(props.onClose)}
         >
             <div
-                ref={panelRef}
-                className={`tv-overlay-panel tv-queue-panel${car ? ' is-car-sheet' : ''}`}
+                className="tv-overlay-panel tv-queue-panel"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="tv-queue-title"
-                {...sheetHandlers}
             >
-                {car && <div className="car-sheet-grabber" aria-hidden="true"><span /></div>}
-                <header className="tv-overlay-header" style={car ? { touchAction: 'none' } : undefined}>
-                    <div>
-                        <span className="tv-overlay-icon"><ListMusic size={22} /></span>
-                        <span>
-                            <h2 id="tv-queue-title">{t('tv.player.queue')}</h2>
-                        </span>
-                    </div>
-                    {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
-                </header>
-                <div
-                    className="tv-overlay-list"
-                    data-tv-focus-group="queue-list"
-                    data-tv-focus-axis="vertical"
-                >
-                    {queue.length === 0 && (
-                        <div className="tv-overlay-empty">{t('tv.player.queueEmpty')}</div>
-                    )}
-                    {queue.map((song, index) => {
-                        const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.row);
-                        return (
-                            <button
-                                key={`${song.id}-${index}`}
-                                type="button"
-                                className={`tv-track-row${index === currentIndex ? ' is-current' : ''}`}
-                                data-tv-focusable="true"
-                                data-tv-focus-key={index === currentIndex
-                                    ? 'queue-current'
-                                    : `queue-${song.id}-${index}`}
-                                onClick={() => onPlay(index)}
-                            >
-                                <span className="tv-track-index">
-                                    {index === currentIndex ? <ListMusic size={18} /> : index + 1}
-                                </span>
-                                {coverUrl
-                                    ? <img src={coverUrl} alt="" loading="lazy" decoding="async" />
-                                    : <span className="tv-track-cover-fallback" />}
-                                <span className="tv-track-copy">
-                                    <strong>{song.name}</strong>
-                                    <small>{getSongArtistLabel(song) || '—'}</small>
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
+                <QueueContents {...props} />
             </div>
         </section>
     );

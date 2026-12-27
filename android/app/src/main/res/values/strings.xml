@@ -14,4 +14,11 @@
     <string name="widget_action_pause">Pause</string>
     <string name="widget_action_previous">Previous track</string>
     <string name="widget_action_next">Next track</string>
+    <string name="shortcut_voice">Voice play</string>
+    <string name="shortcut_resume">Resume</string>
+    <string name="shortcut_liked">Liked songs</string>
+    <string name="shortcut_fm">Personal FM</string>
+    <string name="voice_music_prompt">Say a song, artist or playback command</string>
+    <string name="voice_music_unavailable">Voice recognition is unavailable on this device</string>
+    <string name="tile_music_action">Folia Music, %1$s</string>
 </resources>
