@@ -14,6 +14,7 @@ const OPERATION_MODULES = {
   login_qr_key: ['login_qr_key'],
   login_qr_create: ['login_qr_create'],
   login_qr_check: ['login_qr_check'],
+  login_qr_cancel: [],
   logout: [],
   user_detail: ['user_detail'],
   user_vip_detail: ['user_vip_detail'],
@@ -410,6 +411,9 @@ function createKugouApiBridge({
 
   const performRequest = async (operation, params) => {
     if (!OPERATION_MODULES[operation]) throw new Error(`Unsupported KuGou operation: ${operation}`);
+    if (operation === 'login_qr_cancel') {
+      return { code: 200 };
+    }
     if (operation === 'logout') {
       dropAccountCookies();
       // A sign-out and an ended sign-in (the renderer's signInRanOut) both arrive here: what is

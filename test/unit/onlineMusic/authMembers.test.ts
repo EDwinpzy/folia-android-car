@@ -17,8 +17,8 @@ const AUTH_MEMBERS: Record<string, string[]> = {
         'getLoginTexts', 'getLoginTtlMs', 'logout', 'resolveLoginMethods', 'runLoginSelfCheck', 'showsKeptAccountAtStart', 'signInRanOut', 'startLogin',
     ],
     kugou: [
-        'checkLogin', 'createQr', 'describeLoginFailure', 'getLoginStatus', 'getLoginTexts', 'logout', 'showsKeptAccountAtStart', 'signInRanOut',
-        'startLogin',
+        'cancelLogin', 'checkLogin', 'createQr', 'describeLoginFailure', 'getLoginStatus', 'getLoginTexts', 'logout', 'showsKeptAccountAtStart',
+        'signInRanOut', 'startLogin',
     ],
     // No `describeLoginFailure`: the desktop side answers Bodian's failures in the shared codes already.
     bodian: [
