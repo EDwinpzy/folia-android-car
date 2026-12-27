@@ -1,7 +1,7 @@
 // src/car/TvCarToolbar.tsx
 
 import {
-    ListMusic,
+    Heart,
     Music2,
     Pause,
     Play,
@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
+import { useTvSongLike } from '../tv/hooks/useTvSongLike';
 import { CarSeekBar } from './CarSeekBar';
 
 export const TvCarToolbar = ({
@@ -19,16 +20,17 @@ export const TvCarToolbar = ({
     onTransportAction,
     onActivateHero,
     onOpenPlayer,
-    onOpenQueue,
+    onLikeChanged,
 }: {
     player: TvPlayerModel;
     onTransportAction: () => void;
     onActivateHero: () => void;
     onOpenPlayer: () => void;
-    onOpenQueue: () => void;
+    onLikeChanged: Parameters<typeof useTvSongLike>[1];
 }) => {
     const { t } = useTranslation();
     const song = player.currentSong;
+    const like = useTvSongLike(song, onLikeChanged);
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
     const isPlaying = player.status === 'playing';
     const transportLabel = isPlaying ? t('tv.player.pause') : t('tv.player.play');
@@ -61,7 +63,7 @@ export const TvCarToolbar = ({
                 </span>
                 <span className="car-song-copy">
                     <strong>{song?.name || t('tv.car.noSong')}</strong>
-                    <small aria-live="polite">{detail}</small>
+                    <small aria-live="polite">{like.notice?.text ?? detail}</small>
                 </span>
             </button>
             <div className="tv-car-transport" data-tv-focus-group="car-transport" data-tv-focus-axis="horizontal">
@@ -98,16 +100,13 @@ export const TvCarToolbar = ({
                     <SkipForward size={28} fill="currentColor" />
                 </button>
             </div>
-            <button
-                type="button"
-                className="tv-car-queue"
-                data-tv-focusable="true"
-                data-tv-focus-key="car-open-queue"
-                onClick={onOpenQueue}
-                aria-label={t('tv.player.queue')}
-            >
-                <ListMusic size={26} /><span>{t('tv.player.queue')}</span>
-            </button>
+            {song && (
+                <button type="button" className="car-favorite" data-tv-focusable="true" data-tv-focus-key="car-like"
+                    aria-label={like.disabledReason || t(like.isLiked ? 'player.unlike' : 'player.like')}
+                    aria-pressed={like.isLiked} aria-busy={like.pending} disabled={like.disabled} onClick={like.toggle}>
+                    <Heart size={26} fill={like.isLiked ? 'currentColor' : 'none'} />
+                </button>
+            )}
             <CarSeekBar player={player} />
         </section>
     );

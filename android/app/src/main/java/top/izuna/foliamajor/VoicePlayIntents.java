@@ -2,6 +2,7 @@ package top.izuna.foliamajor;
 
 import android.app.SearchManager;
 import android.content.Intent;
+import android.os.Bundle;
 import android.provider.MediaStore;
 
 import java.util.Arrays;
@@ -52,6 +53,16 @@ final class VoicePlayIntents {
         static Request entry(String entry, String query) {
             return new Request(query, entry);
         }
+
+        void offer() {
+            if (entry != null) {
+                FoliaNativePlugin.offerVoiceEntryRequest(entry, query);
+            } else if (query == null) {
+                FoliaNativePlugin.offerVoiceResumeRequest();
+            } else {
+                FoliaNativePlugin.offerVoicePlayRequest(query);
+            }
+        }
     }
 
     static Request readRequest(Intent intent) {
@@ -66,16 +77,83 @@ final class VoicePlayIntents {
             if (NAMED_MUSIC_ENTRIES.contains(entry) && query == null) return null;
             return Request.entry(entry, query);
         }
-        if (ACTION_VOICE_PLAY.equals(action)) {
-            return Request.query(normalize(intent.getStringExtra(EXTRA_QUERY)));
-        }
-        if (MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH.equals(action)
+        if (ACTION_VOICE_PLAY.equals(action)
+            || MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH.equals(action)
             || MediaStore.INTENT_ACTION_MEDIA_SEARCH.equals(action)) {
-            String query = intent.getStringExtra(SearchManager.QUERY);
-            if (query == null) query = intent.getStringExtra(Intent.EXTRA_TEXT);
-            return Request.query(normalize(query));
+            return readSearch(intent.getStringExtra(SearchManager.QUERY), intent.getExtras());
         }
         return null;
+    }
+
+    /** Some assistants send structured media fields with an empty search string. */
+    static Request readSearch(String query, Bundle extras) {
+        String text = normalize(query);
+        if (extras == null) return Request.query(text);
+        String focus = extras.getString(MediaStore.EXTRA_MEDIA_FOCUS);
+        String playlist = field(extras, MediaStore.EXTRA_MEDIA_PLAYLIST);
+        String album = field(extras, MediaStore.EXTRA_MEDIA_ALBUM);
+        if (playlist != null && MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE.equals(focus)) {
+            return Request.entry("music.playlist", playlist);
+        }
+        if (album != null && MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE.equals(focus)
+            && (text == null || album.equalsIgnoreCase(text))) {
+            return Request.entry("music.album", album);
+        }
+        if (text != null) return Request.query(text);
+        String title = field(extras, MediaStore.EXTRA_MEDIA_TITLE);
+        String artist = field(extras, MediaStore.EXTRA_MEDIA_ARTIST);
+        if (title != null) {
+            return Request.query(artist == null ? title : normalize(title + " " + artist));
+        }
+        if (playlist != null) return Request.entry("music.playlist", playlist);
+        if (artist != null && MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE.equals(focus)) {
+            return Request.query(artist);
+        }
+        if (album != null) return Request.entry("music.album", album);
+        String radio = field(extras, MediaStore.EXTRA_MEDIA_RADIO_CHANNEL);
+        if (radio != null) return Request.entry("music.radio", radio);
+        if (artist != null) return Request.query(artist);
+        String fallback = field(extras, Intent.EXTRA_TEXT);
+        return Request.query(fallback != null ? fallback : field(extras, MediaStore.EXTRA_MEDIA_GENRE));
+    }
+
+    private static String field(Bundle extras, String key) {
+        CharSequence value = extras.getCharSequence(key);
+        return value == null ? null : normalize(value.toString());
+    }
+
+    /** Interpret a few exact spoken destinations, leaving song titles to the existing Omni search. */
+    static Request readSpeech(String query) {
+        switch (query.toLowerCase(java.util.Locale.ROOT)) {
+            case "":
+            case "音乐":
+            case "继续播放":
+            case "恢复播放":
+            case "play":
+            case "music":
+            case "resume":
+                return Request.query(null);
+            case "我喜欢的音乐":
+            case "我喜欢的歌":
+            case "liked songs":
+                return Request.entry("music.liked", null);
+            case "私人电台":
+            case "私人fm":
+            case "私人 fm":
+            case "personal fm":
+                return Request.entry("music.personal_fm", null);
+            case "每日推荐":
+            case "daily recommendations":
+                return Request.entry("music.daily_recommendations", null);
+            case "本地音乐":
+            case "local music":
+                return Request.entry("music.local", null);
+            case "最近播放":
+            case "recently played":
+                return Request.entry("music.recent", null);
+            default:
+                return Request.query(normalize(query));
+        }
     }
 
     static String normalizeEntry(String entry) {
@@ -106,6 +184,13 @@ final class VoicePlayIntents {
         intent.removeExtra(EXTRA_ENTRY);
         intent.removeExtra(SearchManager.QUERY);
         intent.removeExtra(Intent.EXTRA_TEXT);
+        intent.removeExtra(MediaStore.EXTRA_MEDIA_FOCUS);
+        intent.removeExtra(MediaStore.EXTRA_MEDIA_TITLE);
+        intent.removeExtra(MediaStore.EXTRA_MEDIA_ARTIST);
+        intent.removeExtra(MediaStore.EXTRA_MEDIA_ALBUM);
+        intent.removeExtra(MediaStore.EXTRA_MEDIA_PLAYLIST);
+        intent.removeExtra(MediaStore.EXTRA_MEDIA_RADIO_CHANNEL);
+        intent.removeExtra(MediaStore.EXTRA_MEDIA_GENRE);
     }
 
     private VoicePlayIntents() {}

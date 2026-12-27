@@ -1,0 +1,193 @@
+/* The player and the queue share one edge. Match CarQueueSidebar's slide timing. */
+.tv-app.is-car {
+    --car-queue-width: calc(100% / 3);
+}
+
+.tv-app.is-car .tv-player-page {
+    transition: right 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tv-app.is-car.is-queue-open .tv-player-page {
+    right: var(--car-queue-width);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    --tv-visualizer-primary-font-size: clamp(22px, min(3.8vw, 7vh), 60px);
+}
+
+.tv-app.is-car.is-queue-open .tv-player-page > .tv-visualizer-stage,
+.tv-app.is-car.is-queue-open .tv-player-page > .tv-lyric-stage,
+.tv-app.is-car.is-queue-open .tv-player-page > .car-player-artwork {
+    grid-row: 2;
+    min-width: 0;
+    min-height: 0;
+}
+
+.tv-app.is-car.is-queue-open .car-player-artwork {
+    --art-size: min(24vw, 43vh);
+    grid-template-columns: var(--art-size) minmax(0, 1fr);
+    gap: 3vw;
+    padding: 2vh 3vw;
+}
+
+.tv-app.is-car.is-queue-open .car-player-artwork > div:first-child {
+    height: var(--art-size);
+}
+
+.tv-app.is-car.is-queue-open .car-player-artwork strong {
+    font-size: clamp(22px, min(3.2vw, 4.6vh), 54px);
+}
+
+/* Let the actual seek bar and button heights reserve space below the lyrics. */
+.tv-app.is-car.is-queue-open .tv-control-dock {
+    grid-row: 3;
+    position: relative;
+    padding-inline: 2vw;
+}
+
+.tv-app.is-car.is-queue-open .tv-control-buttons {
+    grid-template-columns: minmax(var(--hit), 1fr) auto minmax(max-content, 1fr);
+    gap: 1vw;
+}
+
+.tv-app.is-car.is-queue-open .tv-control-transport { gap: 1.2vw; }
+.tv-app.is-car.is-queue-open .tv-control-utilities { gap: 0.65vw; }
+
+.tv-app.is-car.is-queue-open .tv-control-buttons button:not(.is-primary) {
+    width: var(--hit);
+    height: var(--hit);
+    min-width: var(--hit);
+}
+
+.tv-app.is-car.is-queue-open .tv-control-buttons button.is-utility[data-tv-focus-key="controls-queue"] {
+    color: #ff93a5 !important;
+    background: var(--tv-accent-soft) !important;
+}
+
+.tv-app.is-car .tv-queue-panel.car-queue-sidebar {
+    --queue-gap: clamp(8px, 1vw, 20px);
+    --queue-cover: clamp(42px, 6.4vh, 76px);
+    position: fixed;
+    z-index: 50;
+    top: 0;
+    right: 0;
+    width: var(--car-queue-width);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+    border-left: 1px solid var(--apple-specular);
+    border-radius: 0;
+    background: linear-gradient(165deg, #26232e, #181920 40%, #14151b);
+    box-shadow: none;
+    animation: none;
+}
+
+.car-queue-sidebar[aria-hidden="true"] { pointer-events: none; }
+
+.tv-app.is-car .car-queue-sidebar .tv-overlay-header {
+    gap: var(--queue-gap);
+    padding: var(--queue-gap) var(--queue-gap) var(--queue-gap) calc(2 * var(--queue-gap));
+    touch-action: auto;
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-overlay-header h2 {
+    padding: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-overlay-header small {
+    font-size: clamp(12px, 1.8vh, 21px);
+    color: var(--apple-secondary);
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-overlay-list {
+    padding: var(--queue-gap);
+    overflow-x: hidden;
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-track-row {
+    gap: var(--queue-gap);
+    padding: 0 var(--queue-gap);
+    height: calc(var(--queue-cover) + 18px);
+    contain-intrinsic-size: auto calc(var(--queue-cover) + 18px);
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-track-row.is-current strong { color: #ff93a5; }
+.car-queue-sidebar .tv-overlay-empty { flex: 1; text-align: center; }
+
+.car-queue-cover {
+    position: relative;
+    flex: none;
+    width: var(--queue-cover);
+    height: var(--queue-cover);
+    overflow: hidden;
+    border-radius: 18%;
+    background: var(--apple-fill);
+}
+
+.tv-app.is-car .car-queue-cover img,
+.tv-app.is-car .car-queue-cover .tv-track-cover-fallback {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    display: grid;
+    place-items: center;
+    color: var(--apple-secondary);
+}
+
+/* Use the same centered playback mark on library and queue covers. */
+.tv-app.is-car .tv-playing-bars {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    margin: auto;
+    width: min(74%, 48px);
+    height: min(74%, 48px);
+    align-items: center;
+    gap: 0;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(16, 10, 20, 0.76);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24), 0 2px 8px #0004;
+    pointer-events: none;
+}
+
+.tv-app.is-car .tv-playing-bars i {
+    width: 10%;
+    height: 34%;
+    margin: 0 4%;
+    border-radius: 99px;
+    background: #fff;
+    animation: none;
+}
+
+.tv-app.is-car .tv-playing-bars i:nth-child(2) { height: 58%; background: #ff879d; }
+.tv-app.is-car .tv-playing-bars i:nth-child(3) { height: 44%; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .tv-app.is-car .tv-playing-bars[data-playing="true"] i {
+        animation: tv-bars 680ms ease-in-out infinite alternate;
+    }
+    .tv-app.is-car .tv-playing-bars[data-playing="true"] i:nth-child(2) { animation-delay: -420ms; }
+    .tv-app.is-car .tv-playing-bars[data-playing="true"] i:nth-child(3) { animation-delay: -210ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tv-app.is-car .tv-player-page { transition: none !important; }
+}
+
+@media (max-width: 1050px) {
+    .tv-app.is-car .car-queue-sidebar .tv-track-index,
+    .tv-app.is-car .car-queue-sidebar .tv-overlay-icon { display: none; }
+}
+
+@media (max-width: 660px) {
+    .tv-app.is-car.is-queue-open .tv-control-buttons { grid-template-columns: 1fr; }
+    .tv-app.is-car.is-queue-open .tv-control-transport,
+    .tv-app.is-car.is-queue-open .tv-control-utilities {
+        grid-column: 1;
+        justify-self: center;
+    }
+}

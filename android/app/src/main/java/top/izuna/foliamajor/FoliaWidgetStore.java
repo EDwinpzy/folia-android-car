@@ -41,7 +41,7 @@ final class FoliaWidgetStore {
     private static final String KEY_ALBUM = "album";
     private static final String KEY_SONG_KEY = "song_key";
     private static final String KEY_COVER_URL = "cover_url";
-    private static final String KEY_PLAYING = "playing";
+    static final String KEY_PLAYING = "playing";
     private static final String KEY_OPTIMISTIC_PLAYING = "optimistic_playing";
     private static final String KEY_OPTIMISTIC_UNTIL = "optimistic_until";
     private static final String KEY_POSITION_MS = "position_ms";

@@ -10,7 +10,6 @@ import type { ProviderCollection } from '../../types/onlineMusic';
 import { useTvCollectionTracks } from '../hooks/useTvCollectionTracks';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
 import { TvOverlayCloseButton } from './TvOverlayCloseButton';
-import { useCarSheetPresentation } from '../../car/carMotion';
 import { dismissTvOverlayOnBackdrop } from './tvOverlayDismiss';
 
 export const TvCollectionOverlay = ({
@@ -29,8 +28,6 @@ export const TvCollectionOverlay = ({
     car?: boolean;
 }) => {
     const { t } = useTranslation();
-    const panelRef = useRef<HTMLDivElement>(null);
-    const sheetHandlers = useCarSheetPresentation(car, panelRef, onClose);
     const { tracks, isLoading, error, reload, hasMore, loadingMore, moreError, loadMore } =
         useTvCollectionTracks(collection, paginate);
     const firstNewRow = useRef<number | null>(null);
@@ -53,20 +50,17 @@ export const TvCollectionOverlay = ({
     return (
         <section
             id="tv-layer-collection"
-            data-tv-layer="collection"
-            className="tv-overlay tv-collection-overlay"
-            onClick={dismissTvOverlayOnBackdrop(onClose)}
+            data-tv-layer={car ? undefined : 'collection'}
+            className={car ? 'car-detail' : 'tv-overlay tv-collection-overlay'}
+            onClick={car ? undefined : dismissTvOverlayOnBackdrop(onClose)}
         >
             <div
-                ref={panelRef}
-                className={`tv-overlay-panel${car ? ' is-car-sheet' : ''}`}
-                role="dialog"
-                aria-modal="true"
+                className={car ? 'car-detail-content' : 'tv-overlay-panel'}
+                role={car ? 'region' : 'dialog'}
+                aria-modal={car ? undefined : true}
                 aria-labelledby="tv-collection-title"
-                {...sheetHandlers}
             >
-                {car && <div className="car-sheet-grabber" aria-hidden="true"><span /></div>}
-                <header className="tv-overlay-header" style={car ? { touchAction: 'none' } : undefined}>
+                <header className="tv-overlay-header">
                     <div>
                         <span className="tv-overlay-icon"><ListMusic size={22} /></span>
                         <span>

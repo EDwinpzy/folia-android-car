@@ -71,6 +71,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     private volatile boolean cachedPlaying = false;
     private volatile List<QueuedTrack> cachedQueue = Collections.emptyList();
     private static volatile boolean running = false;
+    private static volatile boolean hasCurrentTrack = false;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
     private static volatile String powerDiagnostic = "inactive";
@@ -146,7 +147,16 @@ public class FoliaPlaybackService extends MediaBrowserService {
             @Override public void onSeekTo(long position) { emitSeek(position); }
             @Override public void onSkipToQueueItem(long id) { handleQueueSelection((int) id); }
             @Override public void onPlayFromSearch(String query, Bundle extras) {
-                handlePlayFromSearch(query);
+                VoicePlayIntents.readSearch(query, extras).offer();
+                openTargetActivity(cachedLaunchTarget);
+            }
+            @Override public void onCustomAction(String action, Bundle extras) {
+                if ("music.liked".equals(action) || "music.personal_fm".equals(action)) {
+                    FoliaNativePlugin.offerVoiceEntryRequest(action, null);
+                    openTargetActivity(cachedLaunchTarget);
+                } else {
+                    super.onCustomAction(action, extras);
+                }
             }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
                 handlePlayFromMediaId(mediaId);
@@ -181,6 +191,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
         return running;
     }
 
+    static boolean hasCurrentTrack() {
+        return running && hasCurrentTrack;
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null || "clear".equals(intent.getAction())) {
@@ -212,6 +226,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
         if (cachedAlbum == null) cachedAlbum = "";
         if (cachedCoverUrl == null) cachedCoverUrl = "";
         if (cachedSongKey == null) cachedSongKey = "";
+        hasCurrentTrack = !cachedSongKey.isEmpty();
         lastPlaying = cachedPlaying;
         recordServiceStartIfNoteworthy();
         currentArtworkUrl = cachedCoverUrl.trim();
@@ -353,6 +368,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
                 translationActionIcon()
             ).build());
         }
+        builder.addCustomAction("music.liked", getString(R.string.shortcut_liked), R.drawable.ic_shortcut_liked);
+        builder.addCustomAction("music.personal_fm", getString(R.string.shortcut_fm), R.drawable.ic_shortcut_fm);
         return builder.build();
     }
 
@@ -561,16 +578,6 @@ public class FoliaPlaybackService extends MediaBrowserService {
         }
 
         result.sendResult(Collections.emptyList());
-    }
-
-    private void handlePlayFromSearch(String query) {
-        String normalized = VoicePlayIntents.normalize(query);
-        if (normalized == null) {
-            FoliaNativePlugin.offerVoiceResumeRequest();
-        } else {
-            FoliaNativePlugin.offerVoicePlayRequest(normalized);
-        }
-        openTargetActivity(cachedLaunchTarget);
     }
 
     private void handlePlayFromMediaId(String mediaId) {
@@ -822,6 +829,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     public void onDestroy() {
         recordServiceLifecycle("service-destroy", "Foreground playback service destroyed");
         running = false;
+        hasCurrentTrack = false;
         mainHandler.removeCallbacks(serviceHeartbeatRunnable);
         mainHandler.removeCallbacks(widgetRefreshRunnable);
         FoliaWidgetStore.setPausedFromService(this, true);

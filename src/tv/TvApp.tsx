@@ -108,12 +108,20 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const [collection, setCollection] = useState<ProviderCollection | null>(null);
     const [loginError, setLoginError] = useState<string | null>(null);
     const [chunkFailure, setChunkFailure] = useState(false);
+    const [carBoundaryRevision, setCarBoundaryRevision] = useState(0);
     const loginCompletionBaselineRef = useRef<number | null>(null);
     const playerChunkPrefetchFailedRef = useRef(false);
     const effectsChunkPrefetchFailedRef = useRef(false);
     const routeRef = useRef(route);
     routeRef.current = route;
-    const activeLayer = chunkFailure ? 'failure' : resolveTvLayer(route);
+    const carHomeReturn = useRef<TvRoute>(TV_HOME_ROUTE);
+    const homeOverlay = isCar && route.page === 'player' ? carHomeReturn.current.overlay : route.overlay;
+    const inlineCollection = isCar && homeOverlay === 'collection' ? collection : null;
+    const carSearch = isCar && homeOverlay === 'search';
+    const carDetailOpen = carSearch || Boolean(inlineCollection);
+    const carQueueOpen = isCar && route.overlay === 'queue';
+    const activeLayer = chunkFailure ? 'failure' : carQueueOpen ? 'car-player'
+        : route.page === 'home' && carDetailOpen ? 'home' : resolveTvLayer(route);
 
     const reportChunkFailure = useCallback((error: unknown) => {
         console.warn('[TV App] Chunk load failed', error);
@@ -122,8 +130,9 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
 
     const dismissChunkFailure = useCallback(() => {
         setChunkFailure(false);
+        if (isCar) setCarBoundaryRevision(revision => revision + 1);
         setRoute(TV_HOME_ROUTE);
-    }, []);
+    }, [isCar]);
 
     useNativeBackButton();
 
@@ -211,8 +220,9 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         touchControls();
     }, [revealPlayerChrome, touchControls]);
     const defaultFocus = useMemo(() => ({
-        home: isCar ? 'car-play' : 'home-hero',
+        home: carSearch ? 'search-input' : inlineCollection ? 'collection-play-all' : isCar ? 'car-play' : 'home-hero',
         controls: 'controls-play',
+        'car-player': player.currentIndex >= 0 ? 'queue-current' : 'overlay-close',
         effects: `effects-lyrics-${player.visualizerMode}`,
         queue: player.currentIndex >= 0
             ? 'queue-current'
@@ -239,6 +249,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         account.login,
         account.pendingSwitch,
         isCar,
+        inlineCollection,
+        carSearch,
         player.currentIndex,
         player.queue[0]?.id,
         player.visualizerMode,
@@ -259,7 +271,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             return true;
         }
         const next = isCar && route.page === 'player' && route.overlay === 'controls'
-            ? TV_HOME_ROUTE
+            ? carHomeReturn.current
             : resolveTvBackRoute(route, { offerExit: !isCar });
         if (!next) return false;
         if (route.overlay === 'collection') setCollection(null);
@@ -288,8 +300,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             cancelPendingChromeReveal();
             trackSkipGestureRef.current.clear();
             if (chunkFailure) {
-                setChunkFailure(false);
-                setRoute(TV_HOME_ROUTE);
+                dismissChunkFailure();
                 return true;
             }
             return goBack();
@@ -339,6 +350,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     }, [
         cancelPendingChromeReveal,
         chunkFailure,
+        dismissChunkFailure,
         goBack,
         isCar,
         playbackHorizontalGesture,
@@ -407,15 +419,15 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             setChunkFailure(true);
             return;
         }
+        if (isCar && routeRef.current.page === 'home') {
+            const { overlay } = routeRef.current;
+            carHomeReturn.current = overlay === 'search' || overlay === 'collection'
+                ? routeRef.current : TV_HOME_ROUTE;
+        }
         setRoute(current => ({ ...current, page: 'player', overlay: isCar ? 'controls' : null }));
     }, [isCar]);
 
     useTvWidgetOpenPlayer(openPlayer);
-
-    const openCarQueue = useCallback(() => {
-        cancelRadioPlayback();
-        setRoute(current => ({ ...current, overlay: 'queue' }));
-    }, [cancelRadioPlayback]);
 
     const openEffects = useCallback(() => {
         if (effectsChunkPrefetchFailedRef.current) {
@@ -424,10 +436,11 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         }
         void loadTvEffectsOverlay()
             .then(() => {
-                setRoute(resolveTvEffectsRoute);
+                setRoute(current => isCar && current.overlay === 'queue'
+                    ? { ...current, overlay: 'effects' } : resolveTvEffectsRoute(current));
             })
             .catch(reportChunkFailure);
-    }, [reportChunkFailure]);
+    }, [isCar, reportChunkFailure]);
 
     const leaveInBackground = useCallback(() => {
         setRoute(current => (
@@ -469,9 +482,11 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         if (songs.length === 0) return;
         cancelRadioPlayback();
         player.playQueue(songs, startIndex);
-        setCollection(null);
-        if (!stayOnHome) openPlayer();
-    }, [cancelRadioPlayback, openPlayer, player]);
+        if (!stayOnHome) {
+            if (!isCar) setCollection(null);
+            openPlayer();
+        }
+    }, [cancelRadioPlayback, isCar, openPlayer, player]);
 
     const playPersonalFm = useCallback((
         songs: SongResult[],
@@ -479,19 +494,20 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     ) => {
         if (songs.length === 0) return;
         player.playPersonalFm(songs, launch);
-        setCollection(null);
+        if (!isCar) setCollection(null);
         openPlayer();
-    }, [openPlayer, player]);
+    }, [isCar, openPlayer, player]);
 
     const playCollection = useCallback(async (
         collection: ProviderCollection | null | undefined,
+        canPlay: () => boolean,
     ): Promise<boolean> => {
         if (!collection) return false;
         try {
             const limit = Math.min(200, Math.max(1, collection.trackCount ?? 100));
             const page = await omni.getCollectionTracks(collection, { limit, offset: 0 });
             const playable = selectTvVoicePlayQueue(page.items, '');
-            if (!playable) return false;
+            if (!playable || !canPlay()) return false;
             playTracks(playable.songs, playable.startIndex);
             return true;
         } catch (error) {
@@ -503,11 +519,16 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const playVoiceEntry = useCallback(async (
         entry: string,
         query: string | null,
+        canPlay: () => boolean,
     ): Promise<boolean> => {
+        if (!canPlay()) return false;
         switch (entry) {
             case 'music.resume':
-                activateHero();
-                return true;
+                if (player.currentSong || library.localSongs.length || library.likedSongs.length) {
+                    activateHero();
+                    return true;
+                }
+                return false;
             case 'music.liked':
                 if (library.likedSongs.length === 0) return false;
                 playTracks(library.likedSongs, 0);
@@ -522,23 +543,39 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                 return true;
             case 'music.personal_fm': {
                 const playback = await online.playPersonalFm();
-                if (!playback) return false;
+                if (!playback || !canPlay()) return false;
                 playPersonalFm(playback.songs, playback.launch);
                 return true;
             }
             case 'music.daily_recommendations': {
                 const songs = await online.playDailyRecommendations();
-                if (!songs) return false;
+                if (!songs || !canPlay()) return false;
                 playTracks(songs, 0);
                 return true;
             }
             case 'music.cloud':
-                return playCollection(library.playlists.find(item => item.type === 'cloud'));
+                return playCollection(library.playlists.find(item => item.type === 'cloud'), canPlay);
             case 'music.playlist':
-                return playCollection(selectTvVoiceNamedItem(library.playlists, query));
+                return playCollection(selectTvVoiceNamedItem(library.playlists, query), canPlay);
             case 'music.album': {
                 const card = selectTvVoiceNamedItem(online.albumCards, query);
-                return playCollection(card?.raw as ProviderCollection | undefined);
+                if (await playCollection(card?.raw as ProviderCollection | undefined, canPlay)) return true;
+                if (!query || !canPlay()) return false;
+                try {
+                    const albums = await omni.searchProviderCollections(
+                        account.activeProviderId, 'album', query, { limit: 12, offset: 0 },
+                    );
+                    if (await playCollection(selectTvVoiceNamedItem(albums.items, query), canPlay)) return true;
+                    if (!canPlay()) return false;
+                    const page = await omni.searchSongs(query, { limit: 40, offset: 0 });
+                    const playable = selectTvVoicePlayQueue(page.items, query);
+                    if (!playable || !canPlay()) return false;
+                    playTracks(playable.songs, playable.startIndex);
+                    return true;
+                } catch (error) {
+                    console.warn('[TV Voice] Album search failed', error);
+                    return false;
+                }
             }
             case 'music.radio': {
                 const card = selectTvVoiceNamedItem(
@@ -553,16 +590,17 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     (card.raw as { personalFm?: PersonalFmLaunch } | undefined)?.personalFm;
                 if (selection) {
                     const playback = await online.playPersonalFm(selection);
-                    if (!playback) return false;
+                    if (!playback || !canPlay()) return false;
                     playPersonalFm(playback.songs, playback.launch);
                     return true;
                 }
-                return playCollection(card?.raw as ProviderCollection | undefined);
+                return playCollection(card?.raw as ProviderCollection | undefined, canPlay);
             }
             default:
                 return false;
         }
     }, [
+        account.activeProviderId,
         activateHero,
         library.likedSongs,
         library.localSongs,
@@ -575,9 +613,11 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         playCollection,
         playPersonalFm,
         playTracks,
+        player.currentSong,
     ]);
 
     useTvVoicePlay({
+        currentSongKey,
         onPlayTracks: playTracks,
         onResume: activateHero,
         onPlayEntry: playVoiceEntry,
@@ -593,7 +633,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         <div
             className={`tv-app${route.page === 'player' ? ' is-player' : ''}${
                 constrained ? ' is-constrained' : ''
-            }${isCar ? ' is-car' : ''}${touchInput ? ' is-touch-input' : ''}`}
+            }${isCar ? ' is-car' : ''}${carQueueOpen ? ' is-queue-open' : ''}${touchInput ? ' is-touch-input' : ''}`}
+            id={carQueueOpen ? 'tv-layer-car-player' : undefined}
             data-tv-performance-tier={performanceProfile.tier}
             data-tv-variant={variant}
         >
@@ -611,10 +652,10 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                 />
             )}
             <TvChunkLoadBoundary
-                key={route.page}
+                key={isCar ? carBoundaryRevision : route.page}
                 onChunkError={reportChunkFailure}
             >
-                {route.page === 'home' && isCar ? (
+                {isCar && (
                     <CarHome
                         account={account}
                         library={library}
@@ -626,6 +667,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         view={carView}
                         onViewChange={view => {
                             cancelRadioPlayback();
+                            if (carDetailOpen) goBack();
                             setCarView(view);
                         }}
                         onActivateHero={() => {
@@ -634,13 +676,22 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                             else openSearch();
                         }}
                         onOpenPlayer={openPlayer}
-                        onOpenQueue={openCarQueue}
+                        hidden={route.page !== 'home'}
+                        searchActive={carSearch}
+                        detail={carSearch ? (
+                            <TvSearchOverlay car onClose={goBack}
+                                onPlayTracks={(songs, index) => playTracks(songs, index, true)} />
+                        ) : inlineCollection && (
+                            <TvCollectionOverlay collection={inlineCollection} car paginate onClose={goBack}
+                                onPlayTracks={(songs, index) => playTracks(songs, index, true)} />
+                        )}
                         onOpenAccount={openAccount}
                         onOpenSearch={openSearch}
                         onPlayTracks={(songs, index) => playTracks(songs, index, true)}
-                        inert={route.overlay !== null}
+                        inert={route.overlay !== null && !carDetailOpen}
                     />
-                ) : route.page === 'home' ? (
+                )}
+                {route.page === 'home' && !isCar && (
                     <TvHome
                         account={account}
                         library={library}
@@ -654,7 +705,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         onOpenCollection={openCollection}
                         inert={route.overlay !== null}
                     />
-                ) : (
+                )}
+                {route.page === 'player' && (
                     <Suspense fallback={<div className="tv-page tv-player-page" aria-busy="true" />}>
                         <TvPlayer
                             player={player}
@@ -662,17 +714,19 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                             constrained={constrained}
                             isCar={isCar}
                             onSeekingChange={isCar ? setCarSeeking : undefined}
-                            onHome={isCar ? () => setRoute(TV_HOME_ROUTE) : undefined}
-                            onOpenQueue={() => setRoute(current => ({ ...current, overlay: 'queue' }))}
+                            onHome={isCar ? () => setRoute(carHomeReturn.current) : undefined}
+                            onOpenQueue={() => setRoute(current => ({ ...current, overlay: carQueueOpen ? 'controls' : 'queue' }))}
                             onOpenEffects={openEffects}
                             onRevealControls={revealPlayerChromeFromTouch}
                             onSongLikeChanged={library.applyLikedSongChange}
-                            inert={route.overlay !== null && route.overlay !== 'controls'}
+                            inert={!carQueueOpen && route.overlay !== null && route.overlay !== 'controls'}
                         />
                     </Suspense>
                 )}
-                {route.overlay === 'queue' && (
+                {(isCar ? route.page === 'player' : route.overlay === 'queue') && (
                     <TvQueueOverlay
+                        open={route.overlay === 'queue'}
+                        isPlaying={player.status === 'playing'}
                         queue={player.queue}
                         currentIndex={player.currentIndex}
                         car={isCar}
@@ -680,7 +734,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         onPlay={index => {
                             cancelRadioPlayback();
                             player.playQueueItem(index);
-                            setRoute({ page: 'player', overlay: 'controls' });
+                            if (!isCar) setRoute({ page: 'player', overlay: 'controls' });
                         }}
                     />
                 )}
@@ -698,21 +752,11 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         </Suspense>
                     </TvChunkLoadBoundary>
                 )}
-                {route.overlay === 'collection' && collection && (
-                    <TvCollectionOverlay
-                        collection={collection}
-                        car={isCar}
-                        paginate={isCar}
-                        onPlayTracks={playTracks}
-                        onClose={isCar ? goBack : undefined}
-                    />
+                {!isCar && route.overlay === 'collection' && collection && (
+                    <TvCollectionOverlay collection={collection} onPlayTracks={playTracks} />
                 )}
-                {route.overlay === 'search' && (
-                    <TvSearchOverlay
-                        car={isCar}
-                        onPlayTracks={playTracks}
-                        onClose={isCar ? goBack : undefined}
-                    />
+                {!isCar && route.overlay === 'search' && (
+                    <TvSearchOverlay onPlayTracks={playTracks} />
                 )}
                 {route.overlay === 'login' && (
                     <TvLoginOverlay

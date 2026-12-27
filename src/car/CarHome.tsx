@@ -1,6 +1,6 @@
-import { AudioLines, FolderOpen, Heart, History, ListMusic, LogIn, Play, Radio, RefreshCw, Search, Settings, UserRound } from 'lucide-react';
+import { AudioLines, FolderOpen, Heart, ListMusic, Play, Radio, RefreshCw, Search, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { SongResult } from '../types';
 import { getPlaybackSongKey, isSamePlaybackSong } from '../utils/appPlaybackGuards';
 import { formatTvTime } from '../tv/model/tvLyricFill';
@@ -16,11 +16,10 @@ import { useCarLibraryActions } from './useCarLibraryActions';
 
 // Keep transport within reach while the passenger browses local and online tracks.
 const sections = [
-    { id: 'recent', label: 'home.exploreRecent', icon: History },
-    { id: 'liked', label: 'tv.home.liked', icon: Heart },
-    { id: 'local', label: 'libraryTui.sourceLocal', icon: FolderOpen },
-    { id: 'playlists', label: 'home.playlists', icon: ListMusic },
     { id: 'radio', label: 'home.radioTab', icon: Radio },
+    { id: 'liked', label: 'tv.home.liked', icon: Heart },
+    { id: 'playlists', label: 'home.playlists', icon: ListMusic },
+    { id: 'local', label: 'libraryTui.sourceLocal', icon: FolderOpen },
     { id: 'settings', label: 'options.settingsWindowName', icon: Settings },
 ] as const;
 
@@ -29,7 +28,7 @@ export type CarLibraryView = {
     limit: number;
 };
 
-export const initialCarView: CarLibraryView = { section: 'recent', limit: CAR_HOME_ROW_SIZE };
+export const initialCarView: CarLibraryView = { section: 'radio', limit: CAR_HOME_ROW_SIZE };
 
 type CarHomeProps = Pick<CarDiscoverProps, 'online' | 'onOpenCollection' | 'onPlayPersonalFm'> & {
     onOpenEffects: () => void;
@@ -40,7 +39,9 @@ type CarHomeProps = Pick<CarDiscoverProps, 'online' | 'onOpenCollection' | 'onPl
     onViewChange: (view: CarLibraryView) => void;
     onActivateHero: () => void;
     onOpenPlayer: () => void;
-    onOpenQueue: () => void;
+    detail?: ReactNode;
+    searchActive?: boolean;
+    hidden?: boolean;
     onOpenSearch: () => void;
     onOpenAccount: () => void;
     onPlayTracks: (songs: SongResult[], index: number) => void;
@@ -49,11 +50,12 @@ type CarHomeProps = Pick<CarDiscoverProps, 'online' | 'onOpenCollection' | 'onPl
 
 export const CarHome = ({
     account, library, player, view, onViewChange, onActivateHero, onOpenPlayer,
-    onOpenQueue, onOpenSearch, onOpenAccount, onPlayTracks, inert,
+    detail, searchActive, hidden, onOpenSearch, onOpenAccount, onPlayTracks, inert,
     online, onOpenCollection, onPlayPersonalFm, onOpenEffects,
 }: CarHomeProps) => {
     const { t } = useTranslation();
     const { section, limit } = view;
+    const openAccountSettings = () => onViewChange({ section: 'settings', limit: CAR_HOME_ROW_SIZE });
     const { busy, needsAllFilesAccess, scanDeviceMusic, scanAllFilesMusic } =
         useCarLibraryActions(library.refreshLocalSongs);
     const lastAutoSection = useRef<string | null>(null);
@@ -67,14 +69,12 @@ export const CarHome = ({
         void scanDeviceMusic();
     }, [scanDeviceMusic, section]);
 
-    const tracks = section === 'local' ? library.localSongs
-        : section === 'liked' ? library.likedSongs : library.recentPlayedSongs;
+    const tracks = section === 'local' ? library.localSongs : library.likedSongs;
     const needsLogin = section === 'liked' && !account.isAuthenticated;
     const loading = section === 'local' ? library.isLoadingLocal && tracks.length === 0
         : section === 'liked' && library.isLoadingLiked;
     const scanning = section === 'local' && busy === 'scan';
-    const emptyLabel = section === 'recent' ? t('scratchpad.historyEmpty')
-        : section === 'local' ? t('localMusic.noLocalMusic')
+    const emptyLabel = section === 'local' ? t('localMusic.noLocalMusic')
         : needsLogin ? t('tv.home.loginForLiked')
             : library.likedError ? t('tv.home.likedError') : t('tv.home.likedEmpty');
     const scanStatus = scanning ? t('tv.car.scanning')
@@ -82,19 +82,13 @@ export const CarHome = ({
             : tracks.length ? t('tv.common.trackCount', { count: tracks.length }) : emptyLabel;
     const title = sections.find(item => item.id === section) ?? sections[0];
     const SectionIcon = title.icon;
-    const headerStatus = section === 'playlists' || section === 'radio'
-            ? (account.isAuthenticated ? account.providerLabel : t('tv.home.login'))
-            : section === 'settings'
-                ? account.providerLabel
-                : scanning && tracks.length ? scanStatus
-                    : loading ? t('tv.home.loading') : (tracks.length ? t('tv.common.trackCount', { count: tracks.length }) : '');
-    const accountLabel = account.isAuthenticated
-        ? `${account.activeAccount?.user?.nickname || t('tv.home.signedIn')} · ${account.providerLabel}`
-        : `${t('tv.home.login')} · ${account.providerLabel}`;
+    const headerStatus = section !== 'liked' && section !== 'local' ? ''
+        : scanning && tracks.length ? scanStatus
+            : loading ? t('tv.home.loading') : (tracks.length ? t('tv.common.trackCount', { count: tracks.length }) : '');
 
     return (
-        <div id="tv-layer-home" data-tv-layer="home" className="tv-page car-cockpit" inert={inert || undefined}>
-            <header className="car-topbar" data-tv-focus-group="home-header" data-tv-focus-axis="horizontal">
+        <div id="tv-layer-home" data-tv-layer="home" className="tv-page car-cockpit" hidden={hidden} inert={inert || hidden || undefined}>
+            {!detail && <header className="car-topbar" data-tv-focus-group="home-header" data-tv-focus-axis="horizontal">
                 <div className="car-topbar-title">
                     <h1>{t(title.label)}</h1>
                     {headerStatus && (
@@ -104,7 +98,7 @@ export const CarHome = ({
                     )}
                 </div>
                 <div className="car-topbar-actions">
-                    {(section === 'recent' || section === 'liked' || section === 'local') && tracks.length > 0 && (
+                    {(section === 'liked' || section === 'local') && tracks.length > 0 && (
                         <button type="button" data-tv-focusable="true" aria-label={t('tv.collection.playAll')} data-tv-focus-key="car-play-all"
                             onClick={() => onPlayTracks(tracks, 0)}>
                             <Play size={18} fill="currentColor" />{t('tv.collection.playAll')}
@@ -122,47 +116,30 @@ export const CarHome = ({
                             <button type="button" className="car-secondary-action" data-tv-focusable="true"
                                 aria-label={t('tv.car.scanAllFiles')} data-tv-focus-key="car-scan-all-files" aria-busy={scanning} disabled={scanning}
                                 onClick={() => void scanAllFilesMusic()}>
-                                <FolderOpen size={18} />{t('tv.car.scanAllFiles')}
+                                {t('tv.car.scanAllFiles')}
                             </button>
                         </>
                     )}
                 </div>
-                <button
-                    type="button"
-                    className="car-topbar-search"
-                    data-tv-focusable="true"
-                    aria-label={t('tv.search.open')} data-tv-focus-key="home-search"
-                    onClick={onOpenSearch}
-                >
-                    <Search size={20} />
-                    <span>{t('tv.search.open')}</span>
-                </button>
-                <button
-                    type="button"
-                    className="car-account"
-                    data-tv-focusable="true"
-                    data-tv-focus-key="home-account"
-                    onClick={onOpenAccount}
-                    aria-label={accountLabel}
-                    title={accountLabel}
-                >
-                    {account.isAuthenticated ? <UserRound size={18} /> : <LogIn size={18} />}
-                </button>
-            </header>
+            </header>}
             <nav className="car-rail" data-tv-focus-group="car-sections" data-tv-focus-axis="vertical">
                 <div className="car-rail-brand" aria-hidden="true">
                     <span className="car-rail-logo"><AudioLines size={20} /></span>
                     <span className="car-rail-brand-text">{t('tv.car.brand')}</span>
                 </div>
+                <button type="button" data-tv-focusable="true" data-tv-focus-key="home-search"
+                    aria-pressed={Boolean(searchActive)} aria-label={t('tv.search.open')} onClick={onOpenSearch}>
+                    <Search size={26} /><span>{t('tv.search.action')}</span>
+                </button>
                 {sections.map(({ id, label, icon: Icon }) => (
                     <button
                         key={id}
                         type="button"
                         data-tv-focusable="true"
                         data-tv-focus-key={`car-section-${id}`}
-                        aria-pressed={section === id}
+                        aria-pressed={!searchActive && section === id}
                         onClick={() => {
-                            if (id !== section) onViewChange({ section: id, limit: CAR_HOME_ROW_SIZE });
+                            if (detail || id !== section) onViewChange({ section: id, limit: CAR_HOME_ROW_SIZE });
                         }}
                     >
                         <Icon size={26} />
@@ -170,7 +147,7 @@ export const CarHome = ({
                     </button>
                 ))}
             </nav>
-            <main className="car-library-body" key={section} data-tv-focus-container="home-body">
+            {detail ?? <main className="car-library-body" key={section} data-tv-focus-container="home-body">
                 {section === 'settings' ? (
                     <CarSettings account={account} onOpenAccount={onOpenAccount} onOpenEffects={onOpenEffects} />
                 ) : section === 'playlists' || section === 'radio' ? (
@@ -179,7 +156,7 @@ export const CarHome = ({
                         account={account}
                         playlists={library.playlists}
                         online={online}
-                        onOpenAccount={onOpenAccount}
+                        onOpenAccount={openAccountSettings}
                         onOpenCollection={onOpenCollection}
                         onPlayPersonalFm={onPlayPersonalFm}
                         onPlayTracks={onPlayTracks}
@@ -194,9 +171,9 @@ export const CarHome = ({
                                     <button type="button" className="car-primary-pill" data-tv-focusable="true"
                                         data-tv-focus-key="car-empty-action"
                                         onClick={section === 'local' ? () => void scanDeviceMusic()
-                                            : needsLogin ? onOpenAccount : onOpenSearch}>
-                                        {section === 'local' ? <RefreshCw /> : needsLogin ? <UserRound /> : <Search />}
-                                        {section === 'local' ? t('tv.car.rescan') : needsLogin ? t('tv.home.login') : t('tv.search.action')}
+                                            : needsLogin ? openAccountSettings : onOpenSearch}>
+                                        {section === 'local' && <RefreshCw />}
+                                        {section === 'local' ? t('tv.car.rescan') : needsLogin ? t('options.settingsWindowName') : t('tv.search.action')}
                                     </button>
                                 )}
                             </div>
@@ -231,14 +208,16 @@ export const CarHome = ({
                         )}
                     </>
                 )}
-            </main>
-            <TvCarToolbar
-                onTransportAction={online.cancelRadioPlayback}
-                player={player}
-                onActivateHero={onActivateHero}
-                onOpenPlayer={player.currentSong ? onOpenPlayer : onOpenSearch}
-                onOpenQueue={onOpenQueue}
-            />
+            </main>}
+            {!hidden && (
+                <TvCarToolbar
+                    onTransportAction={online.cancelRadioPlayback}
+                    player={player}
+                    onActivateHero={onActivateHero}
+                    onOpenPlayer={player.currentSong ? onOpenPlayer : onOpenSearch}
+                    onLikeChanged={library.applyLikedSongChange}
+                />
+            )}
         </div>
     );
 };

@@ -8,6 +8,7 @@ export type TvLayerId =
     | 'controls'
     | 'effects'
     | 'queue'
+    | 'car-player'
     | 'collection'
     | 'search'
     | 'login'
@@ -25,7 +26,7 @@ export const getTvFocusableElements = (layer: TvLayerId): HTMLElement[] => {
     const root = document.getElementById(`tv-layer-${layer}`);
     if (!root) return [];
     return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(element => (
-        element.getClientRects().length > 0
+        !element.closest('[inert]') && element.getClientRects().length > 0
     ));
 };
 

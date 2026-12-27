@@ -96,9 +96,9 @@ it('opens the selected local track beyond the initial window with the complete q
     const props = {
         online: { cancelRadioPlayback: vi.fn() },
         account: { isAuthenticated: false },
-        library: { localSongs: [], likedSongs: [], recentPlayedSongs: tracks },
+        library: { localSongs: [], likedSongs: tracks, recentPlayedSongs: [] },
         player: { ...makePlayer(), queue: [] },
-        view: { section: 'recent', limit: CAR_HOME_ROW_SIZE },
+        view: { section: 'liked', limit: CAR_HOME_ROW_SIZE },
         onViewChange: vi.fn(),
         onPlayTracks,
     } as unknown as ComponentProps<typeof CarHome>;
@@ -109,7 +109,7 @@ it('opens the selected local track beyond the initial window with the complete q
     const more = container.querySelector<HTMLButtonElement>('.car-load-more');
     if (!more) throw new Error('Missing load more action');
     act(() => more.click());
-    const expanded = { section: 'recent' as const, limit: CAR_HOME_ROW_SIZE * 2 };
+    const expanded = { section: 'liked' as const, limit: CAR_HOME_ROW_SIZE * 2 };
     expect(props.onViewChange).toHaveBeenCalledWith(expanded);
     act(() => root.render(null));
     act(() => root.render(createElement(CarHome, { ...props, view: expanded })));
@@ -126,7 +126,7 @@ const menuProps = (section: ComponentProps<typeof CarHome>['view']['section']) =
     view: { section, limit: CAR_HOME_ROW_SIZE },
     onViewChange: vi.fn(),
     onActivateHero: vi.fn(),
-    onOpenQueue: vi.fn(),
+    onOpenSearch: vi.fn(),
     onOpenAccount: vi.fn(),
     onOpenEffects: vi.fn(),
     onOpenCollection: vi.fn(),
@@ -144,8 +144,8 @@ const click = (key: string) => {
     act(() => button.click());
 };
 
-it('shows six destinations without explore and keeps local music and queue reachable', () => {
-    const props = menuProps('recent');
+it('keeps search separate and orders the five car sections', () => {
+    const props = menuProps('liked');
     act(() => root.render(createElement(CarHome, props)));
     expect(container.querySelectorAll('.car-rail button')).toHaveLength(6);
     expect(container.querySelector('[data-tv-focus-key="car-section-explore"]')).toBeNull();
@@ -155,8 +155,11 @@ it('shows six destinations without explore and keeps local music and queue reach
     }
     click('car-play');
     expect(props.online.cancelRadioPlayback).toHaveBeenCalledOnce();
-    click('car-open-queue');
-    expect(props.onOpenQueue).toHaveBeenCalledOnce();
+    click('home-search');
+    expect(props.onOpenSearch).toHaveBeenCalledOnce();
+    expect(container.querySelector('[data-tv-focus-key="car-open-queue"]')).toBeNull();
+    expect(Array.from(container.querySelectorAll('.car-rail button'), item => item.getAttribute('data-tv-focus-key')))
+        .toEqual(['home-search', 'car-section-radio', 'car-section-liked', 'car-section-playlists', 'car-section-local', 'car-section-settings']);
     expect(container.querySelector('[data-tv-focus-group="car-transport"]')?.getAttribute('data-tv-focus-axis')).toBe('horizontal');
 });
 
@@ -180,7 +183,8 @@ it('opens playlists and provides login on signed-out recommendations', () => {
     guest.account.isAuthenticated = false;
     act(() => root.render(createElement(CarHome, guest)));
     click('car-online-login');
-    expect(guest.onOpenAccount).toHaveBeenCalledOnce();
+    expect(guest.onViewChange).toHaveBeenCalledWith({ section: 'settings', limit: CAR_HOME_ROW_SIZE });
+    expect(guest.onOpenAccount).not.toHaveBeenCalled();
 });
 
 it('plays daily recommendations through the existing radio model', async () => {
@@ -218,9 +222,10 @@ it('uses provider offsets to browse a long car playlist and play every remaining
         nextOffset: offset + limit,
     }));
     await act(async () => root.render(createElement(TvCollectionOverlay, {
-        collection: props.library.playlists[0], paginate: true, onPlayTracks: props.onPlayTracks,
+        collection: props.library.playlists[0], car: true, paginate: true, onPlayTracks: props.onPlayTracks,
     })));
-    expect(container.querySelectorAll('.tv-track-row')).toHaveLength(120);
+    expect(container.querySelector('[role=dialog]')).toBeNull();
+    expect(container.querySelectorAll('.car-detail .tv-track-row')).toHaveLength(120);
     await act(async () => click('collection-track-119-119'));
     expect(props.onPlayTracks).toHaveBeenCalledWith(tracks, 119);
     await act(async () => click('collection-more'));
