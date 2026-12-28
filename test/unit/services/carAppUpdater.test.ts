@@ -80,9 +80,9 @@ it('updates download progress and retries after an automatic download error', as
         getStatus: vi.fn().mockResolvedValue({ state: 'idle', currentVersion: '0.7.27-android.456' }),
         checkNow: vi.fn().mockResolvedValue({ state: 'available', tag: 'v0.7.27-android.457', percent: 0 }),
         downloadAndInstall,
-        addListener: vi.fn(async (event: string, cb: (status: Record<string, unknown>) => void) => {
+        addListener: vi.fn((event: string, cb: (status: Record<string, unknown>) => void) => {
             if (event === 'updateState') progressListener = cb;
-            return { remove: () => undefined };
+            return Promise.resolve({ remove: () => undefined });
         }),
     });
 
@@ -96,6 +96,8 @@ it('updates download progress and retries after an automatic download error', as
     expect(module.carAppUpdater.getSnapshot().state).toBe('available');
     await module.carAppUpdater.downloadAndInstall();
     expect(module.carAppUpdater.getSnapshot().state).toBe('ready');
-    progressListener?.({ state: 'downloading', percent: 42 });
+    const emitProgress = progressListener as unknown as (status: Record<string, unknown>) => void;
+    expect(emitProgress).toBeTypeOf('function');
+    emitProgress({ state: 'downloading', percent: 42 });
     expect(module.carAppUpdater.getSnapshot().percent).toBe(42);
 });
