@@ -104,7 +104,8 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void checkNow(PluginCall call) {
         boolean manual = call.getBoolean("manual", false);
-        long intervalMs = Math.max(60_000L, call.getDouble("intervalMs", 900_000d).longValue());
+        long requestedInterval = call.getDouble("intervalMs", 900_000d).longValue();
+        long intervalMs = manual ? 0L : Math.max(60_000L, requestedInterval);
         SharedPreferences prefs = prefs();
         long now = System.currentTimeMillis();
         if (!manual && now - prefs.getLong(KEY_LAST_CHECK, 0L) < intervalMs) {
@@ -586,6 +587,13 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             result.put("notes", current.notes);
             result.put("assetName", current.assetName);
             result.put("bytes", current.bytes);
+        } else if (verifiedFile != null) {
+            String savedTag = prefs().getString("verified_tag", "");
+            result.put("tag", savedTag);
+            result.put("versionName", savedTag.startsWith("v") ? savedTag.substring(1) : savedTag);
+            result.put("notes", "");
+            result.put("assetName", verifiedFile.getName());
+            result.put("bytes", verifiedFile.length());
         } else {
             result.put("tag", "");
             result.put("versionName", "");
