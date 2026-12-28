@@ -21,12 +21,14 @@ import { CarSeekBar } from './CarSeekBar';
 import { captureCarPlayerOrigin } from './carMotion';
 
 export const TvCarToolbar = ({
+    hidden,
     player,
     onTransportAction,
     onActivateHero,
     onOpenPlayer,
     onLikeChanged,
 }: {
+    hidden?: boolean;
     player: TvPlayerModel;
     onTransportAction: () => void;
     onActivateHero: () => void;
@@ -68,7 +70,7 @@ export const TvCarToolbar = ({
                 data-tv-focusable="true"
                 data-tv-focus-key="car-open-player"
                 onClick={() => {
-                    captureCarPlayerOrigin(artRef.current);
+                    if (song) captureCarPlayerOrigin(artRef.current);
                     onOpenPlayer();
                 }}
             >
@@ -138,7 +140,7 @@ export const TvCarToolbar = ({
                     </button>
                 </div>
             )}
-            <CarSeekBar player={player} showTimes />
+            <CarSeekBar player={player} showTimes suspendProgress={hidden} />
         </section>
     );
 };

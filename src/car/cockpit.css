@@ -21,6 +21,11 @@
 
 .tv-app.is-car .car-cockpit[hidden] { display: none; }
 
+.tv-app.is-car[data-car-ripple] .car-cockpit[hidden] {
+    display: grid;
+    pointer-events: none;
+}
+
 .car-cockpit button {
     border: 0;
     background: transparent;

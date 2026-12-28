@@ -1,4 +1,21 @@
 /* Playback presets share the same app accent and full-height queue. */
+.tv-app.is-car[data-car-ripple] .car-themed-player {
+    z-index: 1;
+}
+
+.car-player-ripple {
+    position: absolute;
+    z-index: 2;
+    left: var(--ripple-x);
+    top: var(--ripple-y);
+    width: var(--ripple-size);
+    height: var(--ripple-size);
+    pointer-events: none;
+    background: radial-gradient(circle closest-side,
+        transparent 85%, #a78bfa30 89%, #c4b5fd90 91%, transparent 93%,
+        #a78bfa30 96%, #e9d5ffb8 98%, transparent);
+}
+
 .tv-app.is-car[data-car-preset] {
     --car-bg: #17202c;
     --car-deep: #0e1117;

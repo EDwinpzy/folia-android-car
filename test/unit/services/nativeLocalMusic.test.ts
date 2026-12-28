@@ -64,6 +64,24 @@ it('updates the audio ref when a scanned file moves and never merges two distinc
     ]));
 });
 
+it('preserves songs outside a selected folder even when names and sizes match', async () => {
+    dbMock.getLocalSongs.mockResolvedValue([existingSong({ nativeAudioRef: '1' })]);
+    const scanLocalAudio = vi.fn().mockResolvedValue({
+        tracks: [{ id: '2', fileName: 'track.mp3', fileSize: 5000 }],
+    });
+    vi.stubGlobal('Capacitor', {
+        getPlatform: () => 'android',
+        Plugins: { FoliaNative: { scanLocalAudio } },
+    });
+
+    const directories = ['/storage/emulated/0/Music/B'];
+    const tracks = await scanAndroidDeviceMusic({ directories });
+
+    expect(scanLocalAudio).toHaveBeenCalledWith({ includeFileSystem: false, directories });
+    expect(tracks.map(track => track.id)).toEqual(['android-media-2']);
+    expect(dbMock.saveLocalSongs).toHaveBeenCalledWith([...tracks]);
+});
+
 it('requests all-files access before scanning USB folders and skips saving when denied', async () => {
     dbMock.getLocalSongs.mockResolvedValue([]);
     const scanLocalAudio = vi.fn().mockResolvedValue({ tracks: [] });

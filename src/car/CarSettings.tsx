@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, FolderSearch, Music2, Plus, Sparkles, UserRound, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { normalizeCarLocalDirPath, useCarLibrarySettingsStore } from '../stores/useCarLibrarySettingsStore';
 import type { TvAccountModel } from '../tv/hooks/useTvAccount';
 import { openDefaultMusicPlayerSettings } from './androidCarSettings';
 import {
-    getCarLocalScanDirs,
     listNativeLocalMusicDirectories,
-    normalizeCarLocalDirPath,
-    setCarLocalScanDirs,
     type CarLocalDirectoryOption,
 } from './carLocalScanDirs';
 
@@ -20,7 +18,8 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
     const { t } = useTranslation();
     const [notice, setNotice] = useState('');
     const [dirsOpen, setDirsOpen] = useState(false);
-    const [selectedDirs, setSelectedDirs] = useState<string[]>(() => getCarLocalScanDirs());
+    const selectedDirs = useCarLibrarySettingsStore(state => state.directories);
+    const setSelectedDirs = useCarLibrarySettingsStore(state => state.setDirectories);
     const [availableDirs, setAvailableDirs] = useState<CarLocalDirectoryOption[]>([]);
     const [customDir, setCustomDir] = useState('');
 
@@ -40,8 +39,7 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
     };
 
     const updateDirs = (next: string[]) => {
-        const saved = setCarLocalScanDirs(next);
-        setSelectedDirs(saved);
+        setSelectedDirs(next);
         setNotice('tv.car.localScanDirsSaved');
     };
 

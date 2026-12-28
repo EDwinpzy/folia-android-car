@@ -1632,9 +1632,17 @@ public class FoliaNativePlugin extends Plugin {
             while (raw.endsWith("/") && raw.length() > 1) {
                 raw = raw.substring(0, raw.length() - 1);
             }
-            if (!raw.isEmpty()) dirs.add(raw);
+            if (!raw.isEmpty()) dirs.add(canonicalAudioScanPath(raw));
         }
         return dirs;
+    }
+
+    private static String canonicalAudioScanPath(String path) {
+        try {
+            return new File(path).getCanonicalPath();
+        } catch (IOException ignored) {
+            return path;
+        }
     }
 
     private static boolean matchesAllowedDirectory(String filePath, List<String> allowedDirs) {
@@ -1643,7 +1651,7 @@ public class FoliaNativePlugin extends Plugin {
         String normalized = filePath.replace('\\', '/').toLowerCase(Locale.ROOT);
         for (String dir : allowedDirs) {
             String prefix = dir.toLowerCase(Locale.ROOT);
-            if (normalized.equals(prefix) || normalized.startsWith(prefix + "/")) return true;
+            if (normalized.equals(prefix) || normalized.startsWith(prefix.endsWith("/") ? prefix : prefix + "/")) return true;
         }
         return false;
     }
@@ -1702,8 +1710,9 @@ public class FoliaNativePlugin extends Plugin {
             while (cursor.moveToNext()) {
                 long id = cursor.getLong(idColumn);
                 String filePath = cursor.getString(dataColumn);
-                if (!matchesAllowedDirectory(filePath, allowedDirs)) continue;
-                if (filePath != null) knownPaths.add(filePath);
+                String canonicalPath = filePath == null || filePath.isEmpty() ? null : canonicalAudioScanPath(filePath);
+                if (!matchesAllowedDirectory(canonicalPath, allowedDirs)) continue;
+                if (canonicalPath != null) knownPaths.add(canonicalPath);
                 JSObject track = new JSObject();
                 track.put("id", String.valueOf(id));
                 track.put("fileName", cursor.getString(nameColumn));
@@ -1753,9 +1762,9 @@ public class FoliaNativePlugin extends Plugin {
         audioFiles.sort(Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
 
         for (File file : audioFiles) {
-            if (knownPaths.contains(file.getAbsolutePath())) continue;
-            MediaMetadataRetriever retriever = new MediaMetadataRetriever();
             try {
+                String canonicalPath = file.getCanonicalPath();
+                if (!LocalAudioServer.isAllowedExternalAudioPath(canonicalPath) || !knownPaths.add(canonicalPath)) continue;
                 String encoded = URLEncoder.encode(file.getAbsolutePath(), "UTF-8");
                 String ref = "file-" + encoded;
                 JSObject track = new JSObject();
@@ -1766,6 +1775,7 @@ public class FoliaNativePlugin extends Plugin {
                 String title = file.getName().replaceFirst("\\.[^.]+$", "");
                 String artist = "";
                 String album = "";
+                MediaMetadataRetriever retriever = new MediaMetadataRetriever();
                 try {
                     retriever.setDataSource(file.getAbsolutePath());
                     String rawDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);

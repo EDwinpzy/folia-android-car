@@ -104,7 +104,20 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.screenshot({ path: testInfo.outputPath('playing.png') });
     await keyTap('home-search');
     await page.locator('[data-tv-focus-key="search-input"]').fill('Folia Studio');
+    const home = page.locator('.car-cockpit');
+    const wave = page.locator('.car-player-ripple');
+    const homeCover = await page.locator('.tv-car-art').boundingBox();
+    if (!homeCover) throw new Error('The home cover is missing');
     await keyTap('car-open-player');
+    await expect(wave).toHaveCount(1, { timeout: 800 });
+    const waveLeft = await wave.evaluate(el => parseFloat(getComputedStyle(el).left));
+    expect(waveLeft).toBeCloseTo(homeCover.x + homeCover.width / 2, 1);
+    await expect(home).toHaveAttribute('inert', '');
+    await expect(home.locator('.tv-car-console')).toBeVisible();
+    await expect(page.locator('.tv-player-page')).toHaveCSS('clip-path', /^circle\(/);
+    await expect(wave).toHaveCount(0);
+    await expect(home).toBeHidden();
+    await expect(page.locator('.tv-player-page')).toHaveCSS('clip-path', 'none');
     await expect(page.locator('.tv-player-page')).toBeVisible();
     await expect(page.locator('.tv-control-dock')).toBeVisible();
     await expect(page.locator('.car-theme-art')).toBeVisible();
@@ -271,8 +284,11 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(page.locator('[data-tv-focus-key="search-input"]')).toHaveValue('Folia Studio');
     await page.reload();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await keyTap('car-open-player');
     await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
+    await expect(wave).toHaveCount(0);
+    await expect(home).toBeHidden();
     await expect(page.locator('.tv-app')).toHaveAttribute('data-car-color', 'ice');
 
     async function keyTap(id: string) {

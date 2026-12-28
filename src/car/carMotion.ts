@@ -1,10 +1,11 @@
 // src/car/carMotion.ts
 
-import { useEffect, useLayoutEffect, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const ORIGIN_TTL_MS = 1000;
 const SMOOTH_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const RIPPLE_DURATION = 820;
 
 let pendingOrigin: { rect: DOMRect; capturedAt: number } | null = null;
 
@@ -43,18 +44,66 @@ export const useCarModalPresentation = (enabled: boolean, panelRef: RefObject<HT
     }, [enabled, panelRef]);
 };
 
+const animateCarPlayerRipple = (page: HTMLDivElement, origin: DOMRect) => {
+    const app = page.closest<HTMLElement>('.tv-app.is-car');
+    const home = app?.querySelector<HTMLElement>('.car-cockpit[hidden]');
+    if (!app || !home || !CSS.supports('clip-path', 'circle(10px at 0 0)')) return undefined;
+
+    const bounds = page.getBoundingClientRect();
+    const x = Math.max(0, Math.min(bounds.width, origin.left + origin.width / 2 - bounds.left));
+    const y = Math.max(0, Math.min(bounds.height, origin.top + origin.height / 2 - bounds.top));
+    const radius = Math.ceil(Math.hypot(Math.max(x, bounds.width - x), Math.max(y, bounds.height - y))) + 6;
+    const wave = document.createElement('div');
+    wave.className = 'car-player-ripple';
+    wave.setAttribute('aria-hidden', 'true');
+    wave.style.setProperty('--ripple-x', `${x}px`);
+    wave.style.setProperty('--ripple-y', `${y}px`);
+    wave.style.setProperty('--ripple-size', `${radius * 2}px`);
+    app.append(wave);
+    app.dataset.carRipple = '';
+
+    const timings = { duration: RIPPLE_DURATION, easing: 'cubic-bezier(0.46, 0.12, 0.35, 1)' };
+    const reveal = page.animate([
+        { clipPath: `circle(0px at ${x}px ${y}px)` },
+        { clipPath: `circle(${radius}px at ${x}px ${y}px)` },
+    ], timings);
+    const backdrop = home.animate([
+        { transform: 'scale(1)', opacity: 1 },
+        { transform: 'scale(0.96)', opacity: 0.58 },
+    ], { ...timings, fill: 'both' });
+    const rings = wave.animate([
+        { transform: 'translate(-50%, -50%) scale(0.01)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) scale(0.15)', opacity: 0.92, offset: 0.15 },
+        { transform: 'translate(-50%, -50%) scale(0.84)', opacity: 0.65, offset: 0.84 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 },
+    ], timings);
+
+    const cleanup = () => {
+        reveal.onfinish = null;
+        delete app.dataset.carRipple;
+        backdrop.cancel();
+        rings.cancel();
+        reveal.cancel();
+        wave.remove();
+    };
+    reveal.onfinish = cleanup;
+    return cleanup;
+};
+
 export const useCarPlayerEntrance = (
     pageRef: RefObject<HTMLDivElement | null>,
     artRef: RefObject<HTMLDivElement | null>,
     copyRef: RefObject<HTMLDivElement | null>,
 ) => {
+    const originRef = useRef<DOMRect | null>(null);
     useLayoutEffect(() => {
-        const originRect = consumeCarPlayerOrigin();
+        const originRect = originRef.current ??= consumeCarPlayerOrigin();
         const page = pageRef.current;
         if (!page || typeof page.animate !== 'function' || prefersReducedMotion()) return undefined;
 
         const animations: Animation[] = [];
-        animations.push(page.animate(
+        const cleanupRipple = originRect ? animateCarPlayerRipple(page, originRect) : undefined;
+        if (!cleanupRipple) animations.push(page.animate(
             [
                 { opacity: 0 },
                 { opacity: 1 },
@@ -81,7 +130,7 @@ export const useCarPlayerEntrance = (
                             opacity: 1,
                         },
                     ],
-                    { duration: 420, easing: SMOOTH_EASE },
+                    { duration: cleanupRipple ? 650 : 420, easing: SMOOTH_EASE },
                 ));
             } else {
                 animations.push(art.animate(
@@ -117,6 +166,7 @@ export const useCarPlayerEntrance = (
         }
 
         return () => {
+            cleanupRipple?.();
             for (const animation of animations) animation.cancel();
         };
     }, [artRef, copyRef, pageRef]);

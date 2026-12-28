@@ -187,15 +187,14 @@ export const CarHome = ({
                     </>
                 )}
             </main>}
-            {!hidden && (
-                <TvCarToolbar
-                    onTransportAction={online.cancelRadioPlayback}
-                    player={player}
-                    onActivateHero={onActivateHero}
-                    onOpenPlayer={player.currentSong ? onOpenPlayer : onOpenSearch}
-                    onLikeChanged={library.applyLikedSongChange}
-                />
-            )}
+            <TvCarToolbar
+                hidden={hidden}
+                onTransportAction={online.cancelRadioPlayback}
+                player={player}
+                onActivateHero={onActivateHero}
+                onOpenPlayer={player.currentSong ? onOpenPlayer : onOpenSearch}
+                onLikeChanged={library.applyLikedSongChange}
+            />
         </div>
     );
 };
