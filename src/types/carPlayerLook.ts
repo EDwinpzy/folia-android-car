@@ -1,17 +1,14 @@
-// Playback dock and background preferences are independent of the lyric theme.
-export const CAR_DOCK_STYLES = ['frameless', 'glass'] as const;
-export const CAR_BACKGROUNDS = ['theme', 'navy', 'charcoal', 'forest', 'plum', 'custom'] as const;
+// Each choice applies to the full car playback screen.
+export const CAR_PLAYER_PRESETS = ['frameless', 'glass'] as const;
 
-export type CarDockStyle = typeof CAR_DOCK_STYLES[number];
-export type CarBackground = typeof CAR_BACKGROUNDS[number];
-export type CarPlayerLook = { dock: CarDockStyle; background: CarBackground };
+export type CarPlayerPreset = typeof CAR_PLAYER_PRESETS[number];
 
-export const DEFAULT_CAR_PLAYER_LOOK: CarPlayerLook = { dock: 'frameless', background: 'theme' };
+// Keep the existing setting's shape readable by installations with a saved dock choice.
+export type CarPlayerLook = { dock: CarPlayerPreset };
 
 export const parseCarPlayerLook = (value: unknown): CarPlayerLook | undefined => {
     if (!value || typeof value !== 'object') return undefined;
-    const { dock, background } = value as { dock?: unknown; background?: unknown };
-    const safeDock = CAR_DOCK_STYLES.find(option => option === dock);
-    const safeBackground = CAR_BACKGROUNDS.find(option => option === background);
-    return safeDock && safeBackground ? { dock: safeDock, background: safeBackground } : undefined;
+    const { dock } = value as { dock?: unknown };
+    const preset = CAR_PLAYER_PRESETS.find(option => option === dock);
+    return preset ? { dock: preset } : undefined;
 };

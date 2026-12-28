@@ -67,6 +67,7 @@ export const TvControlDock = ({
     onOpenEffects,
     onSeekingChange,
     car = false,
+    blocked = false,
     onPrevious = player.previous,
 }: {
     player: TvPlayerModel;
@@ -76,6 +77,7 @@ export const TvControlDock = ({
     onOpenEffects?: () => void;
     onSeekingChange?: (seeking: boolean) => void;
     car?: boolean;
+    blocked?: boolean;
     onPrevious?: () => void;
 }) => {
     const { t } = useTranslation();
@@ -95,7 +97,7 @@ export const TvControlDock = ({
             aria-pressed={like.isLiked}
             aria-busy={like.pending || undefined}
             title={like.disabledReason}
-            disabled={like.disabled}
+            disabled={like.disabled || blocked}
         >
             <Heart
                 size={21}
@@ -106,7 +108,7 @@ export const TvControlDock = ({
     return (
         <section id="tv-layer-controls" data-tv-layer="controls" className="tv-control-dock">
             {car ? (
-                <CarSeekBar player={player} onSeekingChange={onSeekingChange} showTimes />
+                <CarSeekBar player={player} onSeekingChange={onSeekingChange} blocked={blocked} showTimes />
             ) : (
                 <TvProgress player={player} constrained={constrained} />
             )}
@@ -129,6 +131,7 @@ export const TvControlDock = ({
                             type="button"
                             data-tv-focusable="true"
                             data-tv-focus-key="controls-prev"
+                            disabled={blocked}
                             onClick={onPrevious}
                             aria-label={t('tv.player.previous')}
                         >
@@ -139,6 +142,7 @@ export const TvControlDock = ({
                             className="is-primary"
                             data-tv-focusable="true"
                             data-tv-focus-key="controls-play"
+                            disabled={blocked}
                             onClick={player.togglePlayback}
                             aria-label={player.status === 'playing' ? t('tv.player.pause') : t('tv.player.play')}
                         >
@@ -150,6 +154,7 @@ export const TvControlDock = ({
                             type="button"
                             data-tv-focusable="true"
                             data-tv-focus-key="controls-next"
+                            disabled={blocked}
                             onClick={player.next}
                             aria-label={t('tv.player.next')}
                         >
@@ -163,6 +168,7 @@ export const TvControlDock = ({
                             className="is-utility"
                             data-tv-focusable="true"
                             data-tv-focus-key="controls-queue"
+                            disabled={blocked}
                             onClick={onOpenQueue}
                             aria-label={t('tv.player.queue')}
                         >
@@ -174,8 +180,9 @@ export const TvControlDock = ({
                                 className="is-utility"
                                 data-tv-focusable="true"
                                 data-tv-focus-key="controls-effects"
+                                disabled={blocked}
                                 onClick={onOpenEffects}
-                                aria-label={t(car ? 'tv.carThemes.appearance' : 'tv.effects.open')}
+                                aria-label={t(car ? 'tv.carThemes.presets' : 'tv.effects.open')}
                             >
                                 <Sparkles size={21} />
                             </button>

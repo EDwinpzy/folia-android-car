@@ -11,9 +11,8 @@ import { resolveTvTouchGesture } from '../tv/model/tvTouchGesture';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
 import type { SongResult } from '../types';
-import { useCarBackgroundImage } from './useCarBackgroundImage';
 
-// The eight themes share one lyric timeline and one fixed bottom control dock.
+// The presets share one lyric timeline and one fixed bottom control dock.
 export const CarPlayer = ({
     player, inert, onOpenQueue, onOpenEffects, onSeekingChange, onSongLikeChanged,
 }: {
@@ -25,10 +24,7 @@ export const CarPlayer = ({
     onSongLikeChanged: (song: SongResult, liked: boolean) => void;
 }) => {
     const { t } = useTranslation();
-    const theme = useCarPlayerSettingsStore(state => state.carPlayerTheme);
     const look = useCarPlayerSettingsStore(state => state.carPlayerLook);
-    const revision = useCarPlayerSettingsStore(state => state.backgroundRevision);
-    const photo = useCarBackgroundImage(look.background === 'custom', revision);
     const song = player.currentSong;
     const like = useTvSongLike(song, onSongLikeChanged);
     const cover = resolveTvSongCoverUrl(song, TV_COVER_SIZE.backdrop);
@@ -52,7 +48,6 @@ export const CarPlayer = ({
     }, [lines, player.currentTime]);
     const index = cursor.lines === lines ? cursor.index : -1;
     const current = lines?.[index];
-    const coverTheme = theme === 'obsidian' || theme === 'deepSea' || theme === 'glacier';
     const songName = song?.name || t('tv.player.noSong');
     const artist = song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong');
     const status = player.status === 'error' ? t('tv.player.playbackFailed')
@@ -71,41 +66,36 @@ export const CarPlayer = ({
         if (gesture === 'next') player.next();
         if (gesture === 'previous') player.skipPrevious();
     };
-    const showArtwork = (coverTheme || !lines?.length) && Boolean(song) && player.status !== 'error';
-    const singleLine = theme === 'focus' || theme === 'copper';
+    const showArtwork = !lines?.length && Boolean(song) && player.status !== 'error';
 
     return (
-        <div id="tv-layer-player" data-tv-layer="player" data-car-theme={theme}
-            data-car-dock={look.dock} data-car-background={look.background}
+        <div id="tv-layer-player" data-tv-layer="player" data-car-dock={look.dock}
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
-            {photo && <img className="car-custom-background" src={photo} alt="" aria-hidden="true" />}
-            {photo && <div className="car-custom-background-scrim" aria-hidden="true" />}
             <header className="car-theme-header">
                 <strong>{songName}</strong>
                 <small>{artist}</small>
                 {(status || like.notice) && <p role="status">{status || like.notice?.text}</p>}
             </header>
-            <section className="car-theme-stage" data-split={(showArtwork && Boolean(lines?.length)) || undefined}
+            <section className="car-theme-stage"
                 onPointerDown={startGesture} onPointerUp={finishGesture}
                 onPointerCancel={() => { gestureStart.current = null; }}>
                 {showArtwork && (
-                    <div className={lines?.length ? 'car-theme-art' : 'car-theme-art car-player-artwork'}>
+                    <div className="car-theme-art car-player-artwork">
                         {cover ? <img src={cover} decoding="async" alt="" /> : <Music2 aria-hidden="true" />}
-                        {!lines?.length && <strong>{songName}</strong>}
+                        <strong>{songName}</strong>
                     </div>
                 )}
                 {lines?.length ? (
                     <div className="car-theme-lyrics">
-                        {!singleLine && <p className="car-theme-neighbor">{lines[index - 1]?.fullText}</p>}
+                        <p className="car-theme-neighbor">{lines[index - 1]?.fullText}</p>
                         <p className="car-theme-current">{current?.fullText}</p>
                         {current?.translation && <p className="car-theme-translation">{current.translation}</p>}
-                        {!singleLine && <p className="car-theme-neighbor">{lines[index + 1]?.fullText}</p>}
+                        <p className="car-theme-neighbor">{lines[index + 1]?.fullText}</p>
                     </div>
                 ) : null}
-                {(theme === 'blueWave' || theme === 'tealSpectrum') && <div className="car-theme-wave" aria-hidden="true" />}
             </section>
-            <TvControlDock player={player} like={like} constrained car
+            <TvControlDock player={player} like={like} constrained car blocked={inert}
                 onOpenQueue={onOpenQueue} onOpenEffects={onOpenEffects} onPrevious={player.skipPrevious}
                 onSeekingChange={onSeekingChange} />
         </div>

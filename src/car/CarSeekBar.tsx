@@ -7,10 +7,11 @@ import { formatTvTime } from '../tv/model/tvLyricFill';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 
 // Preview locally during a drag and commit one seek on the native change event.
-export const CarSeekBar = ({ player, onSeekingChange, showTimes = false }: {
+export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked = false }: {
     player: Pick<TvPlayerModel, 'currentTime' | 'duration' | 'currentSong' | 'currentIndex' | 'seekTo'>;
     onSeekingChange?: (seeking: boolean) => void;
     showTimes?: boolean;
+    blocked?: boolean;
 }) => {
     const { t } = useTranslation();
     const { currentTime, duration, seekTo } = player;
@@ -66,7 +67,7 @@ export const CarSeekBar = ({ player, onSeekingChange, showTimes = false }: {
                 data-tv-remote-input="true"
                 aria-label={t('ui.progress')}
                 ref={input}
-                disabled={!length}
+                disabled={!length || blocked}
                 min={0}
                 max={length}
                 step="any"

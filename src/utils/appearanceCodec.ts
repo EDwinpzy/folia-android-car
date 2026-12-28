@@ -1,5 +1,4 @@
 import { parseCarPlayerLook, type CarPlayerLook } from '../types/carPlayerLook';
-import { isCarPlayerTheme, type CarPlayerTheme } from '../types/carPlayerTheme';
 import { normalizeNowPlayingCardPosition } from './nowPlayingCardPosition';
 import {
     DEFAULT_CLADDAGH_TUNING,
@@ -527,10 +526,6 @@ const decompressLumiere = (o: any) => normalizeLumiereTuning(Object.fromEntries(
     Object.entries(LUMIERE_SHORT_KEYS).map(([key, short]) => [key, o?.[short]]),
 ));
 
-const encodeCarPlayerTheme = (config: { carPlayerTheme?: unknown }, minified: { carpt?: CarPlayerTheme }) => {
-    if (isCarPlayerTheme(config.carPlayerTheme)) minified.carpt = config.carPlayerTheme;
-};
-
 const encodeCarPlayerLook = (config: { carPlayerLook?: unknown }, minified: { carlk?: CarPlayerLook }) => {
     minified.carlk = parseCarPlayerLook(config.carPlayerLook);
 };
@@ -544,7 +539,6 @@ export const compressConfig = (config: any): string => {
         };
     }
     encodeCarPlayerLook(config as { carPlayerLook?: unknown }, minified as { carlk?: CarPlayerLook });
-    encodeCarPlayerTheme(config as { carPlayerTheme?: unknown }, minified as { carpt?: CarPlayerTheme });
     if (config.visualizerMode) minified.vm = config.visualizerMode;
     if (config.randomVisualizerModePerSong !== undefined) minified.rvms = config.randomVisualizerModePerSong;
     if (config.randomVisualizerModes !== undefined) minified.rvm = normalizeRandomVisualizerModes(config.randomVisualizerModes);
@@ -652,7 +646,6 @@ export const decompressConfig = (str: string): any => {
         || parsed.t !== undefined
         || parsed.vm !== undefined
         || parsed.rvms !== undefined
-        || 'carpt' in (parsed as object)
         || 'carlk' in (parsed as object)
         || parsed.rvm !== undefined
         || parsed.ccb !== undefined
@@ -706,10 +699,9 @@ export const decompressConfig = (str: string): any => {
                 dark: decompressTheme(parsed.t.d),
             };
         }
-        const { carpt, carlk } = parsed as { carpt?: unknown; carlk?: unknown };
+        const { carlk } = parsed as { carlk?: unknown };
         const carPlayerLook = parseCarPlayerLook(carlk);
         if (carPlayerLook) Object.assign(decompressed, { carPlayerLook });
-        if (isCarPlayerTheme(carpt)) Object.assign(decompressed, { carPlayerTheme: carpt });
         if (parsed.vm) decompressed.visualizerMode = parsed.vm;
         if (parsed.rvms !== undefined) decompressed.randomVisualizerModePerSong = parsed.rvms;
         if (parsed.rvm !== undefined) decompressed.randomVisualizerModes = normalizeRandomVisualizerModes(parsed.rvm);
@@ -789,7 +781,7 @@ export const decompressConfig = (str: string): any => {
         // Frozen: the 13 lyric-style tunings in this list predate the visualizerTunings bundle, which carries any
         // new style. Do not add a lyric style here.
         const validKeys = [
-            'theme', 'carPlayerTheme', 'carPlayerLook', 'visualizerMode', 'randomVisualizerModePerSong', 'randomVisualizerModes', 'visualizerBackgroundMode', 'backgroundOpacity',
+            'theme', 'carPlayerLook', 'visualizerMode', 'randomVisualizerModePerSong', 'randomVisualizerModes', 'visualizerBackgroundMode', 'backgroundOpacity',
             'useCoverColorBg', 'disableVisualizerGeometricBackground', 'disableVisualizerVignette', 'staticMode',
             'visualizerOpacity', 'hidePlayerTranslationSubtitle', 'showSubtitleTranslation', 'subtitleContentMode',
             'subtitleOverlayLayout', 'subtitleOverlayBackground', 'subtitleUpcomingLyricsBlur', 'subtitleOverlayOpacity',

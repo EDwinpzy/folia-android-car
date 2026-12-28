@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { parseCarPlayerLook } from '../../../src/types/carPlayerLook';
 import { compressConfig, decompressConfig } from '../../../src/utils/appearanceCodec';
 
-// Check that these preferences round-trip without carrying the device-local photo.
-describe('car player appearance', () => {
-    it('round-trips both choices', () => {
+// Old appearance data keeps its selected look without enabling separate customization.
+describe('car player presets', () => {
+    it('keeps the old dock choice and ignores the previous background choice', () => {
         const carPlayerLook = { dock: 'glass', background: 'custom' };
-        expect(decompressConfig(compressConfig({ carPlayerLook }))).toEqual({ carPlayerLook });
+        expect(decompressConfig(compressConfig({ carPlayerLook }))).toEqual({ carPlayerLook: { dock: 'glass' } });
+        expect(parseCarPlayerLook({ dock: 'frameless', background: 'forest' })).toEqual({ dock: 'frameless' });
     });
 
-    it('rejects unknown dock and background values', () => {
-        expect(parseCarPlayerLook({ dock: 'legacy', background: 'navy' })).toBeUndefined();
-        expect(parseCarPlayerLook({ dock: 'glass', background: 'https://example.com/photo' })).toBeUndefined();
+    it('rejects unknown choices', () => {
+        expect(parseCarPlayerLook({ dock: 'legacy' })).toBeUndefined();
     });
 });
