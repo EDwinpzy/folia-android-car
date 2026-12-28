@@ -212,6 +212,24 @@ export default {
       "trackCount_other": "{{count}} tracks"
     },
     "carThemes": {
+      "appearance": "Player appearance",
+      "dockTitle": "Playback controls",
+      "frameless": "Frameless",
+      "glass": "Floating glass",
+      "backgroundTitle": "Background",
+      "backgrounds": {
+        "theme": "Theme background",
+        "navy": "Midnight blue",
+        "charcoal": "Charcoal",
+        "forest": "Deep green",
+        "plum": "Dark plum",
+        "custom": "Custom photo"
+      },
+      "chooseImage": "Choose photo",
+      "imageHint": "JPG, PNG or WebP up to 16 MB. Photos stay on this device.",
+      "savingImage": "Saving photo…",
+      "invalidImage": "Choose a readable JPG, PNG or WebP up to 16 MB and 24 megapixels.",
+      "imageSaveFailed": "Could not save the photo.",
       "title": "Playback themes",
       "focus": "Soft focus",
       "coast": "Coastal dusk",

@@ -92,7 +92,7 @@ const RESET_FOCUS_MEMORY_LAYERS = [
 export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const isCar = variant === 'car';
     const player = useTvPlayer();
-    const carTheme = useCarPlayerSettingsStore(state => state.carPlayerTheme);
+    const carDock = useCarPlayerSettingsStore(state => state.carPlayerLook.dock);
     const nativePlayback = useTvNativePlayback(player, isCar ? 'car' : 'tv');
     const performanceProfile = useTvPerformanceProfile();
     const constrained = isCar || performanceProfile.tier === 'constrained';
@@ -228,7 +228,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         home: carSearch ? 'search-input' : inlineCollection ? 'collection-play-all' : isCar ? 'car-play' : 'home-hero',
         controls: 'controls-play',
         'car-player': player.currentIndex >= 0 ? 'queue-current' : 'overlay-close',
-        effects: isCar ? `car-theme-${carTheme}` : `effects-lyrics-${player.visualizerMode}`,
+        effects: isCar ? `car-dock-${carDock}` : `effects-lyrics-${player.visualizerMode}`,
         queue: player.currentIndex >= 0
             ? 'queue-current'
             : player.queue[0]
@@ -253,7 +253,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         account.activeProviderId,
         account.login,
         account.pendingSwitch,
-        carTheme,
+        carDock,
         isCar,
         inlineCollection,
         carSearch,
@@ -721,7 +721,6 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     <CarPlayer
                         player={player}
                         inert={!carQueueOpen && route.overlay !== null && route.overlay !== 'controls'}
-                        onHome={() => setRoute(carHomeReturn.current)}
                         onSeekingChange={setCarSeeking}
                         onOpenQueue={() => setRoute(current => ({ ...current, overlay: carQueueOpen ? 'controls' : 'queue' }))}
                         onOpenEffects={openEffects}

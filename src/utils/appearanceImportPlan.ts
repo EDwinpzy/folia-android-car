@@ -70,6 +70,7 @@ export const ACTIVATE_CUSTOM_THEME_KEY = 'activateCustomTheme';
 // plan can never promise a change that will not happen.
 const FIELD_GROUPS: Record<string, ImportGroup> = {
     carPlayerTheme: 'visualizer',
+    carPlayerLook: 'visualizer',
     visualizerMode: 'visualizer',
     randomVisualizerModePerSong: 'visualizer',
     randomVisualizerModes: 'visualizer',

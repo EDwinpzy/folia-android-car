@@ -3,6 +3,7 @@ import { importFoliumParams, snapshotFoliumParams } from '../../../../../mods/pa
 import { buildVisualSettingsConfig } from '../../../../../services/obs/visualSettingsConfig';
 import { isThemeGenerationSource, type ThemeGenerationSource } from '../../../../../services/themePreferences';
 import { useCarPlayerSettingsStore } from '../../../../../stores/useCarPlayerSettingsStore';
+import { parseCarPlayerLook } from '../../../../../types/carPlayerLook';
 import { isCarPlayerTheme } from '../../../../../types/carPlayerTheme';
 import { useLatticeSettingsStore } from '../../../../../stores/useLatticeSettingsStore';
 import { useLibraryWallLookStore } from '../../../../../stores/useLibraryWallLookStore';
@@ -62,6 +63,7 @@ export const buildCurrentConfig = (theme: ConfigThemeControls, exportThemeType: 
         theme: exportTheme,
         ...buildVisualSettingsConfig(),
         carPlayerTheme: useCarPlayerSettingsStore.getState().carPlayerTheme,
+        carPlayerLook: useCarPlayerSettingsStore.getState().carPlayerLook,
         songThemeAutoSwitchEnabled: theme.songThemeAutoSwitchEnabled,
         songThemeAutoGenerateEnabled: theme.songThemeAutoGenerateEnabled,
         // Mod settings and tunings (Folium param store) are visual settings too.
@@ -77,7 +79,10 @@ export const buildCurrentConfig = (theme: ConfigThemeControls, exportThemeType: 
 export const planConfigImport = (text: string, theme: ConfigThemeControls): { config: any; plan: ImportPlan } => {
     // Import accepts a bare shortcode/JSON or a full OBS URL (extracting its cfg param), so a look can be re-tuned from someone's link.
     const config = decompressConfig(extractCfgFromInput(text));
-    const carConfig = config as { carPlayerTheme?: unknown };
+    const carConfig = config as { carPlayerTheme?: unknown; carPlayerLook?: unknown };
+    const safeLook = parseCarPlayerLook(carConfig.carPlayerLook);
+    if (safeLook) carConfig.carPlayerLook = safeLook;
+    else delete carConfig.carPlayerLook;
     if (!isCarPlayerTheme(carConfig.carPlayerTheme)) delete carConfig.carPlayerTheme;
     const customFont = useTypographySettingsStore.getState().lyricsCustomFont;
     const plan = buildImportPlan({
@@ -85,6 +90,7 @@ export const planConfigImport = (text: string, theme: ConfigThemeControls): { co
         current: {
             ...buildVisualSettingsConfig(),
             carPlayerTheme: useCarPlayerSettingsStore.getState().carPlayerTheme,
+            carPlayerLook: useCarPlayerSettingsStore.getState().carPlayerLook,
             theme: theme.customTheme ?? null,
         },
         switches: {
@@ -137,7 +143,9 @@ export const applyImportedConfig = (config: any, keys: string[], theme: ConfigTh
     }
 
     // 2. Restore Visualizer Setup
-    const { carPlayerTheme } = config as { carPlayerTheme?: unknown };
+    const { carPlayerTheme, carPlayerLook } = config as { carPlayerTheme?: unknown; carPlayerLook?: unknown };
+    const safeLook = parseCarPlayerLook(carPlayerLook);
+    if (has('carPlayerLook') && safeLook) useCarPlayerSettingsStore.getState().setCarPlayerLook(safeLook);
     if (has('carPlayerTheme') && isCarPlayerTheme(carPlayerTheme)) {
         useCarPlayerSettingsStore.getState().setCarPlayerTheme(carPlayerTheme);
     }

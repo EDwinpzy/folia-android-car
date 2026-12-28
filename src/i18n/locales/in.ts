@@ -6,6 +6,24 @@ export default {
       "trackCount_other": "{{count}} lagu"
     },
     "carThemes": {
+      "appearance": "Tampilan pemutar",
+      "dockTitle": "Kontrol pemutaran",
+      "frameless": "Tanpa bingkai",
+      "glass": "Kaca mengambang",
+      "backgroundTitle": "Latar belakang",
+      "backgrounds": {
+        "theme": "Latar tema",
+        "navy": "Biru malam",
+        "charcoal": "Arang",
+        "forest": "Hijau tua",
+        "plum": "Ungu tua",
+        "custom": "Foto pilihan"
+      },
+      "chooseImage": "Pilih foto",
+      "imageHint": "JPG, PNG atau WebP hingga 16 MB. Foto disimpan di perangkat ini.",
+      "savingImage": "Menyimpan foto…",
+      "invalidImage": "Pilih JPG, PNG atau WebP hingga 16 MB dan 24 megapiksel yang dapat dibuka.",
+      "imageSaveFailed": "Foto gagal disimpan.",
       "title": "Tema pemutaran",
       "focus": "Fokus lembut",
       "coast": "Senja pesisir",

@@ -3,7 +3,6 @@
 import { CarSeekBar } from '../../car/CarSeekBar';
 import { motion, useMotionValueEvent, useTransform } from 'framer-motion';
 import {
-    ChevronDown,
     Heart,
     ListMusic,
     Pause,
@@ -67,7 +66,7 @@ export const TvControlDock = ({
     onOpenQueue,
     onOpenEffects,
     onSeekingChange,
-    onHome,
+    car = false,
     onPrevious = player.previous,
 }: {
     player: TvPlayerModel;
@@ -76,34 +75,42 @@ export const TvControlDock = ({
     onOpenQueue: () => void;
     onOpenEffects?: () => void;
     onSeekingChange?: (seeking: boolean) => void;
-    onHome?: () => void;
+    car?: boolean;
     onPrevious?: () => void;
 }) => {
     const { t } = useTranslation();
     const song = player.currentSong;
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.row);
+    const likeButton = (
+        <button
+            type="button"
+            className={`is-utility${like.isLiked ? ' is-liked' : ''}`}
+            data-tv-focusable="true"
+            data-tv-focus-key="controls-like"
+            onClick={like.toggle}
+            aria-label={
+                like.disabledReason
+                || (like.isLiked ? t('player.unlike') : t('player.like'))
+            }
+            aria-pressed={like.isLiked}
+            aria-busy={like.pending || undefined}
+            title={like.disabledReason}
+            disabled={like.disabled}
+        >
+            <Heart
+                size={21}
+                fill={like.isLiked ? 'currentColor' : 'none'}
+            />
+        </button>
+    );
     return (
         <section id="tv-layer-controls" data-tv-layer="controls" className="tv-control-dock">
-            {onHome ? (
+            {car ? (
                 <CarSeekBar player={player} onSeekingChange={onSeekingChange} showTimes />
             ) : (
                 <TvProgress player={player} constrained={constrained} />
             )}
             <div className="tv-control-main">
-                {onHome && (
-                    <button
-                        type="button"
-                        className="car-home-button"
-                        data-tv-focusable="true"
-                        data-tv-focus-key="controls-home"
-                        data-tv-focus-group="controls-actions"
-                        data-tv-focus-axis="horizontal"
-                        aria-label={t('ui.backToHome')}
-                        onClick={onHome}
-                    >
-                        <ChevronDown size={30} />
-                    </button>
-                )}
                 <div className="tv-control-song">
                     {coverUrl && <img src={coverUrl} alt="" loading="eager" decoding="async" />}
                     <span>
@@ -116,6 +123,7 @@ export const TvControlDock = ({
                     data-tv-focus-group="controls-actions"
                     data-tv-focus-axis="horizontal"
                 >
+                    {car && likeButton}
                     <span className="tv-control-transport">
                         <button
                             type="button"
@@ -149,26 +157,7 @@ export const TvControlDock = ({
                         </button>
                     </span>
                     <span className="tv-control-utilities">
-                        <button
-                            type="button"
-                            className={`is-utility${like.isLiked ? ' is-liked' : ''}`}
-                            data-tv-focusable="true"
-                            data-tv-focus-key="controls-like"
-                            onClick={like.toggle}
-                            aria-label={
-                                like.disabledReason
-                                || (like.isLiked ? t('player.unlike') : t('player.like'))
-                            }
-                            aria-pressed={like.isLiked}
-                            aria-busy={like.pending || undefined}
-                            title={like.disabledReason}
-                            disabled={like.disabled}
-                        >
-                            <Heart
-                                size={21}
-                                fill={like.isLiked ? 'currentColor' : 'none'}
-                            />
-                        </button>
+                        {!car && likeButton}
                         <button
                             type="button"
                             className="is-utility"
@@ -186,7 +175,7 @@ export const TvControlDock = ({
                                 data-tv-focusable="true"
                                 data-tv-focus-key="controls-effects"
                                 onClick={onOpenEffects}
-                                aria-label={t(onHome ? 'tv.carThemes.title' : 'tv.effects.open')}
+                                aria-label={t(car ? 'tv.carThemes.appearance' : 'tv.effects.open')}
                             >
                                 <Sparkles size={21} />
                             </button>

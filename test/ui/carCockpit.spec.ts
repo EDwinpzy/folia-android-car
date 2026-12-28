@@ -85,6 +85,7 @@ test('recent songs open the full player and return to the library', async ({ pag
             })),
         }));
     });
+    await page.clock.install();
     await page.goto('/car.html');
     await keyTap('car-play');
     await expect(page.locator('[data-tv-focus-key="car-like"]')).toBeVisible();
@@ -118,6 +119,14 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(page.locator('.tv-control-dock :focus')).toHaveCount(1);
     await keyTap('controls-queue');
     await expect(queue).toBeHidden();
+    await page.setViewportSize({ width: 640, height: 360 });
+    await keyTap('controls-queue');
+    await expect(queue).toBeVisible();
+    for (const id of ['controls-queue', 'controls-effects']) {
+        await expect(page.locator(`[data-tv-focus-key="${id}"]`)).toBeInViewport({ ratio: 1 });
+    }
+    await keyTap('controls-queue');
+    await expect(queue).toBeHidden();
     const play = page.locator('[data-tv-focus-key="controls-play"]');
     const slider = page.locator('.tv-control-dock input');
     for (const width of [800, 1280, 1920]) {
@@ -136,7 +145,6 @@ test('recent songs open the full player and return to the library', async ({ pag
             expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(47);
         }
     }
-    await page.clock.install();
     await page.clock.fastForward(8_000);
     await expect(play).toBeInViewport({ ratio: 1 });
     await expect(slider).toBeInViewport({ ratio: 1 });
@@ -146,6 +154,13 @@ test('recent songs open the full player and return to the library', async ({ pag
     const dockBox = await page.locator('.tv-control-dock').boundingBox();
     if (!overlayBox || !dockBox) throw new Error('Theme settings or playback dock is missing');
     expect(overlayBox.y + overlayBox.height).toBeLessThanOrEqual(dockBox.y + 1);
+    // Chromium 83 does not enforce inert.
+    await page.locator('.car-themed-player').evaluate(el => el.removeAttribute('inert'));
+    const blockedQueue = await page.locator('[data-tv-focus-key="controls-queue"]').boundingBox();
+    if (!blockedQueue) throw new Error('Playback dock is missing while changing appearance');
+    await page.touchscreen.tap(blockedQueue.x + blockedQueue.width / 2, blockedQueue.y + blockedQueue.height / 2);
+    await expect(themeOverlay).toBeVisible();
+    await expect(queue).toBeHidden();
     const themes = page.locator('.car-theme-grid button');
     await expect(themes).toHaveCount(8);
     await expect(page.locator('.tv-effects-grid.is-lyrics, .tv-effects-grid.is-backgrounds')).toHaveCount(0);
@@ -178,12 +193,37 @@ test('recent songs open the full player and return to the library', async ({ pag
     });
     expect(playerBackground).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('coast.png') });
-    await keyTap('controls-home');
+    await expect(page.locator('[data-tv-focus-key="controls-home"]')).toHaveCount(0);
+    const player = page.locator('.car-themed-player');
+    const photoFixture = await page.screenshot({ clip: { x: 300, y: 30, width: 160, height: 90 } });
+    await keyTap('controls-effects');
+    await keyTap('car-background-navy');
+    await expect(player).toHaveCSS('background-color', 'rgb(11, 22, 43)');
+    await expect(player).toHaveCSS('background-image', 'none');
+    await page.keyboard.press('Escape');
+    await expect(player).toHaveAttribute('data-car-dock', 'frameless');
+    await page.screenshot({ path: testInfo.outputPath('frameless-navy.png') });
+    await keyTap('controls-effects');
+    await keyTap('car-dock-glass');
+    await page.keyboard.press('Escape');
+    await expect(player).toHaveAttribute('data-car-dock', 'glass');
+    await page.screenshot({ path: testInfo.outputPath('glass-navy.png') });
+    await keyTap('controls-effects');
+    await page.locator('input[type="file"]').setInputFiles({
+        name: 'car-look.png', mimeType: 'image/png', buffer: photoFixture,
+    });
+    await expect(player).toHaveAttribute('data-car-background', 'custom');
+    await expect(page.locator('.car-custom-background')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(page.locator('[data-tv-focus-key="search-input"]')).toHaveValue('Folia Studio');
     await page.reload();
     await keyTap('car-open-player');
-    await expect(page.locator('.car-themed-player')).toHaveAttribute('data-car-theme', 'coast');
+    await expect(player).toHaveAttribute('data-car-theme', 'coast');
+    await expect(player).toHaveAttribute('data-car-dock', 'glass');
+    await expect(player).toHaveAttribute('data-car-background', 'custom');
+    await expect(page.locator('.car-custom-background')).toBeVisible();
 
     async function keyTap(id: string) {
         await page.locator(`[data-tv-focus-key="${id}"]`).tap({ timeout: 5000 });
