@@ -103,7 +103,7 @@ android/app/build/outputs/apk/debug/app-debug.apk
 
 ## 在线更新
 
-车机「设置 → 在线更新」通过 GitHub Releases（`EDwinpzy/folia-android-car`）检查正式版本：
+车机「设置 → 在线更新」通过 GitHub Releases 网页 Feed（`EDwinpzy/folia-android-car/releases.atom`）检查正式版本，并读取同 Release 发布的 `.apk.sha256` 校验文件，不依赖匿名 `api.github.com`（避免多车共用公网 IP 触发每小时 60 次限额 403）：
 
 - 默认开启自动检查，启动 15 秒后首次检查、之后每 30 分钟节流检查一次；可在设置中关闭或在命令面板执行「车机自动更新」命令。
 - 自动更新只接受 `vA.B.C-android.N` 车机正式标签且附带 `Folia-Car-*.apk` 资产的正式 Release，忽略桌面 `vA.B.C` 标签、nightly 与 prerelease。

@@ -21,8 +21,13 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.StringReader;
+import org.xml.sax.InputSource;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -329,51 +334,72 @@ public class FoliaAppUpdaterPlugin extends Plugin {
 
     private Candidate findLatestCandidate() throws Exception {
         Request request = new Request.Builder()
-            .url(FoliaAppUpdaterPolicy.RELEASES_API)
-            .header("Accept", "application/vnd.github+json")
+            .url(FoliaAppUpdaterPolicy.RELEASES_ATOM)
             .header("User-Agent", "Folia-Android-Car")
             .build();
         try (Response response = CLIENT.newCall(request).execute()) {
             if (!response.isSuccessful()) throw new IOException("GitHub HTTP " + response.code());
             ResponseBody body = response.body();
             if (body == null) throw new IOException("GitHub 返回空响应");
-            JSONArray releases = new JSONArray(body.string());
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            // Atom feeds carry plain release text; disallow external entities defensively.
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(body.string())));
+            NodeList entries = doc.getElementsByTagName("entry");
             Candidate best = null;
             String snoozed = prefs().getString(KEY_SNOOZE_TAG, "");
-            for (int i = 0; i < releases.length(); i++) {
-                JSONObject release = releases.optJSONObject(i);
-                if (release == null || release.optBoolean("draft") || release.optBoolean("prerelease")) continue;
-                String tag = release.optString("tag_name", "");
+            for (int i = 0; i < entries.getLength(); i++) {
+                Element entry = (Element) entries.item(i);
+                String link = "";
+                NodeList links = entry.getElementsByTagName("link");
+                for (int l = 0; l < links.getLength(); l++) {
+                    Element linkEl = (Element) links.item(l);
+                    if ("alternate".equals(linkEl.getAttribute("rel"))) link = linkEl.getAttribute("href");
+                }
+                String tag = link.substring(link.lastIndexOf('/') + 1);
                 FoliaAppUpdaterPolicy.Version version = FoliaAppUpdaterPolicy.parseTag(tag);
                 if (version == null) continue;
                 if (tag.equals(snoozed)) continue;
                 if (best != null && version.compareTo(best.version) <= 0) continue;
-                JSONArray assets = release.optJSONArray("assets");
-                if (assets == null) continue;
-                for (int a = 0; a < assets.length(); a++) {
-                    JSONObject asset = assets.optJSONObject(a);
-                    if (asset == null) continue;
-                    String name = asset.optString("name", "");
-                    if (!FoliaAppUpdaterPolicy.isCarApkAsset(name)) continue;
-                    String sha256 = FoliaAppUpdaterPolicy.parseSha256Digest(asset.optString("digest", ""));
-                    String url = asset.optString("browser_download_url", "");
-                    long size = asset.optLong("size", 0L);
-                    // Require GitHub's SHA-256 digest; never fall back to fail-open hash skipping.
-                    if (sha256 == null || size <= 0 || !FoliaAppUpdaterPolicy.isTrustedDownloadUrl(url)) continue;
-                    Candidate item = new Candidate();
-                    item.tag = tag;
-                    item.versionName = tag.startsWith("v") ? tag.substring(1) : tag;
-                    item.version = version;
-                    item.notes = release.optString("body", "");
-                    item.assetName = name;
-                    item.downloadUrl = url;
-                    item.sha256 = sha256;
-                    item.bytes = size;
-                    best = item;
-                    break;
-                }
+                String versionName = tag.startsWith("v") ? tag.substring(1) : tag;
+                String url = FoliaAppUpdaterPolicy.assetDownloadUrl(tag, versionName);
+                if (!FoliaAppUpdaterPolicy.isTrustedDownloadUrl(url)) continue;
+                String shaSidecar = fetchReleaseSha256(FoliaAppUpdaterPolicy.shaSidecarUrl(tag, versionName));
+                if (shaSidecar.isEmpty()) continue;
+                NodeList contents = entry.getElementsByTagName("content");
+                String notes = contents.getLength() > 0 ? ((Element) contents.item(0)).getTextContent() : "";
+                Candidate item = new Candidate();
+                item.tag = tag;
+                item.versionName = versionName;
+                item.version = version;
+                item.notes = notes.length() > 400 ? notes.substring(0, 400) : notes;
+                item.assetName = "Folia-Car-" + versionName + ".apk";
+                item.downloadUrl = url;
+                item.sha256 = shaSidecar;
+                item.bytes = 0L;
+                best = item;
             }
             return best;
+        }
+    }
+
+    private String fetchReleaseSha256(String sidecarUrl) {
+        if (!FoliaAppUpdaterPolicy.isTrustedDownloadUrl(sidecarUrl)) return "";
+        Request request = new Request.Builder()
+            .url(sidecarUrl)
+            .header("User-Agent", "Folia-Android-Car")
+            .build();
+        try (Response response = CLIENT.newCall(request).execute()) {
+            if (!response.isSuccessful() || response.body() == null) return "";
+            String text = response.body().string().trim();
+            String firstToken = text.split("\\s+")[0];
+            if (firstToken.matches("(?i)[0-9a-f]{64}")) {
+                return firstToken.toLowerCase(java.util.Locale.US);
+            }
+            return FoliaAppUpdaterPolicy.parseSha256Digest(firstToken);
+        } catch (Exception error) {
+            Log.w(TAG, "sha256 sidecar fetch failed: " + sidecarUrl, error);
+            return "";
         }
     }
 
@@ -423,6 +449,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             ResponseBody body = response.body();
             if (body == null) throw new IOException("下载响应为空");
             long total = body.contentLength() > 0 ? body.contentLength() : target.bytes;
+            if (target.bytes <= 0) target.bytes = total;
             long lastEmit = 0L;
             try (InputStream input = body.byteStream(); FileOutputStream output = new FileOutputStream(partial)) {
                 byte[] buffer = new byte[64 * 1024];
@@ -452,7 +479,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     }
 
     private void verifyApk(File file, Candidate target) throws Exception {
-        if (!file.isFile() || file.length() != target.bytes) {
+        if (!file.isFile() || (target.bytes > 0 && file.length() != target.bytes)) {
             throw new IOException("安装包大小不匹配");
         }
         if (target.sha256.isEmpty() || !sha256(file).equalsIgnoreCase(target.sha256)) {
