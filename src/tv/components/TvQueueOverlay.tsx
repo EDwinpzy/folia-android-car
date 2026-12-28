@@ -1,7 +1,7 @@
 // src/tv/components/TvQueueOverlay.tsx
 
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
-import { ListMusic, Music2 } from 'lucide-react';
+import { ListMusic, Music2, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
 import type { SongResult } from '../../types';
@@ -74,7 +74,7 @@ const QueueContents = ({
                                     {cover}
                                     {current && (
                                         <span className="tv-playing-bars" data-playing={isPlaying}>
-                                            <i /><i /><i />
+                                            <Play size={18} fill="currentColor" />
                                         </span>
                                     )}
                                 </span>

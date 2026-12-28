@@ -1,4 +1,21 @@
 /* Playback presets share the same app accent and full-height queue. */
+.tv-app.is-car[data-car-ripple] .car-themed-player {
+    z-index: 1;
+}
+
+.car-player-ripple {
+    position: absolute;
+    z-index: 2;
+    left: var(--ripple-x);
+    top: var(--ripple-y);
+    width: var(--ripple-size);
+    height: var(--ripple-size);
+    pointer-events: none;
+    background: radial-gradient(circle closest-side,
+        transparent 85%, #a78bfa30 89%, #c4b5fd90 91%, transparent 93%,
+        #a78bfa30 96%, #e9d5ffb8 98%, transparent);
+}
+
 .tv-app.is-car[data-car-preset] {
     --car-bg: #17202c;
     --car-deep: #0e1117;
@@ -100,10 +117,13 @@
 .car-theme-stage {
     display: grid;
     grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 5%;
-    align-items: stretch;
+    align-items: center;
+    height: 100%;
     min-height: 0;
-    padding: max(2.2vh, env(safe-area-inset-top)) 4.6% 1.2vh calc(max(2.4vw, 16px) + clamp(46px, 6.4vh, 78px) + 1.8vw);
+    overflow: hidden;
+    padding: calc(max(2.2vh, env(safe-area-inset-top)) + clamp(54px, 7.6vh, 90px) + .6vh) 5% 2vh;
     touch-action: pan-y;
 }
 
@@ -135,33 +155,27 @@
 .car-theme-copy {
     min-width: 0;
     min-height: 0;
-    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
-}
-.car-theme-copy h1 {
-    flex: none;
-    font-size: clamp(22px, min(4.2vw, 6.4vh), 92px);
-    font-size: clamp(22px, min(4.2cqw, 6.4vh), 92px);
-    line-height: 1.08;
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .car-theme-copy > p {
     flex: none;
     font-size: clamp(14px, 2.4vh, 34px);
     color: var(--car-muted);
-    margin: .5vh 0 0;
+    margin: 0 0 1vh;
 }
 
 .car-lyrics-shell {
     position: relative;
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-height: 0;
-    margin-top: 1.1vh;
+    overflow: hidden;
+    height: clamp(200px, 42vh, 480px);
+    max-height: 52vh;
+    margin-top: 0;
     display: flex;
     flex-direction: column;
 }
@@ -353,6 +367,7 @@
 }
 
 [data-car-dock="vinyl"] .car-theme-copy { grid-area: 1 / 1; }
+[data-car-dock="vinyl"] .car-lyrics-shell { height: clamp(200px, 44vh, 500px); }
 [data-car-dock="vinyl"] .car-lyric-line.is-active {
     font-size: clamp(21px, min(3.4vw, 5vh), 72px);
     font-size: clamp(21px, min(3.4cqw, 5vh), 72px);
@@ -518,10 +533,7 @@
 
 [data-car-dock="warmCover"] .car-theme-art { width: min(100%, 52vh); }
 [data-car-dock="violetLyrics"] .car-theme-art { width: min(100%, 43vh); justify-self: center; }
-[data-car-dock="violetLyrics"] .car-theme-copy h1 {
-    font-size: clamp(22px, min(3.6vw, 5.2vh), 76px);
-    font-size: clamp(22px, min(3.6cqw, 5.2vh), 76px);
-}
+[data-car-dock="violetLyrics"] .car-lyrics-shell { height: clamp(220px, 48vh, 540px); }
 [data-car-dock="violetLyrics"] .car-lyric-line.is-active {
     font-size: clamp(26px, min(5.4vw, 8.4vh), 122px);
     font-size: clamp(26px, min(5.8cqw, 8.4vh), 122px);
@@ -531,12 +543,23 @@
     font-size: clamp(17px, min(2.9cqw, 3.9vh), 56px);
 }
 
-/* Top-left return control, clear of the album artwork and title. */
-.car-player-back {
+/* Top-left return control paired with side-by-side song title and artist. */
+.car-player-topbar {
     position: absolute;
-    top: max(2.4vh, env(safe-area-inset-top));
-    left: 2.4vw;
+    top: max(2.2vh, env(safe-area-inset-top));
+    left: 2vw;
+    right: 4.5vw;
     z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: clamp(6px, 1vw, 14px);
+    min-width: 0;
+    pointer-events: none;
+}
+
+.car-player-back {
+    flex: none;
+    pointer-events: auto;
     width: clamp(54px, 7.6vh, 90px);
     height: clamp(54px, 7.6vh, 90px);
     display: grid;
@@ -547,6 +570,42 @@
     color: var(--car-ink);
     box-shadow: none;
     transition: transform 140ms ease, color 180ms ease;
+}
+
+.car-player-meta {
+    display: flex;
+    align-items: baseline;
+    gap: clamp(12px, 1.5vw, 24px);
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.car-player-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: clamp(22px, min(3.4vw, 4.8vh), 58px);
+    font-size: clamp(22px, min(3.4cqw, 4.8vh), 58px);
+    font-weight: 700;
+    line-height: 1.12;
+    color: var(--car-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.car-player-meta .car-theme-artist {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: clamp(15px, min(2.1vw, 3vh), 34px);
+    font-size: clamp(15px, min(2.1cqw, 3vh), 34px);
+    font-weight: 450;
+    line-height: 1.15;
+    color: rgba(245, 241, 235, 0.62);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .car-player-back:hover {
@@ -577,12 +636,12 @@
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    background: transparent;
+    background: linear-gradient(180deg, transparent 0%, rgba(8, 8, 14, 0.28) 54%, rgba(6, 6, 12, 0.5) 100%);
     color: var(--car-ink);
 }
 
 .tv-app.is-car .car-themed-player:not([data-car-dock="violetLyrics"]) > .tv-control-dock {
-    background: linear-gradient(transparent, #0003);
+    background: linear-gradient(180deg, transparent 0%, rgba(8, 8, 14, 0.34) 52%, rgba(6, 6, 12, 0.56) 100%);
 }
 
 .tv-app.is-car .car-themed-player .car-seek-edge {
@@ -670,7 +729,26 @@
     box-shadow: none;
 }
 
-.tv-app.is-car .car-themed-player .tv-control-main { width: 100%; border-top: 1px solid var(--car-edge); }
+.tv-app.is-car .car-themed-player .tv-control-main {
+    position: relative;
+    width: 100%;
+    border-top: 0;
+}
+
+.tv-app.is-car .car-themed-player .tv-control-main::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 6%;
+    right: 6%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.14) 24%, rgba(255, 255, 255, 0.14) 76%, transparent 100%);
+    pointer-events: none;
+}
+
+.tv-app.is-car .car-themed-player:not([data-car-dock="violetLyrics"]) .tv-control-main::before {
+    display: none;
+}
 .tv-app.is-car .car-themed-player .tv-control-buttons,
 .tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

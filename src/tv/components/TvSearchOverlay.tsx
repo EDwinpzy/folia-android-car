@@ -28,9 +28,11 @@ export const TvSearchOverlay = ({
 }) => {
     const { t } = useTranslation();
     const search = useTvSearch();
+    const { submit } = search;
     const inputRef = useRef<HTMLInputElement>(null);
     const firstResultRef = useRef<HTMLButtonElement>(null);
     const shouldFocusResultsRef = useRef(false);
+    const composingRef = useRef(false);
 
     useEffect(() => {
         if (car) inputRef.current?.focus({ preventScroll: true });
@@ -39,8 +41,8 @@ export const TvSearchOverlay = ({
     const submitSearch = useCallback(() => {
         shouldFocusResultsRef.current = true;
         inputRef.current?.blur();
-        search.submit();
-    }, [search.submit]);
+        submit();
+    }, [submit]);
 
     useEffect(() => {
         if (!shouldFocusResultsRef.current || search.status !== 'ready') return;
@@ -86,9 +88,16 @@ export const TvSearchOverlay = ({
                             ref={inputRef}
                             type="search"
                             value={search.query}
+                            onCompositionStart={() => { composingRef.current = true; }}
+                            onCompositionEnd={event => {
+                                composingRef.current = false;
+                                search.setQuery(event.currentTarget.value);
+                            }}
                             onChange={event => search.setQuery(event.target.value)}
                             onKeyDown={event => {
                                 if (
+                                    composingRef.current
+                                    ||
                                     resolveTvRemoteAction(event) !== 'ok'
                                     || isTvSpaceKey(event)
                                 ) return;
@@ -105,16 +114,18 @@ export const TvSearchOverlay = ({
                             data-tv-remote-input="true"
                         />
                     </label>
-                    <button
-                        type="button"
-                        className="tv-search-submit"
-                        data-tv-focusable="true"
-                        data-tv-focus-key="search-submit"
-                        onClick={submitSearch}
-                    >
-                        <Search size={18} />
-                        {t('tv.search.action')}
-                    </button>
+                    {!car && (
+                        <button
+                            type="button"
+                            className="tv-search-submit"
+                            data-tv-focusable="true"
+                            data-tv-focus-key="search-submit"
+                            onClick={submitSearch}
+                        >
+                            <Search size={18} />
+                            {t('tv.search.action')}
+                        </button>
+                    )}
                 </div>
 
                 <div className="tv-search-body">

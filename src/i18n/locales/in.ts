@@ -28,6 +28,12 @@ export default {
       "exploreUnsupported": "Jelajah tidak tersedia untuk layanan musik ini. Buka daftar putar atau rekomendasi.",
       "rescan": "Pindai ulang",
       "scanAllFiles": "Pindai USB / semua folder",
+            localScanDirs: 'Folder pemindaian lokal',
+            localScanDirsAll: 'Semua folder',
+            localScanDirsCount: '{{count}} folder dipilih',
+            localScanDirsPlaceholder: 'Masukkan jalur folder, misalnya /storage/emulated/0/Music',
+            localScanDirsAdd: 'Tambahkan',
+            localScanDirsSaved: 'Folder pemindaian disimpan dan akan digunakan saat membuka Lokal.',
       "scanAllFilesHint": "Tidak ada lagu di pustaka media. Izinkan akses Semua file untuk memindai folder perangkat dan USB.",
       "empty": "Tidak ada lagu untuk diimpor",
       "preparing": "Menyiapkan lagu…"

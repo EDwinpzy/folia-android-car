@@ -248,6 +248,12 @@ export default {
       "rescan": "重新扫描",
       "scanAllFiles": "检索 U 盘 / 全部目录",
       "scanAllFilesHint": "媒体库暂无歌曲。授予「所有文件访问」后可检索本机目录与 U 盘。",
+            localScanDirs: '本地扫描目录',
+            localScanDirsAll: '全部目录',
+            localScanDirsCount: '已选 {{count}} 个目录',
+            localScanDirsPlaceholder: '输入目录路径，如 /storage/emulated/0/Music',
+            localScanDirsAdd: '添加',
+            localScanDirsSaved: '已保存扫描目录，切换回「本地」时自动生效',
       "preparing": "正在准备歌曲…"
     },
     "effects": {

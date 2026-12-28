@@ -822,6 +822,56 @@ public class FoliaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void listLocalMusicDirectories(PluginCall call) {
+        JSArray directories = new JSArray();
+        Set<String> seen = new HashSet<>();
+        File primary = Environment.getExternalStorageDirectory();
+        if (primary != null) {
+            String[] relativeCandidates = new String[]{
+                "Music",
+                "Download",
+                "KuGou",
+                "QQMusic",
+                "CloudMusic",
+                "Netease/cloudmusic/Music",
+                "Documents"
+            };
+            for (String relative : relativeCandidates) {
+                File candidate = new File(primary, relative);
+                if (!candidate.isDirectory()) continue;
+                String absPath = candidate.getAbsolutePath();
+                if (seen.add(absPath)) {
+                    JSObject item = new JSObject();
+                    item.put("label", relative);
+                    item.put("path", absPath);
+                    directories.put(item);
+                }
+            }
+        }
+        try {
+            File[] storageVolumes = new File("/storage").listFiles();
+            if (storageVolumes != null) {
+                for (File volume : storageVolumes) {
+                    String name = volume.getName();
+                    if (!volume.isDirectory() || !volume.canRead()) continue;
+                    if ("emulated".equals(name) || "self".equals(name) || name.startsWith(".")) continue;
+                    String absPath = volume.getAbsolutePath();
+                    if (seen.add(absPath)) {
+                        JSObject item = new JSObject();
+                        item.put("label", "USB · " + name);
+                        item.put("path", absPath);
+                        directories.put(item);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        JSObject result = new JSObject();
+        result.put("directories", directories);
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void scanLocalAudio(PluginCall call) {
         boolean includeFileSystem = Boolean.TRUE.equals(call.getBoolean("includeFileSystem", false));
         String alias = audioPermissionAlias();
@@ -1572,15 +1622,50 @@ public class FoliaNativePlugin extends Plugin {
         if (call != null) call.resolve(result);
     }
 
+    private static List<String> readRequestedDirectories(PluginCall call) {
+        List<String> dirs = new ArrayList<>();
+        if (call == null) return dirs;
+        JSArray array = call.getArray("directories");
+        if (array == null) return dirs;
+        for (int index = 0; index < array.length(); index += 1) {
+            String raw = array.optString(index, "").trim().replace('\\', '/');
+            while (raw.endsWith("/") && raw.length() > 1) {
+                raw = raw.substring(0, raw.length() - 1);
+            }
+            if (!raw.isEmpty()) dirs.add(canonicalAudioScanPath(raw));
+        }
+        return dirs;
+    }
+
+    private static String canonicalAudioScanPath(String path) {
+        try {
+            return new File(path).getCanonicalPath();
+        } catch (IOException ignored) {
+            return path;
+        }
+    }
+
+    private static boolean matchesAllowedDirectory(String filePath, List<String> allowedDirs) {
+        if (allowedDirs == null || allowedDirs.isEmpty()) return true;
+        if (filePath == null || filePath.isEmpty()) return false;
+        String normalized = filePath.replace('\\', '/').toLowerCase(Locale.ROOT);
+        for (String dir : allowedDirs) {
+            String prefix = dir.toLowerCase(Locale.ROOT);
+            if (normalized.equals(prefix) || normalized.startsWith(prefix.endsWith("/") ? prefix : prefix + "/")) return true;
+        }
+        return false;
+    }
+
     private void resolveLocalAudioScan(PluginCall call, boolean includeFileSystem) {
+        List<String> allowedDirs = readRequestedDirectories(call);
         new Thread(() -> {
             try {
                 int port = getLocalAudioServer().start();
                 Set<String> knownPaths = new HashSet<>();
-                JSArray tracks = scanMediaStoreAudio(port, knownPaths);
+                JSArray tracks = scanMediaStoreAudio(port, knownPaths, allowedDirs);
                 boolean allFiles = hasAllFilesAccess();
                 if (allFiles && (tracks.length() == 0 || includeFileSystem)) {
-                    appendFileSystemAudio(port, tracks, knownPaths);
+                    appendFileSystemAudio(port, tracks, knownPaths, allowedDirs);
                 }
                 JSObject result = new JSObject();
                 result.put("tracks", tracks);
@@ -1592,7 +1677,7 @@ public class FoliaNativePlugin extends Plugin {
         }, "folia-local-audio-scan").start();
     }
 
-    private JSArray scanMediaStoreAudio(int port, Set<String> knownPaths) {
+    private JSArray scanMediaStoreAudio(int port, Set<String> knownPaths, List<String> allowedDirs) {
         JSArray tracks = new JSArray();
         String[] projection = new String[]{
             MediaStore.Audio.Media._ID,
@@ -1625,7 +1710,9 @@ public class FoliaNativePlugin extends Plugin {
             while (cursor.moveToNext()) {
                 long id = cursor.getLong(idColumn);
                 String filePath = cursor.getString(dataColumn);
-                if (filePath != null) knownPaths.add(filePath);
+                String canonicalPath = filePath == null || filePath.isEmpty() ? null : canonicalAudioScanPath(filePath);
+                if (!matchesAllowedDirectory(canonicalPath, allowedDirs)) continue;
+                if (canonicalPath != null) knownPaths.add(canonicalPath);
                 JSObject track = new JSObject();
                 track.put("id", String.valueOf(id));
                 track.put("fileName", cursor.getString(nameColumn));
@@ -1644,21 +1731,28 @@ public class FoliaNativePlugin extends Plugin {
         return tracks;
     }
 
-    private void appendFileSystemAudio(int port, JSArray tracks, Set<String> knownPaths) {
+    private void appendFileSystemAudio(int port, JSArray tracks, Set<String> knownPaths, List<String> allowedDirs) {
         List<File> roots = new ArrayList<>();
-        File primary = Environment.getExternalStorageDirectory();
-        if (primary != null) roots.add(primary);
-        try {
-            File[] storageVolumes = new File("/storage").listFiles();
-            if (storageVolumes != null) {
-                for (File volume : storageVolumes) {
-                    String name = volume.getName();
-                    if (!volume.isDirectory() || !volume.canRead()) continue;
-                    if ("emulated".equals(name) || "self".equals(name) || name.startsWith(".")) continue;
-                    roots.add(volume);
-                }
+        if (allowedDirs != null && !allowedDirs.isEmpty()) {
+            for (String dirPath : allowedDirs) {
+                File dir = new File(dirPath);
+                if (dir.isDirectory() && dir.canRead()) roots.add(dir);
             }
-        } catch (Exception ignored) {
+        } else {
+            File primary = Environment.getExternalStorageDirectory();
+            if (primary != null) roots.add(primary);
+            try {
+                File[] storageVolumes = new File("/storage").listFiles();
+                if (storageVolumes != null) {
+                    for (File volume : storageVolumes) {
+                        String name = volume.getName();
+                        if (!volume.isDirectory() || !volume.canRead()) continue;
+                        if ("emulated".equals(name) || "self".equals(name) || name.startsWith(".")) continue;
+                        roots.add(volume);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
         }
 
         List<File> audioFiles = new ArrayList<>();
@@ -1668,9 +1762,9 @@ public class FoliaNativePlugin extends Plugin {
         audioFiles.sort(Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
 
         for (File file : audioFiles) {
-            if (knownPaths.contains(file.getAbsolutePath())) continue;
-            MediaMetadataRetriever retriever = new MediaMetadataRetriever();
             try {
+                String canonicalPath = file.getCanonicalPath();
+                if (!LocalAudioServer.isAllowedExternalAudioPath(canonicalPath) || !knownPaths.add(canonicalPath)) continue;
                 String encoded = URLEncoder.encode(file.getAbsolutePath(), "UTF-8");
                 String ref = "file-" + encoded;
                 JSObject track = new JSObject();
@@ -1681,6 +1775,7 @@ public class FoliaNativePlugin extends Plugin {
                 String title = file.getName().replaceFirst("\\.[^.]+$", "");
                 String artist = "";
                 String album = "";
+                MediaMetadataRetriever retriever = new MediaMetadataRetriever();
                 try {
                     retriever.setDataSource(file.getAbsolutePath());
                     String rawDuration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);

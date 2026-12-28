@@ -168,11 +168,27 @@ it('automatically scans device music when local music opens', async () => {
     scanDeviceMusicMock.mockResolvedValue([]);
     await act(async () => root.render(createElement(CarHome, props)));
     expect(scanDeviceMusicMock).toHaveBeenCalledTimes(1);
-    expect(scanDeviceMusicMock).toHaveBeenCalledWith({ allowAllFilesPrompt: false, includeFileSystem: false });
-    expect(container.querySelector('[data-tv-focus-key="car-scan-all-files"]')).not.toBeNull();
+    expect(scanDeviceMusicMock).toHaveBeenCalledWith({ allowAllFilesPrompt: true, includeFileSystem: true });
+    expect(container.querySelector('[data-tv-focus-key="car-play-all"]')).toBeNull();
+    expect(container.querySelector('[data-tv-focus-key="car-rescan-local"]')).toBeNull();
+    expect(container.querySelector('[data-tv-focus-key="car-scan-all-files"]')).toBeNull();
     expect(container.querySelector('.car-topbar')).toBeNull();
-    expect(container.querySelector('.car-inline-actions')).not.toBeNull();
+    expect(container.querySelector('.car-inline-actions')).toBeNull();
     expect(container.querySelector('.car-scenery')).toBeNull();
+});
+
+it('checks MediaStore when the user declines all-files access', async () => {
+    const props = menuProps('local');
+    scanDeviceMusicMock.mockResolvedValueOnce(Object.assign([], { needsAllFilesAccess: true }))
+        .mockResolvedValueOnce([]);
+
+    await act(() => {
+        root.render(createElement(CarHome, props));
+        return Promise.resolve();
+    });
+
+    expect(scanDeviceMusicMock).toHaveBeenNthCalledWith(1, { allowAllFilesPrompt: true, includeFileSystem: true });
+    expect(scanDeviceMusicMock).toHaveBeenNthCalledWith(2, { allowAllFilesPrompt: false });
 });
 
 it('opens playlists and provides login on signed-out recommendations', () => {

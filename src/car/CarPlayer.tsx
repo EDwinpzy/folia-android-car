@@ -294,11 +294,17 @@ export const CarPlayer = ({
             data-car-playing={isPlaying || undefined}
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
-            <button type="button" className="car-player-back" data-tv-focusable="true"
-                data-tv-focus-key="car-player-back" disabled={inert}
-                onClick={onBack} aria-label={t('ui.backToHome')}>
-                <ChevronLeft size={36} strokeWidth={2.75} />
-            </button>
+            <div className="car-player-topbar">
+                <button type="button" className="car-player-back" data-tv-focusable="true"
+                    data-tv-focus-key="car-player-back" disabled={inert}
+                    onClick={onBack} aria-label={t('ui.backToHome')}>
+                    <ChevronLeft size={36} strokeWidth={2.75} />
+                </button>
+                <div className="car-player-meta">
+                    <h1 className="car-player-title">{songName}</h1>
+                    <span className="car-theme-artist">{artist}</span>
+                </div>
+            </div>
             <section className="car-theme-stage"
                 onPointerDown={startGesture} onPointerUp={finishGesture}
                 onPointerCancel={() => { gestureStart.current = null; }}>
@@ -330,8 +336,6 @@ export const CarPlayer = ({
                     )}
                 </div>
                 <div ref={copyRef} className="car-theme-copy">
-                    <h1>{songName}</h1>
-                    <p className="car-theme-artist">{artist}</p>
                     {(status || like.notice) && <p className="car-theme-status" role="status">{status || like.notice?.text}</p>}
                     {lines?.length ? (
                         <div className={scrubLine ? 'car-lyrics-shell is-scrubbing' : 'car-lyrics-shell'}>

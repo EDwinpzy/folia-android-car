@@ -52,7 +52,7 @@ type NativeScanResponse = {
 };
 
 type NativePlugin = {
-    scanLocalAudio?: (options?: { includeFileSystem?: boolean }) => Promise<NativeScanResponse>;
+    scanLocalAudio?: (options?: { includeFileSystem?: boolean; directories?: string[] }) => Promise<NativeScanResponse>;
     pickAudioFiles?: () => Promise<NativePickResponse>;
     pickAudioFolder?: () => Promise<NativePickResponse>;
     deleteImportedAudio?: (options: { refs: string[] }) => Promise<{
@@ -203,10 +203,11 @@ export const requestAndroidAllFilesAccess = async (): Promise<boolean> => {
 export type DeviceMusicScanResult = LocalSong[] & { needsAllFilesAccess?: boolean };
 
 export const scanAndroidDeviceMusic = async (
-    options: { allowAllFilesPrompt?: boolean; includeFileSystem?: boolean } = {},
+    options: { allowAllFilesPrompt?: boolean; includeFileSystem?: boolean; directories?: string[] } = {},
 ): Promise<DeviceMusicScanResult> => {
     const allowAllFilesPrompt = options.allowAllFilesPrompt ?? true;
     let includeFileSystem = options.includeFileSystem ?? false;
+    const directories = options.directories?.filter(dir => dir.trim().length > 0);
     if (includeFileSystem) {
         includeFileSystem = await requestAndroidAllFilesAccess();
         if (!includeFileSystem) {
@@ -222,20 +223,21 @@ export const scanAndroidDeviceMusic = async (
     }
 
     noteLibraryStep('local', 'scan:start');
-        let needsAllFilesAccess = false;
+    let needsAllFilesAccess = false;
     try {
-            let response = await plugin.scanLocalAudio({ includeFileSystem });
+        const scanPayload = directories?.length ? { includeFileSystem, directories } : { includeFileSystem };
+        let response = await plugin.scanLocalAudio(scanPayload);
         if (response.needsAllFilesAccess) {
             noteLibraryStep('local', 'scan:needs-all-files');
-                needsAllFilesAccess = true;
-                if (allowAllFilesPrompt) {
-                    if (await requestAndroidAllFilesAccess()) {
-                        noteLibraryStep('local', 'scan:all-files-granted');
-                        needsAllFilesAccess = false;
-                        response = await plugin.scanLocalAudio({ includeFileSystem });
-                    } else {
-                        noteLibraryStep('local', 'scan:all-files-denied');
-                    }
+            needsAllFilesAccess = true;
+            if (allowAllFilesPrompt) {
+                if (await requestAndroidAllFilesAccess()) {
+                    noteLibraryStep('local', 'scan:all-files-granted');
+                    needsAllFilesAccess = false;
+                    response = await plugin.scanLocalAudio(scanPayload);
+                } else {
+                    noteLibraryStep('local', 'scan:all-files-denied');
+                }
             }
         }
         const now = Date.now();
@@ -253,7 +255,7 @@ export const scanAndroidDeviceMusic = async (
             const title = track.title || titleFromFileName(fileName);
             const fileSize = Number(track.fileSize) || 0;
             let previous = existingByRef.get(track.id);
-            if (!previous) {
+            if (!previous && !directories?.length) {
                 const candidate = existingByFile.get(`${fileName}:${fileSize}`);
                 // Only treat it as a moved file when the old path is no longer on the device.
                 if (candidate?.nativeAudioRef && !scannedRefs.has(candidate.nativeAudioRef)) {

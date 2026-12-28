@@ -30,6 +30,7 @@ exports[`store contract > keeps every localStorage key the stores read or write 
   "folia_auto_skip_unplayable",
   "folia_automix_enabled",
   "folia_cache_size",
+  "folia_car_local_scan_dirs",
   "folia_car_player_look",
   "folia_crossfade_max_sec",
   "folia_enable_media_cache",

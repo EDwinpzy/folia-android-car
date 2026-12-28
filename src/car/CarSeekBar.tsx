@@ -8,12 +8,13 @@ import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { CarPhotonWaveCanvas } from './CarPhotonWaveCanvas';
 
 // Preview locally during a drag and commit one seek on the native change event.
-export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked = false, photonWave = false }: {
+export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked = false, photonWave = false, suspendProgress = false }: {
     player: Pick<TvPlayerModel, 'currentTime' | 'duration' | 'currentSong' | 'currentIndex' | 'seekTo'> & Partial<Pick<TvPlayerModel, 'audioRef' | 'status'>>;
     onSeekingChange?: (seeking: boolean) => void;
     showTimes?: boolean;
     blocked?: boolean;
     photonWave?: boolean;
+    suspendProgress?: boolean;
 }) => {
     const { t } = useTranslation();
     const { currentTime, duration, seekTo } = player;
@@ -28,7 +29,7 @@ export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked
     const sliderKey = `${player.currentIndex}:${track}`;
     const length = Number.isFinite(duration) && duration > 0 ? duration : 0;
     const paint = useCallback((seconds: number) => {
-        if (!input.current) return;
+        if (suspendProgress || !input.current) return;
         const position = Math.min(length, Math.max(0, seconds));
         const ratio = length ? position / length : 0;
         progressRef.current = ratio;
@@ -42,7 +43,7 @@ export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked
         if (photonWave && player.status !== 'playing') {
             setWaveVersion(version => version + 1);
         }
-    }, [length, photonWave, player.status]);
+    }, [length, photonWave, player.status, suspendProgress]);
 
     useMotionValueEvent(currentTime, 'change', time => {
         if (!dragging.current) paint(time);

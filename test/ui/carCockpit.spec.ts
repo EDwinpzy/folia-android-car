@@ -104,7 +104,20 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.screenshot({ path: testInfo.outputPath('playing.png') });
     await keyTap('home-search');
     await page.locator('[data-tv-focus-key="search-input"]').fill('Folia Studio');
+    const home = page.locator('.car-cockpit');
+    const wave = page.locator('.car-player-ripple');
+    const homeCover = await page.locator('.tv-car-art').boundingBox();
+    if (!homeCover) throw new Error('The home cover is missing');
     await keyTap('car-open-player');
+    await expect(wave).toHaveCount(1, { timeout: 800 });
+    const waveLeft = await wave.evaluate(el => parseFloat(getComputedStyle(el).left));
+    expect(waveLeft).toBeCloseTo(homeCover.x + homeCover.width / 2, 1);
+    await expect(home).toHaveAttribute('inert', '');
+    await expect(home.locator('.tv-car-console')).toBeVisible();
+    await expect(page.locator('.tv-player-page')).toHaveCSS('clip-path', /^circle\(/);
+    await expect(wave).toHaveCount(0);
+    await expect(home).toBeHidden();
+    await expect(page.locator('.tv-player-page')).toHaveCSS('clip-path', 'none');
     await expect(page.locator('.tv-player-page')).toBeVisible();
     await expect(page.locator('.tv-control-dock')).toBeVisible();
     await expect(page.locator('.car-theme-art')).toBeVisible();
@@ -200,7 +213,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-tv-focus-key="controls-next"]')).toBeFocused();
     await keyTap('controls-next');
-    await expect(page.locator('.car-theme-copy h1')).toHaveText('日落公路');
+    await expect(page.locator('.car-player-title')).toHaveText('日落公路');
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await slider.focus();
     await page.keyboard.press('ArrowRight');
@@ -208,7 +221,8 @@ test('recent songs open the full player and return to the library', async ({ pag
     const lyricsBox = await page.locator('.car-theme-lyrics').boundingBox();
     const stageBox = await page.locator('.car-theme-stage').boundingBox();
     if (!lyricsBox || !stageBox) throw new Error('Missing lyrics viewport or stage');
-    expect(lyricsBox.height / stageBox.height).toBeGreaterThanOrEqual(0.5);
+    expect(lyricsBox.height / stageBox.height).toBeGreaterThanOrEqual(0.45);
+    expect(lyricsBox.height / stageBox.height).toBeLessThanOrEqual(0.7);
     await page.locator('.car-lyric-line').filter({ hasText: '天色慢慢亮起来' }).click();
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await page.locator('.car-theme-lyrics').evaluate(element => {
@@ -270,8 +284,11 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(page.locator('[data-tv-focus-key="search-input"]')).toHaveValue('Folia Studio');
     await page.reload();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await keyTap('car-open-player');
     await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
+    await expect(wave).toHaveCount(0);
+    await expect(home).toBeHidden();
     await expect(page.locator('.tv-app')).toHaveAttribute('data-car-color', 'ice');
 
     async function keyTap(id: string) {

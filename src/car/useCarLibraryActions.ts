@@ -1,6 +1,7 @@
 // src/car/useCarLibraryActions.ts
 
 import { useCallback, useRef, useState } from 'react';
+import { useCarLibrarySettingsStore } from '../stores/useCarLibrarySettingsStore';
 import {
     isAndroidNativeRuntime,
     scanAndroidDeviceMusic,
@@ -61,7 +62,12 @@ export const useCarLibraryActions = (
             if (!isAndroidNativeRuntime()) {
                 return { kind: 'scan', status: 'unavailable' };
             }
-            const scan = await scanAndroidDeviceMusic({ allowAllFilesPrompt, includeFileSystem });
+            const { directories } = useCarLibrarySettingsStore.getState();
+            const directoryFilter = directories.length ? { directories } : {};
+            let scan = await scanAndroidDeviceMusic({ allowAllFilesPrompt, includeFileSystem, ...directoryFilter });
+            if (includeFileSystem && scan.needsAllFilesAccess) {
+                scan = await scanAndroidDeviceMusic({ allowAllFilesPrompt: false, ...directoryFilter });
+            }
             setNeedsAllFilesAccess(scan.needsAllFilesAccess === true);
             if (scan.needsAllFilesAccess) return { kind: 'scan', status: 'unavailable' };
             const count = await refreshLocalSongs();
