@@ -85,7 +85,7 @@ export const TvControlDock = ({
     return (
         <section id="tv-layer-controls" data-tv-layer="controls" className="tv-control-dock">
             {onHome ? (
-                <CarSeekBar player={player} onSeekingChange={onSeekingChange} />
+                <CarSeekBar player={player} onSeekingChange={onSeekingChange} showTimes />
             ) : (
                 <TvProgress player={player} constrained={constrained} />
             )}
@@ -186,7 +186,7 @@ export const TvControlDock = ({
                                 data-tv-focusable="true"
                                 data-tv-focus-key="controls-effects"
                                 onClick={onOpenEffects}
-                                aria-label={t('tv.effects.open')}
+                                aria-label={t(onHome ? 'tv.carThemes.title' : 'tv.effects.open')}
                             >
                                 <Sparkles size={21} />
                             </button>

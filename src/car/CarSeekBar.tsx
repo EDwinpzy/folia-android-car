@@ -3,16 +3,19 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getPlaybackSongKey } from '../utils/appPlaybackGuards';
 import { resolveTvRemoteAction } from '../tv/input/tvKeys';
+import { formatTvTime } from '../tv/model/tvLyricFill';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 
 // Preview locally during a drag and commit one seek on the native change event.
-export const CarSeekBar = ({ player, onSeekingChange }: {
+export const CarSeekBar = ({ player, onSeekingChange, showTimes = false }: {
     player: Pick<TvPlayerModel, 'currentTime' | 'duration' | 'currentSong' | 'currentIndex' | 'seekTo'>;
     onSeekingChange?: (seeking: boolean) => void;
+    showTimes?: boolean;
 }) => {
     const { t } = useTranslation();
     const { currentTime, duration, seekTo } = player;
     const input = useRef<HTMLInputElement>(null);
+    const elapsed = useRef<HTMLSpanElement>(null);
     const dragging = useRef(false);
     const lastTick = useRef(-1);
     const track = player.currentSong ? getPlaybackSongKey(player.currentSong) : '';
@@ -26,6 +29,8 @@ export const CarSeekBar = ({ player, onSeekingChange }: {
         lastTick.current = tick;
         input.current.style.setProperty('--played', length ? `${position / length * 100}%` : '0%');
         if (!dragging.current) input.current.value = String(position);
+        const label = formatTvTime(position);
+        if (elapsed.current && elapsed.current.textContent !== label) elapsed.current.textContent = label;
     }, [length]);
 
     useMotionValueEvent(currentTime, 'change', time => {
@@ -52,6 +57,7 @@ export const CarSeekBar = ({ player, onSeekingChange }: {
 
     return (
         <div className="car-seek car-seek-edge">
+            {showTimes && <span ref={elapsed}>{formatTvTime(currentTime.get())}</span>}
             <input
                 key={sliderKey}
                 type="range"
@@ -87,6 +93,7 @@ export const CarSeekBar = ({ player, onSeekingChange }: {
                     paint(currentTime.get());
                 }}
             />
+            {showTimes && <span>{formatTvTime(length)}</span>}
         </div>
     );
 };

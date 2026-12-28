@@ -70,7 +70,11 @@ test('recent songs open the full player and return to the library', async ({ pag
             export const loadTvSongAudio = async song => ({
                 song, localSong: null, audioSrc: 'data:audio/wav;base64,${clip.toString('base64')}',
             });
-            export const loadTvSongLyrics = async ({ onLyrics }) => onLyrics(null);
+            export const loadTvSongLyrics = async ({ song, onLyrics }) => onLyrics(song?.name === '日落公路'
+                ? { lines: [
+                    { startTime: 0, endTime: 5, fullText: '天色慢慢亮起来', words: [] },
+                    { startTime: 5, endTime: 30, fullText: '风把夏天吹向了海', words: [] },
+                ] } : null);
         ` });
     });
     await page.addInitScript(() => {
@@ -105,17 +109,72 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(queue.locator('.car-queue-cover .tv-playing-bars')).toBeVisible();
     await expect.poll(async () => Math.round((await page.locator('.tv-player-page').boundingBox())!.width)).toBe(533);
     await expect.poll(async () => Math.round((await queue.boundingBox())!.width)).toBe(267);
+    const queuePlayBox = await page.locator('[data-tv-focus-key="controls-play"]').boundingBox();
+    if (!queuePlayBox) throw new Error('Playback controls are hidden behind the queue');
+    expect(Math.abs(queuePlayBox.x + queuePlayBox.width / 2 - 800 / 3)).toBeLessThan(2);
     await page.screenshot({ path: testInfo.outputPath('queue.png') });
     await queue.locator('[aria-current="true"]').focus();
     await page.keyboard.press('ArrowLeft');
     await expect(page.locator('.tv-control-dock :focus')).toHaveCount(1);
     await keyTap('controls-queue');
     await expect(queue).toBeHidden();
+    const play = page.locator('[data-tv-focus-key="controls-play"]');
+    const slider = page.locator('.tv-control-dock input');
+    for (const width of [800, 1280, 1920]) {
+        await page.setViewportSize({ width, height: Math.round(width * 9 / 16) });
+        const playBox = await play.boundingBox();
+        const sliderBox = await slider.boundingBox();
+        if (!playBox || !sliderBox) throw new Error('Player controls are not visible');
+        expect(Math.abs(playBox.x + playBox.width / 2 - width / 2)).toBeLessThan(2);
+        expect(Math.abs(sliderBox.x + sliderBox.width / 2 - width / 2)).toBeLessThan(2);
+        expect(sliderBox.y).toBeLessThan(playBox.y);
+        expect(playBox.height).toBeGreaterThanOrEqual(48);
+        await expect(play).toBeInViewport({ ratio: 1 });
+        for (const id of ['controls-prev', 'controls-next', 'controls-queue', 'controls-effects']) {
+            const actionBox = await page.locator(`[data-tv-focus-key="${id}"]`).boundingBox();
+            if (!actionBox) throw new Error(`Missing player control: ${id}`);
+            expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(47);
+        }
+    }
+    await keyTap('controls-effects');
+    const themes = page.locator('.car-theme-grid button');
+    await expect(themes).toHaveCount(8);
+    await expect(page.locator('.tv-effects-grid.is-lyrics, .tv-effects-grid.is-backgrounds')).toHaveCount(0);
+    await keyTap('car-theme-glacier');
+    await expect(page.locator('.car-themed-player')).toHaveAttribute('data-car-theme', 'glacier');
+    await expect(page.locator('[data-tv-focus-key="car-theme-glacier"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('folia_car_player_theme'))).toBe('glacier');
+    await page.keyboard.press('Escape');
+    await play.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('[data-tv-focus-key="controls-next"]')).toBeFocused();
     await keyTap('controls-next');
-    await expect(page.locator('.car-player-artwork strong')).toHaveText('日落公路');
+    await expect(page.locator('.car-theme-header strong')).toHaveText('日落公路');
+    await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.car-theme-current')).toHaveText('风把夏天吹向了海');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await keyTap('controls-effects');
+    await keyTap('car-theme-coast');
+    await page.keyboard.press('Escape');
+    const playerBackground = await page.locator('.car-themed-player').evaluate(async el => {
+        const background = getComputedStyle(el).backgroundImage;
+        const url = /url\("([^"]+)"\)/.exec(background)?.[1];
+        if (!url) return false;
+        const artwork = new Image();
+        artwork.src = url;
+        await artwork.decode();
+        return artwork.naturalWidth > 0;
+    });
+    expect(playerBackground).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('coast.png') });
     await keyTap('controls-home');
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(page.locator('[data-tv-focus-key="search-input"]')).toHaveValue('Folia Studio');
+    await page.reload();
+    await keyTap('car-open-player');
+    await expect(page.locator('.car-themed-player')).toHaveAttribute('data-car-theme', 'coast');
 
     async function keyTap(id: string) {
         await page.locator(`[data-tv-focus-key="${id}"]`).tap({ timeout: 5000 });

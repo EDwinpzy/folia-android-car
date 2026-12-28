@@ -211,6 +211,17 @@ export default {
       "trackCount_one": "{{count}} 首",
       "trackCount_other": "{{count}} 首"
     },
+    "carThemes": {
+      "title": "播放主题",
+      "focus": "暗色焦点",
+      "coast": "海岸暮色",
+      "obsidian": "黑银极简",
+      "glacier": "冰蓝玻璃",
+      "blueWave": "深蓝声波",
+      "deepSea": "深海圆封面",
+      "copper": "铜色声谱",
+      "tealSpectrum": "青绿频谱"
+    },
     "car": {
       "brand": "Folia Music",
       "title": "车载音乐",

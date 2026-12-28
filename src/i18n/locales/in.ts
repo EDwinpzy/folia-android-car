@@ -5,6 +5,17 @@ export default {
     "common": {
       "trackCount_other": "{{count}} lagu"
     },
+    "carThemes": {
+      "title": "Tema pemutaran",
+      "focus": "Fokus lembut",
+      "coast": "Senja pesisir",
+      "obsidian": "Obsidian",
+      "glacier": "Glasier",
+      "blueWave": "Gelombang biru",
+      "deepSea": "Laut dalam",
+      "copper": "Spektrum tembaga",
+      "tealSpectrum": "Spektrum toska"
+    },
     "car": {
       "brand": "Folia Music",
       "title": "Mode mobil",
