@@ -291,7 +291,7 @@ export const CarPlayer = ({
             <button type="button" className="car-player-back" data-tv-focusable="true"
                 data-tv-focus-key="car-player-back" disabled={inert}
                 onClick={onBack} aria-label={t('ui.backToHome')}>
-                <ChevronLeft size={22} />
+                <ChevronLeft size={36} strokeWidth={2.75} />
             </button>
             <section className="car-theme-stage"
                 onPointerDown={startGesture} onPointerUp={finishGesture}
