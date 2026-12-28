@@ -78,9 +78,10 @@
 .car-rail button[data-car-active] svg { color: var(--apple-accent); }
 .car-rail svg { width: clamp(23px, 4vh, 46px); height: auto; }
 .car-rail-logo {
-    background: var(--apple-accent);
-    background: linear-gradient(color-mix(in srgb, var(--apple-accent) 72%, white), var(--apple-action));
-    color: #15151b;
+    background: #ef4d42;
+    background: linear-gradient(155deg, #ff705c 0%, #e6453d 100%);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(230, 69, 61, 0.34);
     padding: .65vh;
     border-radius: 28%;
     display: grid;
