@@ -12,6 +12,7 @@ import { resolveTvTouchGesture } from '../tv/model/tvTouchGesture';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
 import type { SongResult } from '../types';
+import { useCarPlayerEntrance } from './carMotion';
 
 const LYRIC_ANCHOR_RATIO = 0.45;
 const SCRUB_SETTLE_MS = 280;
@@ -45,6 +46,9 @@ export const CarPlayer = ({
     const [scrubIndex, setScrubIndex] = useState<number | null>(null);
     const cursorRef = useRef(cursor);
     const scrubIndexRef = useRef<number | null>(null);
+    const pageRef = useRef<HTMLDivElement>(null);
+    const artRef = useRef<HTMLDivElement>(null);
+    const copyRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
     const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
     const activeTextRef = useRef<HTMLSpanElement>(null);
@@ -53,6 +57,8 @@ export const CarPlayer = ({
     const lyricDragRef = useRef<{ id: number; startY: number; startScrollTop: number; pointerType: string; moved: boolean } | null>(null);
     const settleTimerRef = useRef<number | null>(null);
     const lastLinesRef = useRef(lines);
+
+    useCarPlayerEntrance(pageRef, artRef, copyRef);
 
     const clearSettleTimer = useCallback(() => {
         if (settleTimerRef.current !== null) {
@@ -284,7 +290,7 @@ export const CarPlayer = ({
     const scrubLine = scrubIndex !== null && lines ? lines[scrubIndex] : undefined;
 
     return (
-        <div id="tv-layer-player" data-tv-layer="player" data-car-dock={look.dock}
+        <div ref={pageRef} id="tv-layer-player" data-tv-layer="player" data-car-dock={look.dock}
             data-car-playing={isPlaying || undefined}
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
@@ -296,7 +302,7 @@ export const CarPlayer = ({
             <section className="car-theme-stage"
                 onPointerDown={startGesture} onPointerUp={finishGesture}
                 onPointerCancel={() => { gestureStart.current = null; }}>
-                <div className="car-theme-art">
+                <div ref={artRef} className="car-theme-art">
                     {isVinyl ? (
                         <div className="car-vinyl-stage">
                             <div className="car-vinyl-glow" aria-hidden="true" />
@@ -323,7 +329,7 @@ export const CarPlayer = ({
                         </div>
                     )}
                 </div>
-                <div className="car-theme-copy">
+                <div ref={copyRef} className="car-theme-copy">
                     <h1>{songName}</h1>
                     <p className="car-theme-artist">{artist}</p>
                     {(status || like.notice) && <p className="car-theme-status" role="status">{status || like.notice?.text}</p>}

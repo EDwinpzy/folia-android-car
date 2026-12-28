@@ -1,5 +1,6 @@
 // src/car/TvCarToolbar.tsx
 
+import { useRef } from 'react';
 import {
     Heart,
     Music2,
@@ -17,6 +18,7 @@ import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
 import { useTvSongLike } from '../tv/hooks/useTvSongLike';
 import { CarSeekBar } from './CarSeekBar';
+import { captureCarPlayerOrigin } from './carMotion';
 
 export const TvCarToolbar = ({
     player,
@@ -32,6 +34,7 @@ export const TvCarToolbar = ({
     onLikeChanged: Parameters<typeof useTvSongLike>[1];
 }) => {
     const { t } = useTranslation();
+    const artRef = useRef<HTMLSpanElement>(null);
     const song = player.currentSong;
     const like = useTvSongLike(song, onLikeChanged);
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
@@ -64,9 +67,12 @@ export const TvCarToolbar = ({
                 className="tv-car-now-playing"
                 data-tv-focusable="true"
                 data-tv-focus-key="car-open-player"
-                onClick={onOpenPlayer}
+                onClick={() => {
+                    captureCarPlayerOrigin(artRef.current);
+                    onOpenPlayer();
+                }}
             >
-                <span className="tv-car-art" aria-hidden="true">
+                <span ref={artRef} className="tv-car-art" aria-hidden="true">
                     {coverUrl ? <img src={coverUrl} alt="" decoding="async" /> : <Music2 size={48} />}
                 </span>
                 <span className="car-song-copy">
