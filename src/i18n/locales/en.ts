@@ -248,12 +248,12 @@ export default {
       "rescan": "Rescan",
       "scanAllFiles": "Scan USB / all folders",
       "scanAllFilesHint": "No songs in the media library. Allow All files access to scan device folders and USB drives.",
-      "localScanDirs": "Local scan folders",
-      "localScanDirsAll": "All folders",
-      "localScanDirsCount": "{{count}} folders selected",
-      "localScanDirsPlaceholder": "Enter folder path, e.g. /storage/emulated/0/Music",
-      "localScanDirsAdd": "Add",
-      "localScanDirsSaved": "Scan folders saved. Takes effect when opening Local.",
+            localScanDirs: 'Local scan folders',
+            localScanDirsAll: 'All folders',
+            localScanDirsCount: '{{count}} folders selected',
+            localScanDirsPlaceholder: 'Enter folder path, e.g. /storage/emulated/0/Music',
+            localScanDirsAdd: 'Add',
+            localScanDirsSaved: 'Scan folders saved. Takes effect when opening Local.',
       "preparing": "Preparing the track…"
     },
     "effects": {

@@ -63,9 +63,10 @@ export const useCarLibraryActions = (
                 return { kind: 'scan', status: 'unavailable' };
             }
             const { directories } = useCarLibrarySettingsStore.getState();
-            let scan = await scanAndroidDeviceMusic({ allowAllFilesPrompt, includeFileSystem, directories });
+            const directoryFilter = directories.length ? { directories } : {};
+            let scan = await scanAndroidDeviceMusic({ allowAllFilesPrompt, includeFileSystem, ...directoryFilter });
             if (includeFileSystem && scan.needsAllFilesAccess) {
-                scan = await scanAndroidDeviceMusic({ allowAllFilesPrompt: false, directories });
+                scan = await scanAndroidDeviceMusic({ allowAllFilesPrompt: false, ...directoryFilter });
             }
             setNeedsAllFilesAccess(scan.needsAllFilesAccess === true);
             if (scan.needsAllFilesAccess) return { kind: 'scan', status: 'unavailable' };

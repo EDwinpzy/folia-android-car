@@ -17,7 +17,7 @@ export const listNativeLocalMusicDirectories = async (): Promise<CarLocalDirecto
             getPlatform?: () => string;
             Plugins?: {
                 FoliaNative?: {
-                    listLocalMusicDirectories?: () => Promise<{ directories?: CarLocalDirectoryOption[] }>;
+                    listLocalMusicDirectories?: () => Promise<{ directories?: CarLocalDirectoryOption[] } | undefined>;
                 };
             };
         };

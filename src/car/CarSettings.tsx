@@ -76,7 +76,7 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                 <button type="button" data-tv-focusable="true" data-tv-focus-key="settings-account" onClick={onOpenAccount}>
                     <span className="car-settings-icon is-blue"><UserRound size={17} /></span>
                     <span className="car-settings-label">{t('tv.home.loginTitle')}</span>
-                    <small>{account.providerLabel} · {account.activeAccount?.user?.nickname || t('tv.home.login')}</small>
+                    <small>{account.providerLabel} · {account.activeAccount.user?.nickname || t('tv.home.login')}</small>
                     <ChevronRight className="car-settings-chevron" size={18} />
                 </button>
                 <button type="button" data-tv-focusable="true" data-tv-focus-key="settings-effects" onClick={onOpenEffects}>

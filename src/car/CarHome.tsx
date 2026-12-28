@@ -83,7 +83,6 @@ export const CarHome = ({
     const title = sections.find(item => item.id === section) ?? sections[0];
     const SectionIcon = title.icon;
     const showPlayAll = section === 'liked' && tracks.length > 0;
-    const showInlineActions = showPlayAll;
 
     return (
         <div id="tv-layer-home" data-tv-layer="home" className="tv-page car-cockpit" hidden={hidden} inert={inert || hidden || undefined}>
@@ -130,15 +129,13 @@ export const CarHome = ({
                     />
                 ) : (
                     <>
-                        {showInlineActions && (
+                        {showPlayAll && (
                             <div className="car-inline-actions" data-tv-focus-group="home-header" data-tv-focus-axis="horizontal">
-                                {showPlayAll && (
-                                    <button type="button" className="car-primary-pill" data-tv-focusable="true"
-                                        aria-label={t('tv.collection.playAll')} data-tv-focus-key="car-play-all"
-                                        onClick={() => onPlayTracks(tracks, 0)}>
-                                        <Play size={18} fill="currentColor" />{t('tv.collection.playAll')}
-                                    </button>
-                                )}
+                                <button type="button" className="car-primary-pill" data-tv-focusable="true"
+                                    aria-label={t('tv.collection.playAll')} data-tv-focus-key="car-play-all"
+                                    onClick={() => onPlayTracks(tracks, 0)}>
+                                    <Play size={18} fill="currentColor" />{t('tv.collection.playAll')}
+                                </button>
                             </div>
                         )}
                         {tracks.length === 0 && (

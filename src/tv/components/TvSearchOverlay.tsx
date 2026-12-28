@@ -28,6 +28,7 @@ export const TvSearchOverlay = ({
 }) => {
     const { t } = useTranslation();
     const search = useTvSearch();
+    const { submit } = search;
     const inputRef = useRef<HTMLInputElement>(null);
     const firstResultRef = useRef<HTMLButtonElement>(null);
     const shouldFocusResultsRef = useRef(false);
@@ -40,8 +41,8 @@ export const TvSearchOverlay = ({
     const submitSearch = useCallback(() => {
         shouldFocusResultsRef.current = true;
         inputRef.current?.blur();
-        search.submit();
-    }, [search.submit]);
+        submit();
+    }, [submit]);
 
     useEffect(() => {
         if (!shouldFocusResultsRef.current || search.status !== 'ready') return;

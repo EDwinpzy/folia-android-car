@@ -177,6 +177,20 @@ it('automatically scans device music when local music opens', async () => {
     expect(container.querySelector('.car-scenery')).toBeNull();
 });
 
+it('checks MediaStore when the user declines all-files access', async () => {
+    const props = menuProps('local');
+    scanDeviceMusicMock.mockResolvedValueOnce(Object.assign([], { needsAllFilesAccess: true }))
+        .mockResolvedValueOnce([]);
+
+    await act(() => {
+        root.render(createElement(CarHome, props));
+        return Promise.resolve();
+    });
+
+    expect(scanDeviceMusicMock).toHaveBeenNthCalledWith(1, { allowAllFilesPrompt: true, includeFileSystem: true });
+    expect(scanDeviceMusicMock).toHaveBeenNthCalledWith(2, { allowAllFilesPrompt: false });
+});
+
 it('opens playlists and provides login on signed-out recommendations', () => {
     const props = menuProps('playlists');
     act(() => root.render(createElement(CarHome, props)));
