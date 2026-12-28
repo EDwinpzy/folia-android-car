@@ -10,8 +10,8 @@ import java.util.regex.Pattern;
 final class FoliaAppUpdaterPolicy {
     static final String OWNER = "EDwinpzy";
     static final String REPO = "folia-android-car";
-    static final String RELEASES_API =
-        "https://api.github.com/repos/" + OWNER + "/" + REPO + "/releases?per_page=20";
+    static final String RELEASES_ATOM =
+        "https://github.com/" + OWNER + "/" + REPO + "/releases.atom";
     private static final String RELEASE_DOWNLOAD_PREFIX = "/" + OWNER + "/" + REPO + "/releases/download/";
     // Car releases carry an -android.N build tag; plain vA.B.C tags belong to desktop releases.
     private static final Pattern TAG_PATTERN = Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)-android\\.(\\d+)$");
@@ -40,6 +40,16 @@ final class FoliaAppUpdaterPolicy {
     }
 
     private FoliaAppUpdaterPolicy() {}
+
+    /** Standard release asset URL derived from a verified tag on the official repo. */
+    static String assetDownloadUrl(String tag, String versionName) {
+        return "https://github.com/" + OWNER + "/" + REPO + "/releases/download/"
+            + tag + "/Folia-Car-" + versionName + ".apk";
+    }
+
+    static String shaSidecarUrl(String tag, String versionName) {
+        return assetDownloadUrl(tag, versionName) + ".sha256";
+    }
 
     /** Only car stable tags (vA.B.C or vA.B.C-android.N) qualify; beta/limo nightly tags never do. */
     static Version parseTag(String tag) {
@@ -75,7 +85,7 @@ final class FoliaAppUpdaterPolicy {
             if (path.contains("..") || path.contains("//") || path.contains("%")) return false;
             if ("github.com".equals(lower)) {
                 return path.startsWith(RELEASE_DOWNLOAD_PREFIX)
-                    && path.endsWith(".apk")
+                    && (path.endsWith(".apk") || path.endsWith(".apk.sha256"))
                     && path.substring(RELEASE_DOWNLOAD_PREFIX.length()).split("/", -1).length == 2;
             }
             return "objects.githubusercontent.com".equals(lower)

@@ -36,6 +36,8 @@ public class FoliaAppUpdaterPolicyTest {
         assertTrue(FoliaAppUpdaterPolicy.isTrustedDownloadUrl(
             "https://github.com/EDwinpzy/folia-android-car/releases/download/v0.7.27-android.457/Folia-Car.apk"));
         assertTrue(FoliaAppUpdaterPolicy.isTrustedDownloadUrl(
+            "https://github.com/EDwinpzy/folia-android-car/releases/download/v0.7.27-android.457/Folia-Car.apk.sha256"));
+        assertTrue(FoliaAppUpdaterPolicy.isTrustedDownloadUrl(
             "https://release-assets.githubusercontent.com/github-production-release-asset/1/2?token=x"));
         assertFalse(FoliaAppUpdaterPolicy.isTrustedDownloadUrl(
             "http://github.com/EDwinpzy/folia-android-car/releases/download/v1.0.0/a.apk"));
