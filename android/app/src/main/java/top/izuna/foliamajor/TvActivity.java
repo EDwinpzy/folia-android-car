@@ -118,7 +118,7 @@ public class TvActivity extends MainActivity {
     /** TV pages always own the whole panel; the phone adaptive-layout preference is ignored here. */
     private void applyRequestedOrientation() {
         setRequestedOrientation(shouldLockLandscapeOrientation()
-            ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
     }
 
