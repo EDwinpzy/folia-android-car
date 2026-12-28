@@ -286,7 +286,102 @@
     padding: 2.4vh var(--edge) 2vh;
 }
 .car-detail-content { height: 100%; display: flex; flex-direction: column; }
-.car-detail .tv-overlay-header { flex-shrink: 0; }
+.car-detail .tv-overlay-header {
+    position: relative;
+    flex-shrink: 0;
+    padding: .6vh .4vw 1.8vh;
+    border-bottom: 0;
+    background: transparent;
+    gap: 14px;
+}
+.car-detail .tv-overlay-header::after {
+    content: "";
+    position: absolute;
+    left: .4vw;
+    right: .4vw;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04) 78%, transparent);
+    pointer-events: none;
+}
+.car-detail .tv-overlay-header > div {
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 1.4vw, 20px);
+}
+.car-detail .tv-overlay-header > div > span:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+.car-detail .tv-overlay-header h2 {
+    margin: 0;
+    font-size: clamp(20px, 2.8vh, 32px);
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--apple-label);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 12px;
+}
+.car-detail .car-collection-subtitle {
+    font-size: clamp(13px, 1.85vh, 20px);
+    color: var(--apple-secondary);
+    line-height: 1.2;
+}
+.car-detail .car-collection-badge {
+    width: clamp(46px, 6.2vh, 58px);
+    height: clamp(46px, 6.2vh, 58px);
+    min-width: 46px;
+    min-height: 46px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: grid;
+    place-items: center;
+    flex: none;
+    color: #ffffff;
+    background: linear-gradient(145deg, #a78bfa 0%, #6366f1 100%);
+    box-shadow: 0 8px 22px rgba(99, 102, 241, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.car-detail .car-collection-badge[data-badge-kind="liked"] {
+    background: linear-gradient(145deg, #ff7486 0%, #e11d48 100%);
+    box-shadow: 0 8px 22px rgba(225, 29, 72, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.car-detail .car-collection-badge[data-badge-kind="album"] {
+    background: linear-gradient(145deg, #fbbf24 0%, #ea580c 100%);
+    box-shadow: 0 8px 22px rgba(234, 88, 12, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.car-detail .car-collection-badge[data-badge-kind="artist"] {
+    background: linear-gradient(145deg, #38bdf8 0%, #2563eb 100%);
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.car-detail .car-collection-badge[data-badge-kind="radio"] {
+    background: linear-gradient(145deg, #2dd4bf 0%, #0d9488 100%);
+    box-shadow: 0 8px 22px rgba(13, 148, 136, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.car-detail .car-collection-badge[data-badge-kind="cloud"] {
+    background: linear-gradient(145deg, #60a5fa 0%, #4f46e5 100%);
+    box-shadow: 0 8px 22px rgba(79, 70, 229, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.car-detail .car-collection-badge[data-badge-kind="rank"] {
+    background: linear-gradient(145deg, #fb923c 0%, #e11d48 100%);
+    box-shadow: 0 8px 22px rgba(225, 29, 72, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.car-detail .tv-overlay-close {
+    width: var(--hit);
+    height: var(--hit);
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.7);
+    transition: color 160ms ease, transform 140ms ease;
+}
+.car-detail .tv-overlay-close:hover {
+    background: transparent;
+    color: #ffffff;
+    transform: scale(1.08);
+}
 .car-detail .tv-collection-body .tv-play-all { background: var(--apple-fill); }
 
 .tv-car-console .car-seek {
