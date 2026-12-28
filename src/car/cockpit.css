@@ -30,14 +30,26 @@
 }
 
 .car-rail {
+    position: relative;
     grid-area: rail;
     display: grid;
     grid-template-rows: repeat(7, minmax(58px, 1fr));
     padding: 1vh .65vw;
     gap: .5vh;
     overflow: auto;
-    background: #1c1c21;
-    border-right: 1px solid var(--apple-hairline);
+    background: linear-gradient(180deg, rgba(22, 22, 29, 0.94), rgba(16, 16, 22, 0.98));
+    border-right: 0;
+}
+
+.car-rail::after {
+    content: "";
+    position: absolute;
+    top: 4%;
+    bottom: 4%;
+    right: 0;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.12) 22%, rgba(255, 255, 255, 0.12) 78%, transparent);
+    pointer-events: none;
 }
 
 .car-rail-brand, .car-rail button {
@@ -125,6 +137,7 @@
     padding: 2.6vh var(--edge) 3vh;
     overscroll-behavior: contain;
     scroll-padding: 1vh;
+    background: radial-gradient(ellipse at 0% 34%, color-mix(in srgb, var(--car-accent, var(--apple-accent)) 9%, transparent), transparent 46%);
 }
 
 .tv-app.is-car .car-empty-state {
@@ -192,6 +205,7 @@
 
 /* Album stage, with a separate hit region for the scrubber. */
 .tv-car-console {
+    position: relative;
     grid-area: player;
     display: grid;
     grid-template-rows: minmax(0, 1fr) 48px auto;
@@ -199,12 +213,24 @@
     gap: 1vh;
     padding: 4vh 2.6vw 3vh;
     background:
-        radial-gradient(ellipse at 25% 0%, var(--tv-accent-soft), transparent 68%),
-        linear-gradient(160deg, var(--car-panel, #262230), var(--car-deep, #14151c) 78%);
+        radial-gradient(ellipse at 50% 32%, var(--tv-accent-soft), transparent 72%),
+        linear-gradient(180deg, rgba(26, 23, 36, 0.92), rgba(14, 15, 22, 0.98) 82%);
     background:
-        radial-gradient(ellipse at 25% 0%, color-mix(in srgb, var(--car-accent, var(--apple-accent)) 28%, transparent), transparent 68%),
-        linear-gradient(160deg, color-mix(in srgb, var(--car-panel, #262230) 88%, var(--car-accent, var(--apple-accent)) 12%), var(--car-deep, #14151c) 78%);
-    border-right: 1px solid var(--apple-hairline);
+        radial-gradient(ellipse at 50% 32%, color-mix(in srgb, var(--car-accent, var(--apple-accent)) 22%, transparent), transparent 72%),
+        linear-gradient(180deg, color-mix(in srgb, var(--car-panel, #221f2d) 78%, #14151c), #111218 84%);
+    border-right: 0;
+    box-shadow: 18px 0 36px -22px rgba(0, 0, 0, 0.65);
+}
+
+.tv-car-console::after {
+    content: "";
+    position: absolute;
+    top: 4%;
+    bottom: 4%;
+    right: 0;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--car-accent, var(--apple-accent)) 22%, rgba(255, 255, 255, 0.1)) 24%, rgba(255, 255, 255, 0.08) 76%, transparent);
+    pointer-events: none;
 }
 
 .tv-car-now-playing {
