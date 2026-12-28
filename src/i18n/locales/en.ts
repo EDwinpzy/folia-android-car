@@ -254,6 +254,21 @@ export default {
             localScanDirsPlaceholder: 'Enter folder path, e.g. /storage/emulated/0/Music',
             localScanDirsAdd: 'Add',
             localScanDirsSaved: 'Scan folders saved. Takes effect when opening Local.',
+      onlineUpdate: 'Online update',
+      autoUpdate: 'Automatic check and download',
+      currentVersion: 'Current version {{version}}',
+      updateAutoDesc: 'Checks GitHub automatically; Android asks you to confirm installation after download.',
+      updateChecking: 'Checking for updates…',
+      updateUpToDate: 'You are on the latest version',
+      updateAvailable: 'New version {{version}} available',
+      updateDownloading: 'Downloading update… {{percent}}%',
+      updateReady: 'Version {{version}} downloaded and verified',
+      updateInstalling: 'System installer opened — please confirm',
+      updatePermission: 'Allow Install unknown apps permission to continue',
+      updateFailed: 'Update failed. Please try again later.',
+      checkUpdate: 'Check update',
+      downloadUpdate: 'Download and install',
+      installUpdate: 'Install now',
       "preparing": "Preparing the track…"
     },
     "effects": {
@@ -982,6 +997,9 @@ export default {
       }
     },
     "commands": {
+      "car-check-update": { "title": "Check car online update", "description": "Check GitHub for a newer Folia car release" },
+      "car-download-update": { "title": "Download and install car update", "description": "Fetch the verified release APK and open the system installer" },
+      "car-auto-update-toggle": { "title": "Toggle car automatic update", "description": "Turn automatic GitHub downloads on or off for the car app" },
       "settings-ponder-hints": { "title": "Ponder tutorial hints", "description": "Choose when the hold-G tutorial hint appears" },
       "ponder-hints-always": { "title": "Ponder hints: always show", "description": "Show the hold-G hint on every teachable control" },
       "ponder-hints-unseen": { "title": "Ponder hints: only where I have not looked", "description": "Stop hinting a control once its tutorial has been watched" },

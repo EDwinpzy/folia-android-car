@@ -43,9 +43,8 @@
     padding-inline: 2vw;
 }
 
-.tv-app.is-car.is-queue-open .tv-control-buttons {
-    grid-template-columns: minmax(var(--hit), 1fr) auto minmax(max-content, 1fr);
-    gap: 1vw;
+.tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 
 .tv-app.is-car.is-queue-open .tv-control-transport { gap: 1.2vw; }

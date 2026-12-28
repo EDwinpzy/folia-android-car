@@ -1,11 +1,12 @@
 // src/car/carMotion.ts
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { createCarPlayerWaterlight } from './carPlayerWaterlight';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const ORIGIN_TTL_MS = 1000;
 const SMOOTH_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const RIPPLE_DURATION = 820;
+const RIPPLE_DURATION = 920;
 
 let pendingOrigin: { rect: DOMRect; capturedAt: number } | null = null;
 
@@ -47,46 +48,40 @@ export const useCarModalPresentation = (enabled: boolean, panelRef: RefObject<HT
 const animateCarPlayerRipple = (page: HTMLDivElement, origin: DOMRect) => {
     const app = page.closest<HTMLElement>('.tv-app.is-car');
     const home = app?.querySelector<HTMLElement>('.car-cockpit[hidden]');
-    if (!app || !home || !CSS.supports('clip-path', 'circle(10px at 0 0)')) return undefined;
+    if (!app || !home) return undefined;
 
     const bounds = page.getBoundingClientRect();
     const x = Math.max(0, Math.min(bounds.width, origin.left + origin.width / 2 - bounds.left));
     const y = Math.max(0, Math.min(bounds.height, origin.top + origin.height / 2 - bounds.top));
-    const radius = Math.ceil(Math.hypot(Math.max(x, bounds.width - x), Math.max(y, bounds.height - y))) + 6;
-    const wave = document.createElement('div');
-    wave.className = 'car-player-ripple';
-    wave.setAttribute('aria-hidden', 'true');
-    wave.style.setProperty('--ripple-x', `${x}px`);
-    wave.style.setProperty('--ripple-y', `${y}px`);
-    wave.style.setProperty('--ripple-size', `${radius * 2}px`);
-    app.append(wave);
+    if (bounds.width <= 0 || bounds.height <= 0) return undefined;
+    const waterlight = createCarPlayerWaterlight(bounds.width, bounds.height, x, y);
+    if (waterlight) app.append(waterlight.canvas);
     app.dataset.carRipple = '';
 
-    const timings = { duration: RIPPLE_DURATION, easing: 'cubic-bezier(0.46, 0.12, 0.35, 1)' };
+    // Keep the home frame opaque until the player has settled over it.
     const reveal = page.animate([
-        { clipPath: `circle(0px at ${x}px ${y}px)` },
-        { clipPath: `circle(${radius}px at ${x}px ${y}px)` },
-    ], timings);
-    const backdrop = home.animate([
-        { transform: 'scale(1)', opacity: 1 },
-        { transform: 'scale(0.96)', opacity: 0.58 },
-    ], { ...timings, fill: 'both' });
-    const rings = wave.animate([
-        { transform: 'translate(-50%, -50%) scale(0.01)', opacity: 0 },
-        { transform: 'translate(-50%, -50%) scale(0.15)', opacity: 0.92, offset: 0.15 },
-        { transform: 'translate(-50%, -50%) scale(0.84)', opacity: 0.65, offset: 0.84 },
-        { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 },
-    ], timings);
+        { opacity: 0, offset: 0 },
+        { opacity: 0, offset: 0.08, easing: SMOOTH_EASE },
+        { opacity: 1, offset: 0.78 },
+        { opacity: 1, offset: 1 },
+    ], { duration: RIPPLE_DURATION, fill: 'both' });
 
+    let frame = 0;
+    const draw = () => {
+        const time = typeof reveal.currentTime === 'number' ? reveal.currentTime : 0;
+        waterlight?.draw(Math.min(1, time / RIPPLE_DURATION));
+        frame = window.requestAnimationFrame(draw);
+    };
     const cleanup = () => {
         reveal.onfinish = null;
-        delete app.dataset.carRipple;
-        backdrop.cancel();
-        rings.cancel();
+        window.cancelAnimationFrame(frame);
         reveal.cancel();
-        wave.remove();
+        waterlight?.canvas.remove();
+        delete app.dataset.carRipple;
     };
+
     reveal.onfinish = cleanup;
+    if (waterlight) frame = window.requestAnimationFrame(draw);
     return cleanup;
 };
 
@@ -123,11 +118,9 @@ export const useCarPlayerEntrance = (
                     [
                         {
                             transform: `translate3d(${deltaX.toFixed(1)}px, ${deltaY.toFixed(1)}px, 0) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`,
-                            opacity: 0.85,
                         },
                         {
                             transform: 'translate3d(0, 0, 0) scale(1)',
-                            opacity: 1,
                         },
                     ],
                     { duration: cleanupRipple ? 650 : 420, easing: SMOOTH_EASE },

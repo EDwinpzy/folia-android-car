@@ -254,6 +254,21 @@ export default {
             localScanDirsPlaceholder: '输入目录路径，如 /storage/emulated/0/Music',
             localScanDirsAdd: '添加',
             localScanDirsSaved: '已保存扫描目录，切换回「本地」时自动生效',
+      onlineUpdate: '在线更新',
+      autoUpdate: '自动检查并下载更新',
+      currentVersion: '当前版本 {{version}}',
+      updateAutoDesc: '通过 GitHub 自动检查更新；下载并校验后需确认系统安装提示',
+      updateChecking: '正在检查更新…',
+      updateUpToDate: '当前已是最新版本',
+      updateAvailable: '发现新版本 {{version}}',
+      updateDownloading: '正在下载更新… {{percent}}%',
+      updateReady: '新版本 {{version}} 已下载并校验完成',
+      updateInstalling: '已唤起系统安装界面，请确认安装',
+      updatePermission: '请允许“安装未知应用”权限以继续更新',
+      updateFailed: '更新失败，请稍后重试',
+      checkUpdate: '检查更新',
+      downloadUpdate: '下载并安装',
+      installUpdate: '立即安装',
       "preparing": "正在准备歌曲…"
     },
     "effects": {
@@ -982,6 +997,9 @@ export default {
       }
     },
     "commands": {
+      "car-check-update": { "title": "检查车机在线更新", "description": "从 GitHub 检查 Folia 车机版是否有新版本" },
+      "car-download-update": { "title": "下载并安装车机更新", "description": "下载校验过的正式安装包并打开系统安装界面" },
+      "car-auto-update-toggle": { "title": "切换车机自动更新", "description": "开启或关闭车机版自动下载 GitHub 更新" },
       "settings-ponder-hints": { "title": "思索教程提示", "description": "设置长按 G 的提示什么时候出现" },
       "ponder-hints-always": { "title": "思索提示：始终显示", "description": "所有可教学的控件都提示长按 G" },
       "ponder-hints-unseen": { "title": "思索提示：仅未看过的区域", "description": "某个控件的教程看过之后就不再提示它" },

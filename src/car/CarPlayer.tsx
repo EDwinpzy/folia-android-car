@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
-import { ChevronLeft, Music2, Play } from 'lucide-react';
+import { ChevronLeft, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
@@ -13,6 +13,7 @@ import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
 import type { SongResult } from '../types';
 import { useCarPlayerEntrance } from './carMotion';
+import { CarPlayerCover } from './CarPlayerCover';
 
 const LYRIC_ANCHOR_RATIO = 0.45;
 const SCRUB_SETTLE_MS = 280;
@@ -37,6 +38,7 @@ export const CarPlayer = ({
     const song = player.currentSong;
     const like = useTvSongLike(song, onSongLikeChanged);
     const cover = resolveTvSongCoverUrl(song, TV_COVER_SIZE.backdrop);
+    const coverPreview = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
     const lines = player.status === 'error' ? undefined : player.lyrics?.lines;
     const isPlaying = player.status === 'playing';
     const isVinyl = look.dock === 'vinyl';
@@ -294,11 +296,11 @@ export const CarPlayer = ({
             data-car-playing={isPlaying || undefined}
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
-            <div className="car-player-topbar">
+            <div className="car-player-topbar" data-tv-fixed-focus>
                 <button type="button" className="car-player-back" data-tv-focusable="true"
                     data-tv-focus-key="car-player-back" disabled={inert}
                     onClick={onBack} aria-label={t('ui.backToHome')}>
-                    <ChevronLeft size={36} strokeWidth={2.75} />
+                    <ChevronLeft size={38} strokeWidth={2.9} />
                 </button>
                 <div className="car-player-meta">
                     <h1 className="car-player-title">{songName}</h1>
@@ -314,9 +316,7 @@ export const CarPlayer = ({
                             <div className="car-vinyl-glow" aria-hidden="true" />
                             <div className="car-vinyl-platter">
                                 <div className="car-vinyl-grooves" aria-hidden="true" />
-                                <div className="car-theme-cover">
-                                    {cover ? <img src={cover} decoding="async" alt="" /> : <Music2 aria-hidden="true" />}
-                                </div>
+                                <CarPlayerCover preview={coverPreview} detail={cover} />
                                 <span className="car-vinyl-spindle" aria-hidden="true" />
                             </div>
                             <div className="car-vinyl-sheen" aria-hidden="true" />
@@ -330,9 +330,7 @@ export const CarPlayer = ({
                             </div>
                         </div>
                     ) : (
-                        <div className="car-theme-cover">
-                            {cover ? <img src={cover} decoding="async" alt="" /> : <Music2 aria-hidden="true" />}
-                        </div>
+                        <CarPlayerCover preview={coverPreview} detail={cover} />
                     )}
                 </div>
                 <div ref={copyRef} className="car-theme-copy">

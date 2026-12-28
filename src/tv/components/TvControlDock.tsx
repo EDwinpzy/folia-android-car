@@ -108,7 +108,7 @@ export const TvControlDock = ({
         </button>
     );
     return (
-        <section id="tv-layer-controls" data-tv-layer="controls" className="tv-control-dock">
+        <section id="tv-layer-controls" data-tv-layer="controls" className="tv-control-dock" data-tv-fixed-focus={car || undefined}>
             {car ? (
                 <CarSeekBar
                     player={player}

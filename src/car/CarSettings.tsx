@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { normalizeCarLocalDirPath, useCarLibrarySettingsStore } from '../stores/useCarLibrarySettingsStore';
 import type { TvAccountModel } from '../tv/hooks/useTvAccount';
 import { openDefaultMusicPlayerSettings } from './androidCarSettings';
+import { CarOnlineUpdate } from './CarOnlineUpdate';
 import {
     listNativeLocalMusicDirectories,
     type CarLocalDirectoryOption,
@@ -177,6 +178,7 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                     <span className="car-settings-label">{t('tv.car.defaultPlayer')}</span>
                     <ChevronRight className="car-settings-chevron" size={18} />
                 </button>
+                <CarOnlineUpdate />
             </div>
             <p className="car-settings-footnote" role="status">{t(notice || 'tv.car.defaultHint')}</p>
         </section>

@@ -33,7 +33,9 @@ export const getTvFocusableElements = (layer: TvLayerId): HTMLElement[] => {
 export const focusTvElement = (element: HTMLElement | null): boolean => {
     if (!element) return false;
     element.focus({ preventScroll: true });
-    element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+    if (!element.closest('[data-tv-fixed-focus]')) {
+        element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+    }
     return document.activeElement === element;
 };
 
