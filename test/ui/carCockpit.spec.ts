@@ -200,7 +200,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-tv-focus-key="controls-next"]')).toBeFocused();
     await keyTap('controls-next');
-    await expect(page.locator('.car-theme-copy h1')).toHaveText('日落公路');
+    await expect(page.locator('.car-player-title')).toHaveText('日落公路');
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await slider.focus();
     await page.keyboard.press('ArrowRight');
