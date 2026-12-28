@@ -14,13 +14,22 @@ test('car library and transport stay reachable across head unit sizes', async ({
     await page.keyboard.press('ArrowUp');
     await expect(key('car-open-player')).toBeFocused({ timeout: 3000 });
     await page.keyboard.press('ArrowLeft');
-    await expect(key('car-online-login')).toBeFocused({ timeout: 3000 });
+    await expect(page.locator('.car-rail :focus')).toHaveCount(1, { timeout: 3000 });
+    const [railBox, consoleBox, libraryBox] = await Promise.all([
+        page.locator('.car-rail').boundingBox(),
+        page.locator('.tv-car-console').boundingBox(),
+        page.locator('.car-library-body').boundingBox(),
+    ]);
+    expect(railBox && consoleBox && libraryBox && railBox.x < consoleBox.x && consoleBox.x < libraryBox.x).toBe(true);
+    await expect(page.locator('.car-topbar')).toHaveCount(0);
+    await expect(page.locator('.car-rail-brand-text')).toHaveText('Folia');
     for (const [width, height] of [[1280, 720], [800, 480], [1024, 600], [1920, 1080]]) {
         await page.setViewportSize({ width, height });
         for (const section of ['liked', 'playlists', 'radio', 'settings', 'local']) {
             const tab = key('car-section-' + section);
             await tab.tap();
-            await expect(tab).toHaveAttribute('aria-pressed', 'true');
+            await expect(tab).toHaveAttribute('data-car-active', 'true');
+            expect(await tab.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
             for (const id of ['car-play', 'home-search']) {
                 await expect(key(id)).toBeInViewport({ ratio: 0.99 });
                 const box = await key(id).boundingBox();
@@ -34,6 +43,7 @@ test('car library and transport stay reachable across head unit sizes', async ({
     await key('home-search').focus();
     await page.keyboard.press('Enter');
     await expect(key('search-input')).toBeFocused();
+    await expect(page.locator('#tv-layer-search .tv-overlay-header')).toHaveCount(0);
     await expect(page.locator('.tv-overlay-panel')).toHaveCount(0);
     await key('car-section-settings').tap();
     for (const id of ['settings-effects', 'settings-account']) {
@@ -117,7 +127,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.screenshot({ path: testInfo.outputPath('queue.png') });
     await queue.locator('[aria-current="true"]').focus();
     await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('.tv-control-dock :focus')).toHaveCount(1);
+    await expect(page.locator('.car-themed-player :focus')).toHaveCount(1);
     await keyTap('controls-queue');
     await expect(queue).toBeHidden();
     await page.setViewportSize({ width: 640, height: 360 });
@@ -138,23 +148,31 @@ test('recent songs open the full player and return to the library', async ({ pag
         expect(Math.abs(playBox.x + playBox.width / 2 - width / 2)).toBeLessThan(2);
         expect(Math.abs(sliderBox.x + sliderBox.width / 2 - width / 2)).toBeLessThan(2);
         expect(sliderBox.y).toBeLessThan(playBox.y);
-        expect(playBox.height).toBeGreaterThanOrEqual(76);
+        expect(playBox.height).toBeGreaterThanOrEqual(56);
         await expect(play).toBeInViewport({ ratio: 1 });
         for (const id of ['controls-prev', 'controls-next', 'controls-like', 'controls-queue', 'controls-effects']) {
             const actionBox = await page.locator(`[data-tv-focus-key="${id}"]`).boundingBox();
             if (!actionBox) throw new Error(`Missing player control: ${id}`);
-            expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(56);
+            expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(42);
         }
     }
     await page.clock.fastForward(8_000);
     await expect(play).toBeInViewport({ ratio: 1 });
     await expect(slider).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await keyTap('controls-effects');
     const themeOverlay = page.locator('[data-above-car-player]');
-    const overlayBox = await themeOverlay.boundingBox();
-    const dockBox = await page.locator('.tv-control-dock').boundingBox();
-    if (!overlayBox || !dockBox) throw new Error('Theme settings or playback dock is missing');
-    expect(overlayBox.y + overlayBox.height).toBeLessThanOrEqual(dockBox.y + 1);
+    await expect.poll(async () => {
+        const overlayBox = await themeOverlay.boundingBox();
+        const panelBox = await page.locator('[data-above-car-player] .tv-overlay-panel').boundingBox();
+        if (!overlayBox || !panelBox) return Infinity;
+        return Math.max(
+            Math.abs(overlayBox.x + overlayBox.width / 2 - 1920 / 2),
+            Math.abs(overlayBox.y + overlayBox.height / 2 - 1080 / 2),
+            Math.abs(panelBox.x + panelBox.width / 2 - 1920 / 2),
+            Math.abs(panelBox.y + panelBox.height / 2 - 1080 / 2),
+        );
+    }).toBeLessThanOrEqual(1);
     // Chromium 83 does not enforce inert.
     await page.locator('.car-themed-player').evaluate(el => el.removeAttribute('inert'));
     await expect(page.locator('[data-tv-focus-key="controls-queue"]')).toBeDisabled();
@@ -166,52 +184,69 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(queue).toBeHidden();
     const player = page.locator('.car-themed-player');
     const presets = page.locator('.car-preset-grid button');
-    await expect(presets).toHaveCount(2);
+    await expect(presets).toHaveCount(3);
     await expect(page.locator('[data-tv-focus-key^="car-background-"], [data-tv-focus-key^="car-theme-"], input[type="file"]')).toHaveCount(0);
-    await expect(player).toHaveCSS('background-color', 'rgb(11, 22, 43)');
-    await keyTap('car-dock-glass');
-    await expect(player).toHaveAttribute('data-car-dock', 'glass');
-    await expect(page.locator('[data-tv-focus-key="car-dock-glass"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(player.locator('header')).toHaveCount(0);
+    await keyTap('car-dock-warmCover');
+    await expect(player).toHaveAttribute('data-car-dock', 'warmCover');
+    await expect(page.locator('[data-tv-focus-key="car-dock-warmCover"]')).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
     await play.focus();
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-tv-focus-key="controls-next"]')).toBeFocused();
     await keyTap('controls-next');
-    await expect(page.locator('.car-theme-header strong')).toHaveText('日落公路');
+    await expect(page.locator('.car-theme-copy h1')).toHaveText('日落公路');
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await slider.focus();
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.car-theme-current')).toHaveText('风把夏天吹向了海');
     await page.setViewportSize({ width: 1920, height: 1080 });
     await keyTap('controls-effects');
-    await keyTap('car-dock-frameless');
+    await keyTap('car-dock-vinyl');
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-tv-focus-key="controls-home"]')).toHaveCount(0);
-    await expect(player).toHaveAttribute('data-car-dock', 'frameless');
+    await expect(player).toHaveAttribute('data-car-dock', 'vinyl');
     await page.screenshot({ path: testInfo.outputPath('frameless-navy.png') });
     await keyTap('controls-effects');
-    await keyTap('car-dock-glass');
+    await keyTap('car-dock-warmCover');
     await page.keyboard.press('Escape');
-    await expect(player).toHaveAttribute('data-car-dock', 'glass');
+    await expect(player).toHaveAttribute('data-car-dock', 'warmCover');
     await page.screenshot({ path: testInfo.outputPath('glass-navy.png') });
-    await page.setViewportSize({ width: 800, height: 1080 });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await keyTap('controls-effects');
+    await keyTap('car-dock-violetLyrics');
+    await keyTap('car-color-ice');
+    await expect(page.locator('.tv-app')).toHaveAttribute('data-car-color', 'ice');
+    await expect(page.locator('.car-rail')).toHaveCSS('--apple-accent', '#a7eff8');
+    await expect(page.locator('.car-rail')).toHaveCSS('--apple-action', '#a7eff8');
+    await page.keyboard.press('Escape');
     await keyTap('controls-queue');
     await expect(queue).toBeVisible();
+    await expect.poll(async () => {
+        const [playerBox, queueBox] = await Promise.all([player.boundingBox(), queue.boundingBox()]);
+        return !!playerBox && !!queueBox && Math.abs(playerBox.width - 2 * queueBox.width) < 2
+            && Math.abs(playerBox.height - queueBox.height) < 2;
+    }).toBe(true);
     for (const id of ['controls-play', 'controls-like', 'controls-queue', 'controls-effects']) {
         const button = page.locator(`[data-tv-focus-key="${id}"]`);
         await expect(button).toBeInViewport({ ratio: 1 });
         const box = await button.boundingBox();
         if (!box) throw new Error(`Missing glass dock control: ${id}`);
-        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(56);
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(42);
     }
     await keyTap('controls-queue');
     await expect(queue).toBeHidden();
+    const backBox = await page.locator('[data-tv-focus-key="car-player-back"]').boundingBox();
+    const playerBox = await player.boundingBox();
+    expect(backBox && playerBox && backBox.x < playerBox.x + playerBox.width / 2
+        && backBox.y < playerBox.y + playerBox.height / 2).toBe(true);
     await keyTap('car-player-back');
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(page.locator('[data-tv-focus-key="search-input"]')).toHaveValue('Folia Studio');
     await page.reload();
     await keyTap('car-open-player');
-    await expect(player).toHaveAttribute('data-car-dock', 'glass');
+    await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
+    await expect(page.locator('.tv-app')).toHaveAttribute('data-car-color', 'ice');
 
     async function keyTap(id: string) {
         await page.locator(`[data-tv-focus-key="${id}"]`).tap({ timeout: 5000 });

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_music_name">Folia 音乐</string>
+    <string name="widget_music_name">Folia</string>
     <string name="widget_music_description">在桌面显示封面、实时歌词并直接控制播放</string>
-    <string name="widget_music_empty_title">Folia 音乐</string>
+    <string name="widget_music_empty_title">Folia</string>
     <string name="widget_music_empty_hint">点击打开播放器</string>
     <string name="widget_music_default_artist">辞曲新境</string>
     <string name="widget_music_lyric_placeholder">点按播放，歌词随车同行</string>
@@ -16,5 +16,5 @@
     <string name="shortcut_fm">私人 FM</string>
     <string name="voice_music_prompt">说出歌名、歌手或播放指令</string>
     <string name="voice_music_unavailable">当前设备无法使用系统语音识别</string>
-    <string name="tile_music_action">Folia 音乐，%1$s</string>
+    <string name="tile_music_action">Folia，%1$s</string>
 </resources>

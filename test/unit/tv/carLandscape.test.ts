@@ -170,7 +170,8 @@ it('automatically scans device music when local music opens', async () => {
     expect(scanDeviceMusicMock).toHaveBeenCalledTimes(1);
     expect(scanDeviceMusicMock).toHaveBeenCalledWith({ allowAllFilesPrompt: false, includeFileSystem: false });
     expect(container.querySelector('[data-tv-focus-key="car-scan-all-files"]')).not.toBeNull();
-    expect(container.querySelector('.car-topbar')).not.toBeNull();
+    expect(container.querySelector('.car-topbar')).toBeNull();
+    expect(container.querySelector('.car-inline-actions')).not.toBeNull();
     expect(container.querySelector('.car-scenery')).toBeNull();
 });
 

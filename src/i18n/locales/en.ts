@@ -212,12 +212,19 @@ export default {
       "trackCount_other": "{{count}} tracks"
     },
     "carThemes": {
-      "presets": "Playback style",
-      "frameless": "Frameless",
-      "glass": "Floating glass"
+      "presets": "Theme settings",
+      "vinyl": "03 Right-side vinyl",
+      "warmCover": "05 Warm artwork",
+      "violetLyrics": "42 Violet lyrics",
+      "color": "Theme color",
+      "preset": "Follow preset",
+      "sand": "Sand",
+      "rose": "Rose",
+      "ice": "Ice",
+      "violet": "Violet"
     },
     "car": {
-      "brand": "Folia Music",
+      "brand": "Folia",
       "title": "Car mode",
       "subtitle": "Steering wheel, touch and large screens",
       "nowPlaying": "Now playing",
@@ -229,7 +236,7 @@ export default {
       "importing": "Importing…",
       "defaultPlayer": "Default player",
       "openingSettings": "Opening settings…",
-      "defaultHint": "The entry varies by vehicle: choose Music in Settings → Default apps → Music.",
+      "defaultHint": "The entry varies by vehicle: choose Folia in Settings → Default apps → Music.",
       "voiceHint": "Vehicle voice can play, pause and skip tracks; song search depends on the head unit exposing media search.",
       "scanDone": "Scanned {{count}} songs",
       "importDone": "Library refreshed · {{count}} songs",

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Music</string>
-    <string name="title_activity_main">Music</string>
+    <string name="app_name">Folia</string>
+    <string name="title_activity_main">Folia</string>
     <string name="package_name">top.izuna.foliamajor</string>
     <string name="custom_url_scheme">top.izuna.foliamajor</string>
-    <string name="widget_music_name">Folia Music</string>
+    <string name="widget_music_name">Folia</string>
     <string name="widget_music_description">Album art, lyrics and playback controls on your home screen</string>
-    <string name="widget_music_empty_title">Folia Music</string>
+    <string name="widget_music_empty_title">Folia</string>
     <string name="widget_music_empty_hint">Tap to open player</string>
     <string name="widget_music_default_artist">Lyrics Reimagined</string>
     <string name="widget_music_lyric_placeholder">Sing along with Folia</string>
@@ -20,5 +20,5 @@
     <string name="shortcut_fm">Personal FM</string>
     <string name="voice_music_prompt">Say a song, artist or playback command</string>
     <string name="voice_music_unavailable">Voice recognition is unavailable on this device</string>
-    <string name="tile_music_action">Folia Music, %1$s</string>
+    <string name="tile_music_action">Folia, %1$s</string>
 </resources>

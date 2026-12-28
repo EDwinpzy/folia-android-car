@@ -212,12 +212,19 @@ export default {
       "trackCount_other": "{{count}} bài hát"
     },
     "carThemes": {
-      "presets": "Kiểu trình phát",
-      "frameless": "Không viền",
-      "glass": "Kính nổi"
+      "presets": "Cài đặt chủ đề",
+      "vinyl": "03 Đĩa than bên phải",
+      "warmCover": "05 Bìa tông ấm",
+      "violetLyrics": "42 Lời nhạc tím",
+      "color": "Màu chủ đề",
+      "preset": "Theo bố cục",
+      "sand": "Cát",
+      "rose": "Hồng",
+      "ice": "Xanh băng",
+      "violet": "Tím"
     },
     "car": {
-      "brand": "Folia Music",
+      "brand": "Folia",
       "title": "Chế độ ô tô",
       "subtitle": "Vô lăng, cảm ứng và màn hình lớn",
       "nowPlaying": "Đang phát",
@@ -229,7 +236,7 @@ export default {
       "importing": "Đang nhập…",
       "defaultPlayer": "Trình phát mặc định",
       "openingSettings": "Đang mở cài đặt…",
-      "defaultHint": "Mục nhập tùy xe: chọn Nhạc trong Cài đặt → Ứng dụng mặc định → Nhạc.",
+      "defaultHint": "Mục nhập tùy xe: chọn Folia trong Cài đặt → Ứng dụng mặc định → Nhạc.",
       "voiceHint": "Trợ lý giọng nói trên xe có thể phát, tạm dừng và chuyển bài; tìm bài hát phụ thuộc vào việc đầu xe có hỗ trợ tìm kiếm nội dung.",
       "scanDone": "Đã quét {{count}} bài hát",
       "importDone": "Đã làm mới thư viện · {{count}} bài hát",
