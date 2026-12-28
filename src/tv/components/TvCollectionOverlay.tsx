@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { focusTvElement } from '../input/focusDom';
-import { Cloud, Disc3, Flame, Heart, ListMusic, Loader2, Mic2, Play, Radio, RefreshCw } from 'lucide-react';
+import { ListMusic, Loader2, Play, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
 import type { SongResult } from '../../types';
@@ -11,28 +11,6 @@ import { useTvCollectionTracks } from '../hooks/useTvCollectionTracks';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
 import { TvOverlayCloseButton } from './TvOverlayCloseButton';
 import { dismissTvOverlayOnBackdrop } from './tvOverlayDismiss';
-
-type CollectionBadgeKind = 'liked' | 'album' | 'artist' | 'radio' | 'cloud' | 'rank' | 'playlist';
-
-const resolveCollectionBadgeKind = (collection: ProviderCollection): CollectionBadgeKind => {
-    if (String(collection.id) === 'liked' || /喜欢|liked|favou?rite/i.test(collection.name)) return 'liked';
-    if (collection.type === 'album') return 'album';
-    if (collection.type === 'artist' || collection.type === 'artist_songs') return 'artist';
-    if (collection.type === 'radio' || collection.personalFm || /推荐|电台|fm/i.test(collection.name)) return 'radio';
-    if (collection.type === 'cloud') return 'cloud';
-    if (collection.type === 'listening_rank') return 'rank';
-    return 'playlist';
-};
-
-const renderCollectionBadgeIcon = (kind: CollectionBadgeKind) => {
-    if (kind === 'liked') return <Heart size={24} fill="currentColor" />;
-    if (kind === 'album') return <Disc3 size={24} />;
-    if (kind === 'artist') return <Mic2 size={24} />;
-    if (kind === 'radio') return <Radio size={24} />;
-    if (kind === 'cloud') return <Cloud size={24} />;
-    if (kind === 'rank') return <Flame size={24} />;
-    return <ListMusic size={24} />;
-};
 
 export const TvCollectionOverlay = ({
     collection,
@@ -68,7 +46,6 @@ export const TvCollectionOverlay = ({
         if (hasMore) void loadMore(songs => onPlayTracks(songs, index));
         else onPlayTracks(tracks, index);
     };
-    const badgeKind = resolveCollectionBadgeKind(collection);
     const totalTrackCount = typeof collection.trackCount === 'number'
         ? collection.trackCount
         : tracks.length > 0 ? tracks.length : null;
@@ -88,12 +65,7 @@ export const TvCollectionOverlay = ({
             >
                 <header className="tv-overlay-header">
                     <div>
-                        <span
-                            className={car ? 'tv-overlay-icon car-collection-badge' : 'tv-overlay-icon'}
-                            data-badge-kind={car ? badgeKind : undefined}
-                        >
-                            {car ? renderCollectionBadgeIcon(badgeKind) : <ListMusic size={22} />}
-                        </span>
+                        {!car && <span className="tv-overlay-icon"><ListMusic size={22} /></span>}
                         <span>
                             <h2 id="tv-collection-title">{collection.name}</h2>
                             {car && totalTrackCount !== null && (

@@ -39,6 +39,24 @@ test('car library and transport stay reachable across head unit sizes', async ({
         }
     }
     await page.setViewportSize({ width: 800, height: 480 });
+    // Home console has no outer frame or background card around the cover, even on D-pad focus.
+    await key('car-open-player').focus();
+    const consoleStyle = await page.locator('.tv-car-console').evaluate(element => {
+        const style = getComputedStyle(element);
+        return { background: style.backgroundColor, border: style.borderTopWidth, shadow: style.boxShadow };
+    });
+    expect(consoleStyle).toEqual({ background: 'rgba(0, 0, 0, 0)', border: '0px', shadow: 'none' });
+    const nowPlayingStyle = await key('car-open-player').evaluate(element => {
+        const style = getComputedStyle(element);
+        return { background: style.backgroundColor, border: style.borderTopWidth, outline: style.outlineStyle, shadow: style.boxShadow };
+    });
+    expect(nowPlayingStyle).toEqual({
+        background: 'rgba(0, 0, 0, 0)', border: '0px', outline: 'none', shadow: 'none',
+    });
+    // Every secondary menu header omits the large badge icon.
+    await key('car-section-liked').tap();
+    await expect(page.locator('.car-cockpit .tv-overlay-icon, .car-cockpit .car-collection-badge')).toHaveCount(0);
+    await page.setViewportSize({ width: 800, height: 480 });
     await key('car-section-settings').tap();
     await key('home-search').focus();
     await page.keyboard.press('Enter');
@@ -53,10 +71,28 @@ test('car library and transport stay reachable across head unit sizes', async ({
         await page.keyboard.press('Escape');
         await expect(page.locator('.tv-overlay-panel')).toBeHidden();
     }
+    // Online update lives in settings with auto-update enabled by default.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await key('car-section-settings').tap();
+    const updatePanel = page.getByTestId('car-online-update');
+    await expect(updatePanel).toBeVisible();
+    await expect(key('settings-auto-update')).toHaveAttribute('aria-checked', 'true');
+    await expect(key('settings-check-update')).toBeVisible();
+    await key('settings-auto-update').tap();
+    await expect(key('settings-auto-update')).toHaveAttribute('aria-checked', 'false');
 });
 
 test('recent songs open the full player and return to the library', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 720 });
+    let releaseFullCover = () => {};
+    const fullCover = new Promise<void>(resolve => { releaseFullCover = resolve; });
+    await page.route('https://p1.music.126.net/folia-car-fixture*', async route => {
+        if (new URL(route.request().url()).searchParams.get('param') === '1024y1024') await fullCover;
+        await route.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="mediumpurple"/></svg>',
+        });
+    });
     // Supply a silent PCM clip at the media boundary, preserving the actual player and queue.
     const clip = Buffer.alloc(44 + 8000 * 30, 128);
     clip.write('RIFF');
@@ -88,9 +124,13 @@ test('recent songs open the full player and return to the library', async ({ pag
         ` });
     });
     await page.addInitScript(() => {
+        if (!localStorage.getItem('folia_car_player_look')) {
+            localStorage.setItem('folia_car_player_look', JSON.stringify({ dock: 'violetLyrics' }));
+        }
         localStorage.setItem('folia_recent_plays', JSON.stringify({
             '#local:': ['山间晚风', '日落公路', '遥远的海岸线'.repeat(10), '夜色渐浓', '星河', '城市漫游', '晴日', '晨光'].map((name, id) => ({
-                name, id: id + 1, artists: [{ id, name: 'Folia Studio' }], album: { id, name },
+                name, id: id + 1, artists: [{ id, name: 'Folia Studio' }],
+                album: { id, name, coverUrl: id === 0 ? 'https://p1.music.126.net/folia-car-fixture' : undefined },
                 durationMs: 183000 + id * 7200, sourceRef: { kind: 'local', mediaId: String(id + 1) },
             })),
         }));
@@ -105,19 +145,62 @@ test('recent songs open the full player and return to the library', async ({ pag
     await keyTap('home-search');
     await page.locator('[data-tv-focus-key="search-input"]').fill('Folia Studio');
     const home = page.locator('.car-cockpit');
-    const wave = page.locator('.car-player-ripple');
-    const homeCover = await page.locator('.tv-car-art').boundingBox();
-    if (!homeCover) throw new Error('The home cover is missing');
+    const wave = page.locator('canvas.car-player-ripple');
+    await page.evaluate(() => {
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (...args) {
+            const animation = animate.apply(this, args);
+            if (this instanceof HTMLElement && this.classList.contains('car-themed-player')) {
+                animation.pause();
+                animation.currentTime = 0;
+            }
+            return animation;
+        };
+        document.addEventListener('restore-entry-animation', () => { Element.prototype.animate = animate; }, { once: true });
+    });
     await keyTap('car-open-player');
-    await expect(wave).toHaveCount(1, { timeout: 800 });
-    const waveLeft = await wave.evaluate(el => parseFloat(getComputedStyle(el).left));
-    expect(waveLeft).toBeCloseTo(homeCover.x + homeCover.width / 2, 1);
+    await page.evaluate(() => document.dispatchEvent(new Event('restore-entry-animation')));
+    await expect(wave).toHaveCount(1);
     await expect(home).toHaveAttribute('inert', '');
     await expect(home.locator('.tv-car-console')).toBeVisible();
-    await expect(page.locator('.tv-player-page')).toHaveCSS('clip-path', /^circle\(/);
+    const playerPage = page.locator('.tv-player-page');
+    await expect(playerPage).toHaveCSS('clip-path', 'none');
+    await expect(playerPage).toHaveCSS('opacity', '0');
+    await playerPage.evaluate(async element => {
+        const reveal = element.getAnimations()[0];
+        reveal.currentTime = 320;
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    });
+    const colors = await wave.evaluate((canvas: HTMLCanvasElement) => {
+        const pixels = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
+        if (!pixels) return { blue: false, photons: false, violet: false };
+        const result = { blue: false, photons: false, violet: false };
+        for (let i = 0; i < pixels.length; i += 4) {
+            const [r, g, b, alpha] = [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]];
+            if (alpha < 60) continue;
+            if (r < 164 && g > 175 && b > 230) result.blue = true;
+            if (r > 234 && g > 234 && b > 245) result.photons = true;
+            if (r > 217 && r < 235 && g > 198 && g < 221 && b > 240) result.violet = true;
+        }
+        return result;
+    });
+    expect(colors).toEqual({ blue: true, photons: true, violet: true });
+    await playerPage.evaluate(element => element.getAnimations()[0].finish());
     await expect(wave).toHaveCount(0);
     await expect(home).toBeHidden();
-    await expect(page.locator('.tv-player-page')).toHaveCSS('clip-path', 'none');
+    expect(await playerPage.evaluate(el => ({
+        top: el.getBoundingClientRect().top,
+        playerScroll: el.scrollTop,
+        appScroll: el.parentElement?.scrollTop,
+    }))).toEqual({ top: 0, playerScroll: 0, appScroll: 0 });
+    await expect(playerPage.locator('.car-player-title')).toBeInViewport({ ratio: 1 });
+    const preview = page.locator('.car-theme-cover img').first();
+    const fullImage = page.locator('.car-cover-detail');
+    await expect(preview).toHaveAttribute('src', /param=512y512/);
+    await expect(preview).toHaveAttribute('data-ready', '');
+    await expect(fullImage).toHaveCSS('opacity', '0');
+    releaseFullCover();
+    await expect(fullImage).toHaveCSS('opacity', '1');
     await expect(page.locator('.tv-player-page')).toBeVisible();
     await expect(page.locator('.tv-control-dock')).toBeVisible();
     await expect(page.locator('.car-theme-art')).toBeVisible();
@@ -131,6 +214,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(queue).toBeVisible();
     await expect(queue).toHaveRole('complementary');
     await expect(queue.getByRole('dialog')).toHaveCount(0);
+    await expect(queue.locator('.tv-overlay-icon')).toHaveCount(0);
     await expect(queue.locator('.car-queue-cover .tv-playing-bars')).toBeVisible();
     await expect.poll(async () => Math.round((await page.locator('.tv-player-page').boundingBox())!.width)).toBe(533);
     await expect.poll(async () => Math.round((await queue.boundingBox())!.width)).toBe(267);
@@ -173,6 +257,21 @@ test('recent songs open the full player and return to the library', async ({ pag
         if (!prevBox || !likeBox) throw new Error('Missing transport or utility control');
         expect(prevBox.height).toBeGreaterThan(likeBox.height);
         expect(playBox.height).toBeGreaterThan(prevBox.height);
+        // Buttons sit midway between the slider and the bottom of the screen, not flush against the edge.
+        const screenBottom = Math.round(width * 9 / 16);
+        const dockSeek = page.locator('.tv-control-dock .car-seek-edge').last();
+        const dockSeekBox = (await dockSeek.boundingBox())!;
+        const realSeekBottom = dockSeekBox.y + dockSeekBox.height;
+        const expectedCenterY = (realSeekBottom + screenBottom) / 2;
+        expect(Math.abs(playBox.y + playBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
+        expect(Math.abs(likeBox.y + likeBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
+        // Title and artist are centered horizontally as a stack.
+        const titleBox = await page.locator('.car-player-title').boundingBox();
+        const artistBox = await page.locator('.car-player-meta .car-theme-artist').boundingBox();
+        if (!titleBox || !artistBox) throw new Error('Missing centered song title or artist');
+        expect(Math.abs(titleBox.x + titleBox.width / 2 - width / 2)).toBeLessThanOrEqual(4);
+        expect(Math.abs(artistBox.x + artistBox.width / 2 - width / 2)).toBeLessThanOrEqual(4);
+        expect(artistBox.y).toBeGreaterThan(titleBox.y);
     }
     await page.clock.fastForward(8_000);
     await expect(play).toBeInViewport({ ratio: 1 });

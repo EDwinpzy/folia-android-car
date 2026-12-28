@@ -1,0 +1,95 @@
+package top.izuna.foliamajor;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Pure rules for car self-update: which GitHub tags count, how versions compare, and which
+ * download hosts are trusted. Kept free of Android imports so JVM unit tests can exercise them.
+ */
+final class FoliaAppUpdaterPolicy {
+    static final String OWNER = "EDwinpzy";
+    static final String REPO = "folia-android-car";
+    static final String RELEASES_API =
+        "https://api.github.com/repos/" + OWNER + "/" + REPO + "/releases?per_page=20";
+    private static final String RELEASE_DOWNLOAD_PREFIX = "/" + OWNER + "/" + REPO + "/releases/download/";
+    private static final Pattern TAG_PATTERN = Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-android\\.(\\d+))?$");
+    private static final Pattern APK_NAME_PATTERN = Pattern.compile("^Folia-Car-[^/\\\\]+\\.apk$");
+
+    static final class Version {
+        final int major;
+        final int minor;
+        final int patch;
+        final int build;
+
+        Version(int major, int minor, int patch, int build) {
+            this.major = major;
+            this.minor = minor;
+            this.patch = patch;
+            this.build = build;
+        }
+
+        /** Positive when this version is newer than other. */
+        int compareTo(Version other) {
+            if (major != other.major) return Integer.compare(major, other.major);
+            if (minor != other.minor) return Integer.compare(minor, other.minor);
+            if (patch != other.patch) return Integer.compare(patch, other.patch);
+            return Integer.compare(build, other.build);
+        }
+    }
+
+    private FoliaAppUpdaterPolicy() {}
+
+    /** Only car stable tags (vA.B.C or vA.B.C-android.N) qualify; beta/limo nightly tags never do. */
+    static Version parseTag(String tag) {
+        if (tag == null) return null;
+        Matcher matcher = TAG_PATTERN.matcher(tag.trim());
+        if (!matcher.matches()) return null;
+        try {
+            return new Version(
+                Integer.parseInt(matcher.group(1)),
+                Integer.parseInt(matcher.group(2)),
+                Integer.parseInt(matcher.group(3)),
+                matcher.group(4) == null ? 0 : Integer.parseInt(matcher.group(4))
+            );
+        } catch (NumberFormatException error) {
+            return null;
+        }
+    }
+
+    static boolean isCarApkAsset(String name) {
+        return name != null && APK_NAME_PATTERN.matcher(name).matches();
+    }
+
+    static boolean isTrustedDownloadUrl(String url) {
+        if (url == null) return false;
+        try {
+            java.net.URI uri = new java.net.URI(url);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getUserInfo() != null) return false;
+            String host = uri.getHost();
+            if (host == null) return false;
+            String lower = host.toLowerCase(java.util.Locale.US);
+            String path = uri.getPath() == null ? "" : uri.getPath();
+            if (path.contains("..") || path.contains("//") || path.contains("%")) return false;
+            if ("github.com".equals(lower)) {
+                return path.startsWith(RELEASE_DOWNLOAD_PREFIX)
+                    && path.endsWith(".apk")
+                    && path.substring(RELEASE_DOWNLOAD_PREFIX.length()).split("/", -1).length == 2;
+            }
+            return "objects.githubusercontent.com".equals(lower)
+                || "release-assets.githubusercontent.com".equals(lower)
+                || "github-releases.githubusercontent.com".equals(lower);
+        } catch (Exception error) {
+            return false;
+        }
+    }
+
+    /** GitHub asset digest looks like "sha256:<64 hex>"; returns lowercase hex or null. */
+    static String parseSha256Digest(String digest) {
+        if (digest == null) return null;
+        String trimmed = digest.trim().toLowerCase(java.util.Locale.US);
+        if (!trimmed.startsWith("sha256:")) return null;
+        String hex = trimmed.substring(7);
+        return hex.matches("[0-9a-f]{64}") ? hex : null;
+    }
+}

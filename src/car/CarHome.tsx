@@ -13,6 +13,8 @@ import { TvCarToolbar } from './TvCarToolbar';
 import { CarDiscover, type CarDiscoverProps } from './CarDiscover';
 import { CarSettings } from './CarSettings';
 import { useCarLibraryActions } from './useCarLibraryActions';
+import { initCarAppUpdater } from './carAppUpdater';
+import { useCarUpdateSettingsStore } from '../stores/useCarUpdateSettingsStore';
 
 // Keep transport within reach while the passenger browses local and online tracks.
 const sections = [
@@ -68,6 +70,10 @@ export const CarHome = ({
         lastAutoSection.current = 'local';
         void scanAllFilesMusic();
     }, [scanAllFilesMusic, section]);
+    const autoUpdate = useCarUpdateSettingsStore(state => state.autoUpdate);
+    useEffect(() => {
+        void initCarAppUpdater(autoUpdate);
+    }, [autoUpdate]);
 
     const tracks = section === 'local' ? library.localSongs : library.likedSongs;
     const needsLogin = section === 'liked' && !account.isAuthenticated;

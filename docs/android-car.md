@@ -101,6 +101,15 @@ android/app/build/outputs/apk/debug/app-debug.apk
 
 开发时可用 `npm run dev:car` 打开 `/car.html`。`npm run build:android:tv:debug` 仍用于 TV 入口，两者共用同一 Android 工程。
 
+## 在线更新
+
+车机「设置 → 在线更新」通过 GitHub Releases（`EDwinpzy/folia-android-car`）检查正式版本：
+
+- 默认开启自动检查，启动 15 秒后首次检查、之后每 30 分钟节流检查一次；可在设置中关闭或在命令面板执行「车机自动更新」命令。
+- 自动更新只接受 `vA.B.C` 或 `vA.B.C-android.N` 标签且附带 `Folia-Car-*.apk` 资产的正式 Release，忽略 nightly / prerelease。
+- 安装包下载到应用私有缓存目录，依次校验文件大小、GitHub 资产 `sha256` 摘要、包名 `top.izuna.foliamajor`、更高的 `versionCode` 以及签名证书与当前安装应用一致。
+- Android 出于系统安全不允许普通应用静默安装 APK：下载与校验完成后自动唤起系统安装界面；首次使用需按提示授予「安装未知应用」权限。同一版本取消安装后不会反复自动弹窗，可在设置页手动点击「立即安装」。
+
 ## 验证边界
 
 已可在 Android 构建中检查 Manifest、`MediaBrowserService`、`APP_MUSIC`、车机 Activity、语音搜索 action 和 APK 产物。浏览器或 TV 模拟器只能验证横屏布局、触控尺寸和方向键焦点，不能替代真实车机。

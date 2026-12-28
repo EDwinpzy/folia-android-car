@@ -57,6 +57,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FoliaAppleMusicPlugin.class);
         registerPlugin(FoliaYtmPlugin.class);
         registerPlugin(FoliaFnMusicPlugin.class);
+        registerPlugin(FoliaAppUpdaterPlugin.class);
         registerPlugin(top.izuna.foliamajor.coloros.FoliaColorOsLyricsPlugin.class);
         Intent launchIntent = getIntent();
         handleVoiceIntent(launchIntent);

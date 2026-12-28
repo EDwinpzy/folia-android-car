@@ -18,6 +18,14 @@ import { librarySuitePickerSurface } from '../surfaces/librarySuitePickerSurface
 import { libraryWallLookCommands } from './libraryWallLookCommands';
 import { openCurrentPagePonder } from '../../../services/ponder/pagePonderTarget';
 import { copyText } from '../../../utils/system/clipboard';
+import { carAppUpdater } from '../../../car/carAppUpdater';
+import { useCarUpdateSettingsStore } from '../../../stores/useCarUpdateSettingsStore';
+
+const isCarUpdaterAvailable = (context?: CommandPaletteContext): boolean => {
+    if (typeof window === 'undefined') return context !== undefined;
+    const capacitor = (window as unknown as { Capacitor?: { getPlatform?: () => string } }).Capacitor;
+    return capacitor?.getPlatform?.() === 'android' && carAppUpdater.getSnapshot().state !== 'unsupported';
+};
 
 // src/components/command-palette/commands/settingsCommands.ts
 // Commands in the `settings` group: settings subviews, app toggles, theme, sync, and desktop-only switches.
@@ -779,5 +787,44 @@ export const settingsCommands: CommandPaletteCommand[] = [
     createAppLanguageCommand('settings-language-zh-TW', 'zh-TW', 'Switch language to Traditional Chinese', 'Use Traditional Chinese in the interface', ['traditional chinese', 'taiwan region', 'chinese traditional', '繁體中文', '繁体中文', '正體中文']),
     createAppLanguageCommand('settings-language-en', 'en', 'Switch language to English', 'Use English in the interface', ['english', 'interface english', '英文']),
     createAppLanguageCommand('settings-language-in', 'in', 'Switch language to Indonesian', 'Use Bahasa Indonesia in the interface', ['indonesian', 'bahasa indonesia', 'indonesia', '印尼语', 'bhs']),
-    createAppLanguageCommand('settings-language-vi', 'vi', 'Switch language to Vietnamese', 'Use Vietnamese in the interface', ['vietnamese', 'tieng viet', 'tiếng việt', 'viet nam', 'việt nam', '越南语'])
+    createAppLanguageCommand('settings-language-vi', 'vi', 'Switch language to Vietnamese', 'Use Vietnamese in the interface', ['vietnamese', 'tieng viet', 'tiếng việt', 'viet nam', 'việt nam', '越南语']),
+    defineCommand({
+        id: 'car-check-update',
+        group: 'settings',
+        platform: ['web'],
+        isAvailable: isCarUpdaterAvailable,
+        title: 'Check car app update',
+        description: 'Query GitHub Releases for a newer Folia car build',
+        keywords: ['github release', 'app upgrade', 'car build', '在线更新', '检查新版本', '车机升级'],
+        execute: () => {
+            void carAppUpdater.manualCheck();
+            return true;
+        },
+    }),
+    defineCommand({
+        id: 'car-download-update',
+        group: 'settings',
+        platform: ['web'],
+        isAvailable: isCarUpdaterAvailable,
+        title: 'Download and install car update',
+        description: 'Download the verified GitHub APK and open system installer',
+        keywords: ['install apk', 'package update', '升级安装包', '立即更新车机', '下载安装新版'],
+        execute: () => {
+            void carAppUpdater.downloadAndInstall();
+            return true;
+        },
+    }),
+    createToggleCommand(
+        'car-auto-update-toggle',
+        'settings',
+        'Toggle automatic car updates',
+        'Enable or disable automatic GitHub downloads on the car',
+        ['background upgrade', 'release sync', '自动更新开关', '自动下载新版', '后台升级'],
+        () => {
+            const next = !useCarUpdateSettingsStore.getState().autoUpdate;
+            useCarUpdateSettingsStore.getState().setAutoUpdate(next);
+            carAppUpdater.setAutoEnabled(next);
+        },
+        { platform: ['web'], isAvailable: isCarUpdaterAvailable },
+    ),
 ];

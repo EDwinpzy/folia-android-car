@@ -34,7 +34,7 @@ const QueueContents = ({
         <>
             <header className="tv-overlay-header">
                 <div>
-                    <span className="tv-overlay-icon"><ListMusic size={22} /></span>
+                    {!car && <span className="tv-overlay-icon"><ListMusic size={22} /></span>}
                     <span>
                         <h2 id="tv-queue-title">{t('tv.player.queue')}</h2>
                         {car && <small>{t('tv.common.trackCount', { count: queue.length })}</small>}
