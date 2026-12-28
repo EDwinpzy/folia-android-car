@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useCarUpdateSettingsStore } from '../stores/useCarUpdateSettingsStore';
 import { carAppUpdater } from '../services/carAppUpdater';
 
+// Car GitHub self-update settings panel.
 export const CarOnlineUpdate = () => {
     const { t } = useTranslation();
     const autoUpdate = useCarUpdateSettingsStore(state => state.autoUpdate);

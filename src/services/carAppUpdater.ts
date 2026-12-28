@@ -40,6 +40,7 @@ type NativeUpdatePlugin = {
     checkNow: (options: { manual?: boolean; intervalMs?: number }) => Promise<Partial<CarUpdateStatus>>;
     downloadAndInstall: (options?: { auto?: boolean }) => Promise<Partial<CarUpdateStatus>>;
     openInstaller: () => Promise<Partial<CarUpdateStatus>>;
+    setAutoEnabled?: (options: { enabled: boolean }) => Promise<void>;
     addListener?: (
         event: string,
         listener: (status: Partial<CarUpdateStatus>) => void,
@@ -134,7 +135,7 @@ const runCheck = async (manual: boolean, allowAutoInstall: boolean): Promise<Car
         });
         emit(result);
         if (allowAutoInstall && result.skipped !== true && snapshot.state === 'available'
-            && snapshot.tag && snapshot.tag !== autoTriggeredForTag) {
+            && autoEnabledFlag && snapshot.tag && snapshot.tag !== autoTriggeredForTag) {
             const tagAtStart = snapshot.tag;
             autoTriggeredForTag = tagAtStart;
             void runDownload(true).then(downloaded => {
@@ -151,19 +152,28 @@ export const initCarAppUpdater = async (autoEnabled: boolean): Promise<void> => 
     autoEnabledFlag = autoEnabled;
     const plugin = getNativePlugin();
     if (!plugin) {
+        snapshot = { ...snapshot, supported: false };
         emit({ state: 'unsupported' });
         return;
     }
+    if (!snapshot.supported) snapshot = { ...snapshot, supported: true };
+    if (plugin.setAutoEnabled) {
+        try { await plugin.setAutoEnabled({ enabled: autoEnabledFlag }); } catch { /* optional */ }
+    }
     if (!initialized) {
         initialized = true;
-        if (plugin.addListener) await plugin.addListener('updateState', status => emit(status));
+        try {
+            if (plugin.addListener) await plugin.addListener('updateState', status => emit(status));
+        } catch {
+            // Polling below still keeps the UI in sync if event subscription fails.
+        }
         try {
             emit(await plugin.getStatus());
         } catch {
             // Status is hydrated by checkNow.
         }
         window.setInterval(() => {
-            if (autoEnabledFlag) void runCheck(false, true);
+            void runCheck(false, autoEnabledFlag);
         }, PERIODIC_CHECK_INTERVAL_MS);
     }
     if (!autoEnabledFlag) {
@@ -171,11 +181,6 @@ export const initCarAppUpdater = async (autoEnabled: boolean): Promise<void> => 
             window.clearTimeout(initialTimer);
             initialTimer = null;
         }
-        return;
-    }
-    if (snapshot.state === 'ready' && snapshot.tag && snapshot.tag !== autoTriggeredForTag) {
-        autoTriggeredForTag = snapshot.tag;
-        void runDownload(true);
         return;
     }
     if (initialTimer !== null) return;

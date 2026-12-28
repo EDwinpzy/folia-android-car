@@ -85,6 +85,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     private volatile boolean awaitingInstallPermission = false;
     private volatile boolean destroyed = false;
     private volatile boolean activityStarted = false;
+    private final AtomicBoolean autoCancelled = new AtomicBoolean(false);
 
     @Override
     public void load() {
@@ -98,10 +99,10 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     protected void handleOnStart() {
         super.handleOnStart();
         activityStarted = true;
+        autoCancelled.set(false);
         String pendingTag = prefs().getString("verified_tag", "");
         if ("ready".equals(state) && !pendingTag.isEmpty()
             && !pendingTag.equals(prefs().getString("last_prompted_tag", ""))) {
-            prefs().edit().putString("last_prompted_tag", pendingTag).apply();
             launchInstallerInternal();
         }
     }
@@ -141,11 +142,11 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             call.resolve(buildStatus());
             return;
         }
-        prefs.edit().putLong(KEY_LAST_CHECK, now).apply();
         executor.execute(() -> {
             try {
                 setState("checking", 0, "");
                 Candidate found = findLatestCandidate();
+                prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply();
                 candidate = found;
                 boolean newer = found != null && isNewerThanInstalled(found);
                 if (!newer) {
@@ -182,8 +183,11 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
         final boolean automatic = call.getBoolean("auto", false);
+        if (!automatic) autoCancelled.set(false);
         Candidate target = candidate;
-        if (target == null) {
+        if (target == null || !isNewerThanInstalled(target) || target.sha256.isEmpty()) {
+            setState(target != null ? "up-to-date" : "idle", 0, "");
+            emitStatus();
             call.resolve(buildStatus());
             return;
         }
@@ -205,16 +209,12 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 setState("ready", 100, "");
                 emitStatus();
                 if (automatic) {
-                    // Automatic updates only prompt once per release, and only once back in foreground.
-                    if (!requested.tag.equals(prefs().getString("last_prompted_tag", ""))) {
-                        if (activityStarted && !destroyed) {
-                            prefs().edit().putString("last_prompted_tag", requested.tag).apply();
-                            launchInstallerInternal();
-                        }
+                    if (autoCancelled.get() || destroyed || !activityStarted) {
+                        // Foreground handleOnStart() opens the installer when the user returns with auto enabled.
+                    } else if (!requested.tag.equals(prefs().getString("last_prompted_tag", ""))) {
+                        launchInstallerInternal();
                     }
                 } else if (!destroyed) {
-                    // Explicit user tap always prompts; mark only after launching.
-                    prefs().edit().putString("last_prompted_tag", requested.tag).apply();
                     launchInstallerInternal();
                 }
                 call.resolve(buildStatus());
@@ -236,11 +236,35 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void openInstaller(PluginCall call) {
         if (verifiedFile == null || !verifiedFile.isFile()) {
-            call.reject("安装包尚未下载完成");
+            setState("idle", 0, "");
+            emitStatus();
+            call.resolve(buildStatus());
             return;
         }
-        launchInstallerInternal();
-        call.resolve(buildStatus());
+        executor.execute(() -> {
+            try {
+                Candidate expected = candidate;
+                if (expected == null) throw new IOException("No candidate metadata");
+                // Re-verify right before opening the installer (TOCTOU guard).
+                verifyApk(verifiedFile, expected);
+                if (!isNewerThanInstalled(expected)) throw new IOException("Already up to date");
+                launchInstallerInternal();
+                call.resolve(buildStatus());
+            } catch (Exception error) {
+                Log.w(TAG, "installer verification failed", error);
+                setState("error", 0, "安装包校验未通过，请重新下载");
+                emitStatus();
+                call.resolve(buildStatus());
+            }
+        });
+    }
+
+    /** Frontend reports whether auto-update is currently enabled by the user. */
+    @PluginMethod
+    public void setAutoEnabled(PluginCall call) {
+        boolean enabled = call.getBoolean("enabled", true);
+        autoCancelled.set(!enabled);
+        call.resolve();
     }
 
     /** Dismiss a single release version so auto-check can remind on the next version instead. */
@@ -334,8 +358,8 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                     String sha256 = FoliaAppUpdaterPolicy.parseSha256Digest(asset.optString("digest", ""));
                     String url = asset.optString("browser_download_url", "");
                     long size = asset.optLong("size", 0L);
-                    if (size <= 0 || !FoliaAppUpdaterPolicy.isTrustedDownloadUrl(url)) continue;
-                    if (sha256 == null) sha256 = "";
+                    // Require GitHub's SHA-256 digest; never fall back to fail-open hash skipping.
+                    if (sha256 == null || size <= 0 || !FoliaAppUpdaterPolicy.isTrustedDownloadUrl(url)) continue;
                     Candidate item = new Candidate();
                     item.tag = tag;
                     item.versionName = tag.startsWith("v") ? tag.substring(1) : tag;
@@ -431,7 +455,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         if (!file.isFile() || file.length() != target.bytes) {
             throw new IOException("安装包大小不匹配");
         }
-        if (!target.sha256.isEmpty() && !sha256(file).equalsIgnoreCase(target.sha256)) {
+        if (target.sha256.isEmpty() || !sha256(file).equalsIgnoreCase(target.sha256)) {
             throw new IOException("安装包 SHA-256 校验失败");
         }
         PackageManager pm = getContext().getPackageManager();
@@ -509,16 +533,17 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         if (tag.isEmpty() || bytes <= 0) return false;
         File file = new File(new File(getContext().getCacheDir(), "updates"), tag + ".apk");
         try {
-            if (!file.isFile() || file.length() != bytes
-                || (!sha256.isEmpty() && !sha256.equalsIgnoreCase(sha256(file)))) return false;
+            if (!file.isFile() || file.length() != bytes) return false;
             FoliaAppUpdaterPolicy.Version version = FoliaAppUpdaterPolicy.parseTag(tag);
-        Candidate restored = new Candidate();
-        restored.version = version;
+            if (version == null || sha256.isEmpty()) return false;
+            Candidate restored = new Candidate();
+            restored.version = version;
+            restored.versionName = tag.startsWith("v") ? tag.substring(1) : tag;
             restored.sha256 = sha256;
             restored.bytes = bytes;
             restored.tag = tag;
             restored.assetName = file.getName();
-        if (version == null || !isNewerThanInstalled(restored)) {
+            if (!isNewerThanInstalled(restored)) {
                 //noinspection ResultOfMethodCallIgnored
                 file.delete();
                 return false;
@@ -529,6 +554,11 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             if (state.equals("idle") || state.equals("up-to-date")) {
                 setState("ready", 100, "");
                 emitStatus();
+                if (!autoCancelled.get() && activityStarted
+                    && !tag.equals(prefs().getString("last_prompted_tag", ""))) {
+                    prefs().edit().putString("last_prompted_tag", tag).apply();
+                    launchInstallerInternal();
+                }
             }
             return true;
         } catch (Exception error) {
