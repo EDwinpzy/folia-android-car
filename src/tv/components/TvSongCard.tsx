@@ -1,7 +1,7 @@
 // src/tv/components/TvSongCard.tsx
 
 import { memo } from 'react';
-import { Music2 } from 'lucide-react';
+import { Music2, Play } from 'lucide-react';
 import { getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
 import type { SongResult } from '../../types';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
@@ -35,7 +35,11 @@ export const TvSongCard = memo(({
                 ) : (
                     <span className="tv-cover-fallback"><Music2 size={38} /></span>
                 )}
-                {isCurrent && <span className="tv-playing-bars" aria-hidden="true"><i /><i /><i /></span>}
+                {isCurrent && (
+                    <span className="tv-playing-bars" aria-hidden="true">
+                        <Play size={18} fill="currentColor" />
+                    </span>
+                )}
             </span>
             <span className="tv-media-copy">
                 <TvOverflowText text={song.name} as="strong" />
