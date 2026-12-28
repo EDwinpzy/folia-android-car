@@ -137,12 +137,12 @@ test('recent songs open the full player and return to the library', async ({ pag
         expect(Math.abs(playBox.x + playBox.width / 2 - width / 2)).toBeLessThan(2);
         expect(Math.abs(sliderBox.x + sliderBox.width / 2 - width / 2)).toBeLessThan(2);
         expect(sliderBox.y).toBeLessThan(playBox.y);
-        expect(playBox.height).toBeGreaterThanOrEqual(48);
+        expect(playBox.height).toBeGreaterThanOrEqual(76);
         await expect(play).toBeInViewport({ ratio: 1 });
-        for (const id of ['controls-prev', 'controls-next', 'controls-queue', 'controls-effects']) {
+        for (const id of ['controls-prev', 'controls-next', 'controls-like', 'controls-queue', 'controls-effects']) {
             const actionBox = await page.locator(`[data-tv-focus-key="${id}"]`).boundingBox();
             if (!actionBox) throw new Error(`Missing player control: ${id}`);
-            expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(47);
+            expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(56);
         }
     }
     await page.clock.fastForward(8_000);
@@ -208,6 +208,19 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.keyboard.press('Escape');
     await expect(player).toHaveAttribute('data-car-dock', 'glass');
     await page.screenshot({ path: testInfo.outputPath('glass-navy.png') });
+    await page.setViewportSize({ width: 640, height: 360 });
+    await keyTap('controls-queue');
+    await expect(queue).toBeVisible();
+    for (const id of ['controls-play', 'controls-like', 'controls-queue', 'controls-effects']) {
+        const button = page.locator(`[data-tv-focus-key="${id}"]`);
+        await expect(button).toBeInViewport({ ratio: 1 });
+        const box = await button.boundingBox();
+        if (!box) throw new Error(`Missing glass dock control: ${id}`);
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(56);
+    }
+    await keyTap('controls-queue');
+    await expect(queue).toBeHidden();
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await keyTap('controls-effects');
     await page.locator('input[type="file"]').setInputFiles({
         name: 'car-look.png', mimeType: 'image/png', buffer: photoFixture,
