@@ -75,7 +75,7 @@ export const CarPlayer = ({
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
             <header className="car-theme-header">
                 <button type="button" className="car-player-back" onClick={onBack} disabled={inert}
-                    data-tv-focusable="true" data-tv-focus-key="car-player-back"
+                    tabIndex={-1} data-tv-focus-key="car-player-back"
                     aria-label={t('ui.backToHome')}>
                     <ChevronLeft aria-hidden="true" />
                 </button>
