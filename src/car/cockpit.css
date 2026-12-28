@@ -280,7 +280,16 @@
 .car-detail .tv-overlay-header { flex-shrink: 0; }
 .car-detail .tv-collection-body .tv-play-all { background: var(--apple-fill); }
 
-.tv-car-console .car-seek { grid-area: seek; display: grid; align-items: center; }
+.tv-car-console .car-seek {
+    grid-area: seek;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    font-size: clamp(12px, 1.8vh, 18px);
+    font-variant-numeric: tabular-nums;
+    color: var(--apple-secondary);
+}
 .tv-app.is-car .tv-car-console .car-seek input { height: 48px; min-width: 0; }
 .tv-app.is-car .tv-car-console input::-webkit-slider-runnable-track {
     margin: 0;

@@ -132,7 +132,7 @@ export const TvCarToolbar = ({
                     </button>
                 </div>
             )}
-            <CarSeekBar player={player} />
+            <CarSeekBar player={player} showTimes />
         </section>
     );
 };
