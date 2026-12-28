@@ -3,6 +3,7 @@ import { Disc3, ListMusic, Radio, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { LibraryHomeCard } from '../../library/core/home/homeModel.contract';
 import { resolveTvCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
+import { TvOverflowText } from './TvOverflowText';
 
 // src/tv/components/TvOnlineCard.tsx
 // 电台与收藏专辑共用的一张 TV 卡片。沿用账户歌单卡的视觉结构，只增加语义修饰类，所有排版仍由现有
@@ -57,8 +58,8 @@ export const TvOnlineCard = memo(({
                 )}
             </span>
             <span className="tv-media-copy">
-                <strong>{card.name}</strong>
-                <small>{description}</small>
+                <TvOverflowText text={card.name} as="strong" />
+                <TvOverflowText text={description} as="small" />
             </span>
         </button>
     );
