@@ -237,7 +237,9 @@
 .car-song-copy strong { font-size: 1.32em; letter-spacing: -.02em; }
 .car-song-copy small { margin-top: .32em; }
 .tv-car-transport { grid-area: controls; display: flex; justify-content: space-evenly; align-items: center; }
-.tv-car-transport button, .tv-car-console .car-favorite {
+.tv-car-transport button,
+.tv-car-console .car-favorite,
+.tv-car-console .car-play-mode {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -251,15 +253,22 @@
 .tv-car-transport button:disabled { opacity: .36; }
 .tv-car-transport button.is-primary { width: 1.35em; height: 1.35em; font-size: var(--hit); background: var(--apple-accent); color: #16161b; }
 .tv-app.is-car .tv-car-transport button svg { width: 55%; height: 55%; }
-.tv-car-console .car-favorite {
+.tv-car-console .car-song-actions {
     grid-area: song;
     place-self: end;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.tv-car-console .car-favorite,
+.tv-car-console .car-play-mode {
     color: var(--apple-secondary);
 }
-.tv-car-console .car-favorite[aria-pressed="true"] { color: var(--apple-accent); }
+.tv-car-console .car-favorite[aria-pressed="true"],
+.tv-car-console .car-play-mode.is-active { color: var(--apple-accent); }
 .tv-car-console .car-favorite:disabled { opacity: .5; }
-.car-song-copy { padding-right: var(--hit); min-height: var(--hit); }
+.car-song-copy { padding-right: calc(var(--hit) * 2 + 6px); min-height: var(--hit); }
 .car-detail {
     grid-area: library;
     min-width: 0;
@@ -305,7 +314,7 @@
     .tv-car-art { height: 48px; width: 48px; }
     .tv-car-art svg { width: 26px; }
     .car-rail-brand { display: none; }
-    .tv-car-console .car-favorite { align-self: center; }
+    .tv-car-console .car-song-actions { align-self: center; }
     .car-rail { grid-template-rows: repeat(6, minmax(54px, 1fr)); }
     .car-song-copy strong { font-size: 18px; }
     .car-cockpit .car-song-copy small { font-size: 15px; }

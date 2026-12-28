@@ -47,6 +47,9 @@ export default {
       "pause": "Jeda",
       "previous": "Sebelumnya",
       "next": "Berikutnya",
+      "playModeList": "Ulang semua",
+      "playModeSingle": "Ulang satu",
+      "playModeShuffle": "Acak",
       "queue": "Antrean",
       "queueEmpty": "Antrean kosong",
       "playbackFailed": "Pemutaran gagal"
