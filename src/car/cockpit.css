@@ -218,6 +218,15 @@
     border-radius: 16px;
 }
 
+.tv-app.is-car .tv-car-now-playing:focus,
+.tv-app.is-car .tv-car-now-playing:focus-visible,
+.tv-app.is-car:not(.is-touch-input) .tv-car-now-playing:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-car-now-playing:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+}
+
 .tv-car-art {
     display: grid;
     place-items: center;
