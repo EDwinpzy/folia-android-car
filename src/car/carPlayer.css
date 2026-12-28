@@ -178,16 +178,29 @@
     background: repeating-linear-gradient(90deg, #73f3df 0 4px, transparent 4px 13px);
     clip-path: polygon(0 62%, 15% 49%, 27% 32%, 38% 46%, 52% 14%, 64% 38%, 76% 32%, 88% 52%, 100% 60%, 100% 66%, 0 66%);
 }
+.tv-app.is-car {
+    --car-player-transport-height: clamp(62px, 9vh, 96px);
+    --car-player-dock-inset: max(10px, env(safe-area-inset-bottom));
+    --car-player-dock-height: calc(45px + var(--car-player-transport-height) + 0.4vh + var(--car-player-dock-inset));
+}
 .tv-app.is-car .car-themed-player > .tv-control-dock {
     position: relative;
     grid-area: 3 / 1;
-    grid-template-rows: auto auto;
-    padding: 0 max(3vw, env(safe-area-inset-left), env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom));
+    height: var(--car-player-dock-height);
+    grid-template-rows: 44px minmax(0, 1fr);
+    padding: 0 max(3vw, env(safe-area-inset-left), env(safe-area-inset-right)) var(--car-player-dock-inset);
     background: var(--car-theme-dock);
     color: var(--car-theme-ink);
     border-radius: 0;
     box-shadow: none;
     backdrop-filter: none;
+}
+.tv-app.is-car .tv-effects-overlay[data-above-car-player] {
+    bottom: var(--car-player-dock-height);
+    overflow: hidden;
+}
+.tv-app.is-car .tv-effects-overlay[data-above-car-player] .is-car-sheet {
+    max-height: 100%;
 }
 .tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
