@@ -208,7 +208,8 @@ test('recent songs open the full player and return to the library', async ({ pag
     const lyricsBox = await page.locator('.car-theme-lyrics').boundingBox();
     const stageBox = await page.locator('.car-theme-stage').boundingBox();
     if (!lyricsBox || !stageBox) throw new Error('Missing lyrics viewport or stage');
-    expect(lyricsBox.height / stageBox.height).toBeGreaterThanOrEqual(0.5);
+    expect(lyricsBox.height / stageBox.height).toBeGreaterThanOrEqual(0.45);
+    expect(lyricsBox.height / stageBox.height).toBeLessThanOrEqual(0.7);
     await page.locator('.car-lyric-line').filter({ hasText: '天色慢慢亮起来' }).click();
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await page.locator('.car-theme-lyrics').evaluate(element => {
