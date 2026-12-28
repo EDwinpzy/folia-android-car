@@ -52,7 +52,7 @@ type NativeScanResponse = {
 };
 
 type NativePlugin = {
-    scanLocalAudio?: (options?: { includeFileSystem?: boolean }) => Promise<NativeScanResponse>;
+    scanLocalAudio?: (options?: { includeFileSystem?: boolean; directories?: string[] }) => Promise<NativeScanResponse>;
     pickAudioFiles?: () => Promise<NativePickResponse>;
     pickAudioFolder?: () => Promise<NativePickResponse>;
     deleteImportedAudio?: (options: { refs: string[] }) => Promise<{
@@ -203,10 +203,11 @@ export const requestAndroidAllFilesAccess = async (): Promise<boolean> => {
 export type DeviceMusicScanResult = LocalSong[] & { needsAllFilesAccess?: boolean };
 
 export const scanAndroidDeviceMusic = async (
-    options: { allowAllFilesPrompt?: boolean; includeFileSystem?: boolean } = {},
+    options: { allowAllFilesPrompt?: boolean; includeFileSystem?: boolean; directories?: string[] } = {},
 ): Promise<DeviceMusicScanResult> => {
     const allowAllFilesPrompt = options.allowAllFilesPrompt ?? true;
     let includeFileSystem = options.includeFileSystem ?? false;
+    const directories = options.directories?.filter(dir => dir.trim().length > 0);
     if (includeFileSystem) {
         includeFileSystem = await requestAndroidAllFilesAccess();
         if (!includeFileSystem) {
@@ -224,7 +225,8 @@ export const scanAndroidDeviceMusic = async (
     noteLibraryStep('local', 'scan:start');
         let needsAllFilesAccess = false;
     try {
-            let response = await plugin.scanLocalAudio({ includeFileSystem });
+            const scanPayload = directories?.length ? { includeFileSystem, directories } : { includeFileSystem };
+            let response = await plugin.scanLocalAudio(scanPayload);
         if (response.needsAllFilesAccess) {
             noteLibraryStep('local', 'scan:needs-all-files');
                 needsAllFilesAccess = true;
@@ -232,7 +234,7 @@ export const scanAndroidDeviceMusic = async (
                     if (await requestAndroidAllFilesAccess()) {
                         noteLibraryStep('local', 'scan:all-files-granted');
                         needsAllFilesAccess = false;
-                        response = await plugin.scanLocalAudio({ includeFileSystem });
+                        response = await plugin.scanLocalAudio(scanPayload);
                     } else {
                         noteLibraryStep('local', 'scan:all-files-denied');
                     }

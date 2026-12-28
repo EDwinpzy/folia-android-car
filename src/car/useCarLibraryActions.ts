@@ -9,6 +9,7 @@ import {
     openDefaultMusicPlayerSettings,
     type DefaultMusicSettingsMode,
 } from './androidCarSettings';
+import { getCarLocalScanDirs } from './carLocalScanDirs';
 
 export type CarLibraryActionKind = 'scan' | 'default-player';
 
@@ -61,7 +62,12 @@ export const useCarLibraryActions = (
             if (!isAndroidNativeRuntime()) {
                 return { kind: 'scan', status: 'unavailable' };
             }
-            const scan = await scanAndroidDeviceMusic({ allowAllFilesPrompt, includeFileSystem });
+            const directories = getCarLocalScanDirs();
+            const scan = await scanAndroidDeviceMusic(
+                directories.length > 0
+                    ? { allowAllFilesPrompt, includeFileSystem, directories }
+                    : { allowAllFilesPrompt, includeFileSystem },
+            );
             setNeedsAllFilesAccess(scan.needsAllFilesAccess === true);
             if (scan.needsAllFilesAccess) return { kind: 'scan', status: 'unavailable' };
             const count = await refreshLocalSongs();

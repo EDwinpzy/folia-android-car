@@ -158,6 +158,7 @@ export const STORAGE_KEYS = [
     'web:folia_sync_theme_watermark_v1',
     'web:folia_tv_background_mode',
     'web:folia_car_player_look',
+    'web:folia_car_local_scan_dirs',
     'web:folia_tv_play_mode',
     'web:folia_tv_visualizer_mode',
     'web:folia_transition_animation',
