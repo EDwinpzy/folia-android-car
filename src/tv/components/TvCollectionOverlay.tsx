@@ -93,18 +93,20 @@ export const TvCollectionOverlay = ({
                         <div className="tv-overlay-empty">{t('tv.collection.empty')}</div>
                     ) : (
                         <>
-                            <button
-                                type="button"
-                                className="tv-play-all"
-                                data-tv-focusable="true"
-                                data-tv-focus-key="collection-play-all"
-                                aria-busy={loadingMore}
-                                onClick={() => playFrom(0)}
-                            >
-                                <Play size={20} fill="currentColor" />
-                                {loadingMore ? t('tv.collection.loading') : t('tv.collection.playAll')}
-                                {moreError && <span role="alert">{t('tv.collection.error')}</span>}
-                            </button>
+                            {!car && (
+                                <button
+                                    type="button"
+                                    className="tv-play-all"
+                                    data-tv-focusable="true"
+                                    data-tv-focus-key="collection-play-all"
+                                    aria-busy={loadingMore}
+                                    onClick={() => playFrom(0)}
+                                >
+                                    <Play size={20} fill="currentColor" />
+                                    {loadingMore ? t('tv.collection.loading') : t('tv.collection.playAll')}
+                                    {moreError && <span role="alert">{t('tv.collection.error')}</span>}
+                                </button>
+                            )}
                             <div
                                 ref={list}
                                 className="tv-overlay-list"

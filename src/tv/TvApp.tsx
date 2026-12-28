@@ -226,7 +226,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         touchControls();
     }, [revealPlayerChrome, touchControls]);
     const defaultFocus = useMemo(() => ({
-        home: carSearch ? 'search-input' : inlineCollection ? 'collection-play-all' : isCar ? 'car-play' : 'home-hero',
+        home: carSearch ? 'search-input' : inlineCollection ? 'overlay-close' : isCar ? 'car-play' : 'home-hero',
         controls: 'controls-play',
         'car-player': player.currentIndex >= 0 ? 'queue-current' : 'overlay-close',
         effects: isCar ? `car-dock-${carDock}` : `effects-lyrics-${player.visualizerMode}`,
