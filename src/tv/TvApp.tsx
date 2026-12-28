@@ -721,6 +721,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     <CarPlayer
                         player={player}
                         inert={!carQueueOpen && route.overlay !== null && route.overlay !== 'controls'}
+                        onBack={() => setRoute(carHomeReturn.current)}
                         onSeekingChange={setCarSeeking}
                         onOpenQueue={() => setRoute(current => ({ ...current, overlay: carQueueOpen ? 'controls' : 'queue' }))}
                         onOpenEffects={openEffects}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
-import { Music2 } from 'lucide-react';
+import { ChevronLeft, Music2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
@@ -14,10 +14,11 @@ import type { SongResult } from '../types';
 
 // The presets share one lyric timeline and one fixed bottom control dock.
 export const CarPlayer = ({
-    player, inert, onOpenQueue, onOpenEffects, onSeekingChange, onSongLikeChanged,
+    player, inert, onBack, onOpenQueue, onOpenEffects, onSeekingChange, onSongLikeChanged,
 }: {
     player: TvPlayerModel;
     inert: boolean;
+    onBack: () => void;
     onOpenQueue: () => void;
     onOpenEffects: () => void;
     onSeekingChange: (seeking: boolean) => void;
@@ -73,15 +74,22 @@ export const CarPlayer = ({
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
             <header className="car-theme-header">
-                <strong>{songName}</strong>
-                <small>{artist}</small>
-                {(status || like.notice) && <p role="status">{status || like.notice?.text}</p>}
+                <button type="button" className="car-player-back" onClick={onBack} disabled={inert}
+                    data-tv-focusable="true" data-tv-focus-key="car-player-back"
+                    aria-label={t('ui.backToHome')}>
+                    <ChevronLeft aria-hidden="true" />
+                </button>
+                <div className="car-player-heading">
+                    <strong>{songName}</strong>
+                    <small>{artist}</small>
+                    {(status || like.notice) && <p role="status">{status || like.notice?.text}</p>}
+                </div>
             </header>
             <section className="car-theme-stage"
                 onPointerDown={startGesture} onPointerUp={finishGesture}
                 onPointerCancel={() => { gestureStart.current = null; }}>
                 {showArtwork && (
-                    <div className="car-theme-art car-player-artwork">
+                    <div className="car-theme-art">
                         {cover ? <img src={cover} decoding="async" alt="" /> : <Music2 aria-hidden="true" />}
                         <strong>{songName}</strong>
                     </div>

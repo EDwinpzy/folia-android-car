@@ -97,7 +97,8 @@ test('recent songs open the full player and return to the library', async ({ pag
     await keyTap('car-open-player');
     await expect(page.locator('.tv-player-page')).toBeVisible();
     await expect(page.locator('.tv-control-dock')).toBeVisible();
-    await expect(page.locator('.car-player-artwork')).toBeVisible();
+    await expect(page.locator('.car-theme-art')).toBeVisible();
+    await expect(page.locator('.car-theme-art')).toHaveCSS('grid-template-columns', /^\d+(?:\.\d+)?px$/);
     await expect.poll(async () => Number(await page.locator('.tv-control-dock input').inputValue())).toBeGreaterThan(0);
     await page.screenshot({ path: testInfo.outputPath('player.png') });
     await page.setViewportSize({ width: 800, height: 480 });
@@ -193,7 +194,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.keyboard.press('Escape');
     await expect(player).toHaveAttribute('data-car-dock', 'glass');
     await page.screenshot({ path: testInfo.outputPath('glass-navy.png') });
-    await page.setViewportSize({ width: 640, height: 360 });
+    await page.setViewportSize({ width: 800, height: 1080 });
     await keyTap('controls-queue');
     await expect(queue).toBeVisible();
     for (const id of ['controls-play', 'controls-like', 'controls-queue', 'controls-effects']) {
@@ -205,7 +206,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     }
     await keyTap('controls-queue');
     await expect(queue).toBeHidden();
-    await page.keyboard.press('Escape');
+    await keyTap('car-player-back');
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(page.locator('[data-tv-focus-key="search-input"]')).toHaveValue('Folia Studio');
     await page.reload();

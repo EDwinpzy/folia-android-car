@@ -13,10 +13,28 @@
 
 .car-theme-header {
     min-width: 0;
-    display: grid;
-    gap: 0.3vh;
+    display: flex;
+    align-items: center;
+    gap: 12px;
     padding: max(2.5vh, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-left)) 0;
 }
+.car-player-heading {
+    display: grid;
+    gap: 0.3vh;
+    min-width: 0;
+}
+.car-player-back {
+    width: var(--car-player-action-size);
+    height: var(--car-player-action-size);
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    color: var(--car-theme-ink);
+    background: #ffffff14;
+}
+.car-player-back svg { width: 52%; height: 52%; }
 .car-theme-header strong, .car-theme-header small {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -236,7 +254,7 @@
 .tv-app.is-car .car-themed-player[data-car-modal-blocked] * { pointer-events: none !important; }
 
 /* Older WebViews and narrow split screens need explicit room for the auxiliary row. */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1200px) and (max-aspect-ratio: 3/2) {
     .tv-app.is-car.is-queue-open {
         --car-player-dock-height: calc(55px + var(--car-player-action-size) + var(--car-player-transport-height) + 0.4vh + var(--car-player-dock-inset));
     }
