@@ -212,6 +212,24 @@ export default {
       "trackCount_other": "{{count}} 首"
     },
     "carThemes": {
+      "appearance": "播放外观",
+      "dockTitle": "底部播放栏",
+      "frameless": "无边框",
+      "glass": "悬浮玻璃",
+      "backgroundTitle": "播放器背景",
+      "backgrounds": {
+        "theme": "跟随主题",
+        "navy": "纯深蓝",
+        "charcoal": "纯炭黑",
+        "forest": "纯深绿",
+        "plum": "纯深紫",
+        "custom": "自定义图片"
+      },
+      "chooseImage": "选择图片",
+      "imageHint": "支持 16 MB 以内的 JPG、PNG 或 WebP。图片保存在本机。",
+      "savingImage": "正在保存图片…",
+      "invalidImage": "请选择可读取且不超过 16 MB、2400 万像素的 JPG、PNG 或 WebP。",
+      "imageSaveFailed": "图片保存失败。",
       "title": "播放主题",
       "focus": "暗色焦点",
       "coast": "海岸暮色",

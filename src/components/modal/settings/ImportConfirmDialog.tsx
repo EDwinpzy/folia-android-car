@@ -50,6 +50,7 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
     [ACTIVATE_CUSTOM_THEME_KEY]: 'options.importFieldActivateCustomTheme',
     followSystemTheme: 'options.followSystemTheme',
     carPlayerTheme: 'tv.carThemes.title',
+    carPlayerLook: 'tv.carThemes.appearance',
     visualizerMode: 'options.visualizerMode',
     visualizerOpacity: 'options.visualizerOpacity',
     smartBeat: 'options.smartBeat',

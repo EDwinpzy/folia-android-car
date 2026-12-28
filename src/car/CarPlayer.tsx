@@ -11,14 +11,14 @@ import { resolveTvTouchGesture } from '../tv/model/tvTouchGesture';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
 import type { SongResult } from '../types';
+import { useCarBackgroundImage } from './useCarBackgroundImage';
 
 // The eight themes share one lyric timeline and one fixed bottom control dock.
 export const CarPlayer = ({
-    player, inert, onHome, onOpenQueue, onOpenEffects, onSeekingChange, onSongLikeChanged,
+    player, inert, onOpenQueue, onOpenEffects, onSeekingChange, onSongLikeChanged,
 }: {
     player: TvPlayerModel;
     inert: boolean;
-    onHome: () => void;
     onOpenQueue: () => void;
     onOpenEffects: () => void;
     onSeekingChange: (seeking: boolean) => void;
@@ -26,6 +26,9 @@ export const CarPlayer = ({
 }) => {
     const { t } = useTranslation();
     const theme = useCarPlayerSettingsStore(state => state.carPlayerTheme);
+    const look = useCarPlayerSettingsStore(state => state.carPlayerLook);
+    const revision = useCarPlayerSettingsStore(state => state.backgroundRevision);
+    const photo = useCarBackgroundImage(look.background === 'custom', revision);
     const song = player.currentSong;
     const like = useTvSongLike(song, onSongLikeChanged);
     const cover = resolveTvSongCoverUrl(song, TV_COVER_SIZE.backdrop);
@@ -73,7 +76,11 @@ export const CarPlayer = ({
 
     return (
         <div id="tv-layer-player" data-tv-layer="player" data-car-theme={theme}
+            data-car-dock={look.dock} data-car-background={look.background}
+            data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
+            {photo && <img className="car-custom-background" src={photo} alt="" aria-hidden="true" />}
+            {photo && <div className="car-custom-background-scrim" aria-hidden="true" />}
             <header className="car-theme-header">
                 <strong>{songName}</strong>
                 <small>{artist}</small>
@@ -98,7 +105,7 @@ export const CarPlayer = ({
                 ) : null}
                 {(theme === 'blueWave' || theme === 'tealSpectrum') && <div className="car-theme-wave" aria-hidden="true" />}
             </section>
-            <TvControlDock player={player} like={like} constrained onHome={onHome}
+            <TvControlDock player={player} like={like} constrained car
                 onOpenQueue={onOpenQueue} onOpenEffects={onOpenEffects} onPrevious={player.skipPrevious}
                 onSeekingChange={onSeekingChange} />
         </div>

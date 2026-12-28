@@ -12,6 +12,7 @@ export const EXTRA_VISUAL_STORE_FILES = ['src/stores/visualizerSettingsPersisten
 
 /** @type {Record<string, { config: string } | { config: null, why: string }>} */
 export const APPEARANCE_DESTINATIONS = {
+    'folia_car_player_look': { config: 'carPlayerLook' },
     'folia_car_player_theme': { config: 'carPlayerTheme' },
     // src/stores/useLatticeSettingsStore.ts
     'lattice_auto_focus_on_song_change': { config: null, why: '现状：名字对不上配置码的字段（待复核）' },
