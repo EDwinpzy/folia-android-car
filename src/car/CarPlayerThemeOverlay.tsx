@@ -2,7 +2,7 @@ import { Check, Sparkles } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
-import { CAR_PLAYER_PRESETS } from '../types/carPlayerLook';
+import { CAR_PLAYER_COLORS, CAR_PLAYER_PRESETS } from '../types/carPlayerLook';
 import { TvOverlayCloseButton } from '../tv/components/TvOverlayCloseButton';
 import { useCarSheetPresentation } from './carMotion';
 
@@ -11,7 +11,8 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
     const { t } = useTranslation();
     const panelRef = useRef<HTMLDivElement>(null);
     const sheetHandlers = useCarSheetPresentation(true, panelRef, onClose);
-    const selected = useCarPlayerSettingsStore(state => state.carPlayerLook.dock);
+    const look = useCarPlayerSettingsStore(state => state.carPlayerLook);
+    const selected = look.dock;
     const setLook = useCarPlayerSettingsStore(state => state.setCarPlayerLook);
 
     return (
@@ -33,9 +34,22 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
                             <button key={dock} type="button"
                                 className={dock === selected ? 'tv-effects-option is-selected' : 'tv-effects-option'}
                                 data-tv-focusable="true" data-tv-focus-key={`car-dock-${dock}`}
-                                aria-pressed={dock === selected} onClick={() => setLook({ dock })}>
+                                aria-pressed={dock === selected} onClick={() => setLook({ ...look, dock })}>
                                 <strong>{t(`tv.carThemes.${dock}`)}</strong>
                                 {dock === selected && <Check size={18} />}
+                            </button>
+                        ))}
+                    </div>
+                    <h3 className="car-color-heading">{t('tv.carThemes.color')}</h3>
+                    <div className="tv-effects-grid car-color-grid" data-tv-focus-group="car-colors">
+                        {CAR_PLAYER_COLORS.map(color => (
+                            <button key={color} type="button" data-color={color}
+                                className={(look.color ?? 'preset') === color ? 'tv-effects-option is-selected' : 'tv-effects-option'}
+                                data-tv-focusable="true" data-tv-focus-key={`car-color-${color}`}
+                                aria-pressed={(look.color ?? 'preset') === color}
+                                onClick={() => setLook({ dock: look.dock, color: color === 'preset' ? undefined : color })}>
+                                <strong>{t(`tv.carThemes.${color}`)}</strong>
+                                {(look.color ?? 'preset') === color && <Check size={18} />}
                             </button>
                         ))}
                     </div>

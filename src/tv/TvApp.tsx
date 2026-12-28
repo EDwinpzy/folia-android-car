@@ -92,7 +92,8 @@ const RESET_FOCUS_MEMORY_LAYERS = [
 export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const isCar = variant === 'car';
     const player = useTvPlayer();
-    const carDock = useCarPlayerSettingsStore(state => state.carPlayerLook.dock);
+    const carLook = useCarPlayerSettingsStore(state => state.carPlayerLook);
+    const carDock = carLook.dock;
     const nativePlayback = useTvNativePlayback(player, isCar ? 'car' : 'tv');
     const performanceProfile = useTvPerformanceProfile();
     const constrained = isCar || performanceProfile.tier === 'constrained';
@@ -648,6 +649,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             id={carQueueOpen ? 'tv-layer-car-player' : undefined}
             data-tv-performance-tier={performanceProfile.tier}
             data-tv-variant={variant}
+            data-car-preset={isCar ? carDock : undefined}
+            data-car-color={isCar ? carLook.color : undefined}
         >
             <audio
                 ref={player.audioRef}

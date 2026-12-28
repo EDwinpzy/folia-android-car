@@ -58,26 +58,27 @@
 }
 
 .tv-app.is-car.is-queue-open .tv-control-buttons button.is-utility[data-tv-focus-key="controls-queue"] {
-    color: #ff93a5 !important;
+    color: var(--car-accent) !important;
     background: var(--tv-accent-soft) !important;
 }
 
 .tv-app.is-car .tv-queue-panel.car-queue-sidebar {
     --queue-gap: clamp(8px, 1vw, 20px);
     --queue-cover: clamp(42px, 6.4vh, 76px);
-    position: fixed;
+    position: absolute;
     z-index: 50;
     top: 0;
     right: 0;
     width: var(--car-queue-width);
-    height: 100%;
+    bottom: 0;
+    height: auto;
     display: flex;
     flex-direction: column;
     overflow: hidden;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
     border-left: 1px solid var(--apple-specular);
     border-radius: 0;
-    background: linear-gradient(165deg, #26232e, #181920 40%, #14151b);
+    background: linear-gradient(160deg, var(--car-panel), var(--car-deep));
     box-shadow: none;
     animation: none;
 }
@@ -113,7 +114,11 @@
     contain-intrinsic-size: auto calc(var(--queue-cover) + 18px);
 }
 
-.tv-app.is-car .car-queue-sidebar .tv-track-row.is-current strong { color: #ff93a5; }
+.tv-app.is-car .car-queue-sidebar .tv-track-row.is-current { background: var(--tv-accent-soft) !important; }
+.tv-app.is-car .car-queue-sidebar .tv-track-row.is-current strong,
+.tv-app.is-car .car-queue-sidebar .tv-track-row.is-current .tv-track-index,
+.tv-app.is-car .car-queue-sidebar .tv-overlay-icon { color: var(--car-accent); }
+.tv-app.is-car .car-queue-sidebar .tv-overlay-icon { background: var(--tv-accent-soft); }
 .car-queue-sidebar .tv-overlay-empty { flex: 1; text-align: center; }
 
 .car-queue-cover {

@@ -7,8 +7,15 @@ export default {
     },
     "carThemes": {
       "presets": "Gaya pemutar",
-      "frameless": "Tanpa bingkai",
-      "glass": "Kaca mengambang"
+      "vinyl": "03 Vinil di kanan",
+      "warmCover": "05 Sampul hangat",
+      "violetLyrics": "42 Lirik ungu",
+      "color": "Warna tema",
+      "preset": "Ikuti preset",
+      "sand": "Pasir",
+      "rose": "Mawar",
+      "ice": "Es",
+      "violet": "Ungu"
     },
     "car": {
       "brand": "Folia Music",

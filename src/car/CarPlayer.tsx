@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
-import { ChevronLeft, Music2 } from 'lucide-react';
+import { Music2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
@@ -67,45 +67,37 @@ export const CarPlayer = ({
         if (gesture === 'next') player.next();
         if (gesture === 'previous') player.skipPrevious();
     };
-    const showArtwork = !lines?.length && Boolean(song) && player.status !== 'error';
 
     return (
         <div id="tv-layer-player" data-tv-layer="player" data-car-dock={look.dock}
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
-            <header className="car-theme-header">
-                <button type="button" className="car-player-back" onClick={onBack} disabled={inert}
-                    tabIndex={-1} data-tv-focus-key="car-player-back"
-                    aria-label={t('ui.backToHome')}>
-                    <ChevronLeft aria-hidden="true" />
-                </button>
-                <div className="car-player-heading">
-                    <strong>{songName}</strong>
-                    <small>{artist}</small>
-                    {(status || like.notice) && <p role="status">{status || like.notice?.text}</p>}
-                </div>
-            </header>
             <section className="car-theme-stage"
                 onPointerDown={startGesture} onPointerUp={finishGesture}
                 onPointerCancel={() => { gestureStart.current = null; }}>
-                {showArtwork && (
-                    <div className="car-theme-art">
+                <div className="car-theme-art">
+                    <div className="car-theme-cover">
                         {cover ? <img src={cover} decoding="async" alt="" /> : <Music2 aria-hidden="true" />}
-                        <strong>{songName}</strong>
                     </div>
-                )}
-                {lines?.length ? (
-                    <div className="car-theme-lyrics">
-                        <p className="car-theme-neighbor">{lines[index - 1]?.fullText}</p>
-                        <p className="car-theme-current">{current?.fullText}</p>
-                        {current?.translation && <p className="car-theme-translation">{current.translation}</p>}
-                        <p className="car-theme-neighbor">{lines[index + 1]?.fullText}</p>
-                    </div>
-                ) : null}
+                </div>
+                <div className="car-theme-copy">
+                    <h1>{songName}</h1>
+                    <p className="car-theme-artist">{artist}</p>
+                    {(status || like.notice) && <p className="car-theme-status" role="status">{status || like.notice?.text}</p>}
+                    {lines?.length ? (
+                        <div className="car-theme-lyrics">
+                            <p className="car-theme-neighbor">{lines[index - 1]?.fullText}</p>
+                            <p className="car-theme-current">{current?.fullText}</p>
+                            {current?.translation && <p className="car-theme-translation">{current.translation}</p>}
+                            <p className="car-theme-neighbor">{lines[index + 1]?.fullText}</p>
+                            <p className="car-theme-neighbor">{lines[index + 2]?.fullText}</p>
+                        </div>
+                    ) : null}
+                </div>
             </section>
             <TvControlDock player={player} like={like} constrained car blocked={inert}
                 onOpenQueue={onOpenQueue} onOpenEffects={onOpenEffects} onPrevious={player.skipPrevious}
-                onSeekingChange={onSeekingChange} />
+                onSeekingChange={onSeekingChange} onCarBack={onBack} />
         </div>
     );
 };

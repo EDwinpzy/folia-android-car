@@ -1,279 +1,342 @@
-/* Two complete presets share a readable navy canvas and a consistent control position. */
-.tv-app.is-car .car-themed-player {
-    --car-theme-bg: #0b162b;
-    --car-theme-ink: #f6faff;
-    --car-theme-muted: #b7c6da;
-    --car-theme-accent: #bce5ff;
-    --car-theme-art: linear-gradient(145deg, #20314f, #101a2c);
-    display: grid;
-    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
-    background: var(--car-theme-bg);
-    color: var(--car-theme-ink);
+/* Playback presets share the same app accent and full-height queue. */
+.tv-app.is-car[data-car-preset] {
+    --car-bg: #17202c;
+    --car-deep: #0e1117;
+    --car-glow: #4c6079;
+    --car-panel: #202834;
+    --car-ink: #f5f1eb;
+    --car-muted: #bcc1cc;
+    --car-edge: #ffffff26;
+    --car-accent: #efc5a1;
+    --apple-accent: var(--car-accent);
+    --tv-accent: var(--car-accent);
+    --tv-accent-soft: color-mix(in srgb, var(--car-accent) 18%, transparent);
+    --car-control-width: 9vw;
+    --car-primary-width: 17vw;
+    --car-player-action-size: clamp(42px, 7.5vh, 112px);
+    --car-player-transport-height: clamp(56px, 10.1vh, 144px);
+    --car-player-dock-height: calc(9vh + var(--car-player-transport-height) + env(safe-area-inset-bottom));
 }
 
-.car-theme-header {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: max(2.5vh, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-left)) 0;
+.tv-app.is-car[data-car-preset="warmCover"] {
+    --car-bg: #261e1c;
+    --car-deep: #141316;
+    --car-glow: #684435;
+    --car-panel: #2a2222;
+    --car-accent: #ff9b91;
 }
-.car-player-heading {
+
+.tv-app.is-car[data-car-preset="violetLyrics"] {
+    --car-bg: #221c36;
+    --car-deep: #100e1b;
+    --car-glow: #543b74;
+    --car-panel: #29213b;
+    --car-accent: #ead5ff;
+}
+
+.tv-app.is-car[data-car-color="sand"] { --car-accent: #efc5a1; }
+.tv-app.is-car[data-car-color="rose"] { --car-accent: #ff9b91; }
+.tv-app.is-car[data-car-color="ice"] { --car-accent: #a7eff8; }
+.tv-app.is-car[data-car-color="violet"] { --car-accent: #ead5ff; }
+
+.tv-app.is-car .car-themed-player,
+.tv-app.is-car.is-queue-open .car-themed-player {
     display: grid;
-    gap: 0.3vh;
-    min-width: 0;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    background: radial-gradient(ellipse at 26% 37%, var(--car-glow), transparent 68%),
+        linear-gradient(156deg, var(--car-bg), var(--car-deep));
+    color: var(--car-ink);
+    container-type: inline-size;
 }
-.car-player-back {
-    width: var(--car-player-action-size);
-    height: var(--car-player-action-size);
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: 50%;
-    color: var(--car-theme-ink);
-    background: #ffffff14;
+
+.tv-app.is-car.is-queue-open {
+    --car-control-width: 6vw;
+    --car-primary-width: 11vw;
 }
-.car-player-back svg { width: 52%; height: 52%; }
-.car-theme-header strong, .car-theme-header small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.car-theme-header strong { font-size: clamp(19px, 3.8vh, 40px); }
-.car-theme-header small, .car-theme-header p {
-    margin: 0;
-    color: var(--car-theme-muted);
-    font-size: clamp(14px, 2.5vh, 25px);
-}
+
 .car-theme-stage {
-    position: relative;
-    isolation: isolate;
     display: grid;
+    grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
+    gap: 6%;
     align-items: center;
-    justify-items: center;
-    gap: 3vw;
-    min-width: 0;
     min-height: 0;
-    padding: 1vh 5vw;
-    overflow: hidden;
+    padding: max(3vh, env(safe-area-inset-top)) 6%;
     touch-action: pan-y;
 }
-.tv-app.is-car .car-theme-stage .car-theme-art {
+
+.car-themed-player .car-theme-art {
     position: relative;
+    width: min(100%, 52vh);
+    aspect-ratio: 1;
     display: grid;
     place-items: center;
-    width: min(34vw, 39vh);
-    aspect-ratio: 1;
-    padding: 0;
-    inset: auto;
-    overflow: hidden;
-    border-radius: 4%;
-    background: var(--car-theme-art);
-    color: var(--car-theme-ink);
 }
-.car-theme-art > img { width: 100%; height: 100%; object-fit: cover; }
-.car-theme-art > svg { width: 28%; height: 28%; }
-.car-theme-art > strong {
-    position: absolute;
-    inset: auto 0 0;
-    padding: 0.45em;
+
+.car-theme-cover {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
     overflow: hidden;
-    text-align: center;
+    border-radius: 6%;
+    border: 1px solid var(--car-edge);
+    background: var(--car-bg);
+    box-shadow: 0 2vh 5vh #0005;
+}
+
+.car-theme-cover img { width: 100%; height: 100%; object-fit: cover; }
+.car-theme-cover svg { width: 23%; height: auto; color: var(--car-muted); }
+.car-theme-copy { min-width: 0; }
+.car-theme-copy h1 {
+    font-size: clamp(24px, min(5vw, 8.1vh), 116px);
+    font-size: clamp(24px, min(5cqw, 8.1vh), 116px);
+    line-height: 1.12;
+    margin: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    background: #101119db;
-    color: #fff;
-    font-size: clamp(16px, 3vh, 28px);
 }
+
+.car-theme-copy > p {
+    font-size: clamp(15px, 2.8vh, 42px);
+    color: var(--car-muted);
+    margin: .9vh 0 0;
+}
+
 .car-theme-lyrics {
-    z-index: 1;
-    width: 100%;
-    min-width: 0;
     display: grid;
-    gap: clamp(3px, 1.7vh, 20px);
-    text-align: center;
+    gap: 1.4vh;
+    margin-top: 4vh;
+    padding-inline-start: 1.5vw;
+    border-inline-start: 1px solid var(--car-edge);
 }
+
 .car-theme-lyrics p {
+    margin: 0;
+    line-height: 1.24;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.car-theme-current {
+    font-size: clamp(20px, min(3.5vw, 4.7vh), 72px);
+    font-size: clamp(20px, min(3.5cqw, 4.7vh), 72px);
+    font-weight: 750;
+    color: var(--car-accent);
+}
+
+.car-theme-lyrics .car-theme-current {
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-    line-height: 1.18;
-    margin: 0;
-}
-.car-theme-current {
-    font-size: clamp(24px, 6.4vh, 74px);
-    color: var(--car-theme-accent);
-    font-weight: 750;
     -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
+
 .car-theme-neighbor, .car-theme-translation {
-    min-height: 1.18em;
-    font-size: clamp(15px, 3.1vh, 32px);
-    color: var(--car-theme-muted);
-    -webkit-line-clamp: 1;
+    font-size: clamp(14px, min(2.1vw, 2.8vh), 42px);
+    font-size: clamp(14px, min(2.1cqw, 2.8vh), 42px);
+    color: var(--car-muted);
 }
-.tv-app.is-car {
-    --car-player-action-size: clamp(56px, 8vh, 92px);
-    --car-player-transport-height: clamp(76px, 10.5vh, 114px);
-    --car-player-dock-inset: max(10px, env(safe-area-inset-bottom));
-    --car-player-dock-height: calc(51px + var(--car-player-transport-height) + 0.4vh + var(--car-player-dock-inset));
+
+[data-car-dock="vinyl"] .car-theme-stage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
+
+[data-car-dock="vinyl"] .car-theme-copy { grid-area: 1 / 1; }
+[data-car-dock="vinyl"] .car-theme-art {
+    grid-area: 1 / 2;
+    justify-self: center;
+    width: min(100%, 58vh);
+    border-radius: 50%;
+    border: 1px solid var(--car-edge);
+    background:
+        conic-gradient(transparent, #738da83b 18%, transparent 32% 56%, #738da844 76%, transparent),
+        repeating-radial-gradient(circle, #10161e 0 4px, #75859540 5px, #10161e 6px);
+    box-shadow: 0 2vh 5vh #0006;
+}
+
+[data-car-dock="vinyl"] .car-theme-cover {
+    width: 44%;
+    height: 44%;
+    border-radius: 50%;
+}
+
+[data-car-dock="warmCover"] .car-theme-art { width: min(100%, 54vh); }
+[data-car-dock="warmCover"] .car-theme-lyrics { border: 0; padding: 0; }
+[data-car-dock="warmCover"] .car-theme-neighbor:nth-last-child(-n+2) { display: none; }
+[data-car-dock="violetLyrics"] .car-theme-art { width: min(100%, 43vh); justify-self: center; }
+[data-car-dock="violetLyrics"] .car-theme-lyrics { border: 0; padding: 0; }
+[data-car-dock="violetLyrics"] .car-theme-copy h1 {
+    font-size: clamp(24px, min(4vw, 5.6vh), 80px);
+    font-size: clamp(24px, min(4cqw, 5.6vh), 80px);
+}
+[data-car-dock="violetLyrics"] .car-theme-current {
+    font-size: clamp(23px, min(4.8vw, 7.7vh), 112px);
+    font-size: clamp(23px, min(5.3cqw, 7.7vh), 112px);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .tv-app.is-car .car-themed-player > .tv-control-dock {
     position: relative;
-    grid-area: 3 / 1;
+    grid-area: 2 / 1;
+    display: grid;
+    grid-template-rows: 6.5vh minmax(0, 1fr);
     height: var(--car-player-dock-height);
-    grid-template-rows: 50px minmax(0, 1fr);
-    padding: 0 max(3vw, env(safe-area-inset-left), env(safe-area-inset-right)) var(--car-player-dock-inset);
-    background: var(--car-theme-dock);
-    color: var(--car-theme-ink);
+    padding: 0 4% env(safe-area-inset-bottom);
+    border: 0;
     border-radius: 0;
     box-shadow: none;
-    backdrop-filter: none;
+    background: transparent;
+    color: var(--car-ink);
 }
-.tv-app.is-car .tv-effects-overlay[data-above-car-player] {
-    bottom: var(--car-player-dock-height);
-    overflow: hidden;
+
+.tv-app.is-car .car-themed-player:not([data-car-dock="violetLyrics"]) > .tv-control-dock {
+    background: linear-gradient(transparent, #0003);
 }
-.tv-app.is-car .tv-effects-overlay[data-above-car-player] .is-car-sheet {
-    max-height: 100%;
+
+.tv-app.is-car .car-themed-player .car-seek-edge {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    grid-template-columns: 4ch minmax(0, 1fr) 4ch;
+    font-size: clamp(12px, 2vh, 27px);
+    font-variant-numeric: tabular-nums;
+    color: var(--car-muted);
 }
+
+.tv-app.is-car .car-themed-player:not([data-car-dock="violetLyrics"]) .car-seek-edge {
+    position: absolute;
+    top: 0;
+    left: 4%;
+    right: 4%;
+    width: auto;
+    transform: translateY(-50%);
+    z-index: 1;
+}
+
+.tv-app.is-car .car-themed-player:not([data-car-dock="violetLyrics"]) .tv-control-main {
+    grid-row: 2;
+    border-top: 0;
+}
+
+.tv-app.is-car .car-themed-player .car-seek-edge input { min-width: 0; min-height: 28px; }
+.tv-app.is-car .car-themed-player .car-seek-edge input::-webkit-slider-runnable-track {
+    height: 3px;
+    background: linear-gradient(to right, var(--car-accent) var(--played, 0%), var(--car-edge) var(--played, 0%));
+}
+
+.tv-app.is-car .car-themed-player .car-seek-edge input::-webkit-slider-thumb {
+    width: 12px;
+    height: 12px;
+    margin-top: -4.5px;
+    background: var(--car-accent);
+}
+
+.tv-app.is-car [data-car-dock="violetLyrics"] .car-seek-edge input::-webkit-slider-runnable-track {
+    height: 3.9vh;
+    border-radius: 0;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='62' height='28' viewBox='0 0 62 28'%3E%3Cpath d='M2 11v6m5-9v12m5-11v10m5-15v20m5-18v16m5-12v8m5-15v22m5-17v12m5-13v14m5-11v8m5-14v20m5-15v10' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+    mask-repeat: repeat-x;
+    mask-size: auto 100%;
+}
+
+.tv-app.is-car [data-car-dock="violetLyrics"] .car-seek-edge input::-webkit-slider-thumb {
+    margin-top: calc(1.95vh - 6px);
+}
+
+.tv-app.is-car .car-themed-player .tv-control-main { width: 100%; border-top: 1px solid var(--car-edge); }
+.tv-app.is-car .car-themed-player .tv-control-buttons,
 .tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-}
-.tv-app.is-car .car-themed-player .tv-control-dock > .car-seek-edge {
-    width: min(100%, 1200px);
-    margin-inline: auto;
-    display: grid;
-    grid-template-columns: 5ch minmax(0, 1fr) 5ch;
-    gap: 0.8vw;
-    font-size: clamp(12px, 2.15vh, 20px);
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-}
-.tv-app.is-car .car-themed-player .car-seek-edge input { min-width: 0; min-height: 50px; }
-.tv-app.is-car .car-themed-player button[data-tv-focusable]:focus-visible,
-.tv-app.is-car .car-themed-player input:focus-visible {
-    outline: 3px solid var(--car-theme-accent);
-    outline-offset: 2px;
-}
-@media (max-width: 600px) {
-    .tv-app.is-car .car-themed-player .tv-control-buttons, .tv-app.is-car .car-themed-player .tv-control-transport,
-    .tv-app.is-car .car-themed-player .tv-control-utilities { gap: 2px; }
-}
-@media (max-height: 390px) {
-    .car-theme-neighbor { display: none !important; }
-    .car-theme-stage { padding-block: 0; }
+    gap: .5vw;
+    gap: .7cqw;
 }
 
-/* Keep both customer-selected controls visible and on the same centerline. */
-.tv-app.is-car .car-themed-player > .tv-control-dock {
-    --car-dock-ink: #f6faff;
-    --car-dock-accent: #bce5ff;
-    background: transparent;
-    color: var(--car-dock-ink);
-    border: 0;
-    box-sizing: border-box;
+.tv-app.is-car.is-queue-open .car-themed-player .tv-control-transport { grid-column: 2; }
+.tv-app.is-car.is-queue-open .car-themed-player .tv-control-utilities {
+    grid-column: 3;
+    justify-self: end;
 }
-.tv-app.is-car .car-themed-player .tv-control-dock > .car-seek-edge {
-    width: min(100%, 78vw, 1360px);
-}
-.tv-app.is-car .car-themed-player[data-car-dock="glass"] .tv-control-dock > .car-seek-edge {
-    width: min(100%, 59vw, 1080px);
-}
-.tv-app.is-car .car-themed-player .car-seek-edge input::-webkit-slider-runnable-track {
-    height: 6px;
-    border-radius: 8px;
-    background: linear-gradient(to right, var(--car-dock-accent) var(--played, 0%), #819ab480 var(--played, 0%));
-}
-.tv-app.is-car .car-themed-player .car-seek-edge input::-webkit-slider-thumb {
-    width: 18px;
-    height: 18px;
-    margin-top: -6px;
-    background: var(--car-dock-ink);
-}
-.tv-app.is-car .car-themed-player .tv-control-main {
-    width: min(100%, 80vw, 1400px);
-    margin-inline: auto;
-}
-.tv-app.is-car .car-themed-player[data-car-dock="glass"] .tv-control-main {
-    width: min(100%, 70vw, 1280px);
-    border-radius: 100px;
-    background: linear-gradient(180deg, #f3f8ff4d, #e0edff26);
-    box-shadow: inset 0 0 0 1px #f4faff69, inset 0 5px 24px #fff2;
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-}
+.tv-app.is-car .car-themed-player .tv-control-transport,
+.tv-app.is-car .car-themed-player .tv-control-utilities { gap: .5vw; gap: .7cqw; }
 .tv-app.is-car .car-themed-player .tv-control-buttons > [data-tv-focus-key="controls-like"] {
     grid-area: 1 / 1;
-    justify-self: center;
+    justify-self: start;
 }
-.tv-app.is-car .car-themed-player .tv-control-utilities { justify-self: center; }
-/* Size the full hit targets and glyphs together, including the queue's compact layout. */
-.tv-app.is-car .car-themed-player .tv-control-buttons button,
-.tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons button:not(.is-primary) {
-    width: var(--car-player-action-size);
-    min-width: var(--car-player-action-size);
+
+.tv-app.is-car .car-themed-player .tv-control-buttons button:not(.is-primary) {
+    width: min(var(--car-player-action-size), var(--car-control-width));
+    width: min(var(--car-player-action-size), 9cqw);
+    min-width: 0;
     height: var(--car-player-action-size);
-    min-height: var(--car-player-action-size);
+    color: var(--car-ink) !important;
 }
-.tv-app.is-car .car-themed-player .tv-control-buttons button.is-primary {
-    width: var(--car-player-transport-height);
-    min-width: var(--car-player-transport-height);
-    height: var(--car-player-transport-height);
+
+.tv-app.is-car .car-themed-player .tv-control-buttons button.is-primary,
+.tv-app.is-car.is-touch-input .car-themed-player .tv-control-buttons button.is-primary:focus {
+    width: min(var(--car-player-transport-height), var(--car-primary-width));
+    width: min(var(--car-player-transport-height), 17cqw);
+    min-width: 0;
+    height: min(var(--car-player-transport-height), var(--car-primary-width));
+    height: min(var(--car-player-transport-height), 17cqw);
+    color: var(--car-deep) !important;
+    background: var(--car-accent) !important;
 }
-.tv-app.is-car .car-themed-player .tv-control-buttons button svg {
-    width: 46%;
-    height: 46%;
+
+.tv-app.is-car [data-car-dock="warmCover"] .tv-control-buttons button.is-primary { border-radius: 27% !important; }
+.tv-app.is-car .car-themed-player .tv-control-buttons button.is-liked,
+.tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons button[data-tv-focus-key="controls-queue"] {
+    color: var(--car-accent) !important;
 }
-.tv-app.is-car .car-themed-player .tv-control-buttons button,
-.tv-app.is-car .car-themed-player .tv-control-buttons button.is-primary {
-    color: var(--car-dock-ink) !important;
-    background: transparent !important;
-}
-.tv-app.is-car .car-themed-player .tv-control-buttons button.is-liked { color: #ff7597 !important; }
-.tv-app.is-car .car-themed-player[data-car-dock="glass"] .tv-control-transport button {
-    color: var(--car-dock-ink) !important;
-    background: #e5f0ff26 !important;
-}
-.tv-app.is-car .car-themed-player[data-car-dock="glass"] .tv-control-buttons .is-utility {
-    color: var(--car-dock-ink) !important;
-}
-.tv-app.is-car .car-themed-player[data-car-dock="glass"] .tv-control-buttons .is-liked {
-    color: #ff7597 !important;
-}
-.tv-app.is-car .car-themed-player[data-car-dock="glass"] .tv-control-transport button.is-primary {
-    color: #081b35 !important;
-    background: #f7fbffef !important;
-}
-.tv-app.is-car .car-themed-player button[data-tv-focusable]:focus-visible {
-    outline-color: var(--car-dock-accent);
-}
+
+.tv-app.is-car .car-themed-player button[data-tv-focusable]:focus-visible,
+.tv-app.is-car .car-themed-player input:focus-visible { outline: 3px solid var(--car-accent); outline-offset: 2px; }
 .tv-app.is-car .car-themed-player[data-car-modal-blocked],
 .tv-app.is-car .car-themed-player[data-car-modal-blocked] * { pointer-events: none !important; }
+.tv-app.is-car .tv-effects-overlay[data-above-car-player] { bottom: var(--car-player-dock-height); overflow: hidden; }
+.tv-app.is-car .tv-effects-overlay[data-above-car-player] .is-car-sheet { max-height: 100%; }
+.tv-app.is-car .car-preset-grid, .tv-app.is-car .car-color-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.car-color-heading { margin: 1em 0 .4em; }
+.car-color-grid [data-color="sand"] { --swatch: #efc5a1; }
+.car-color-grid [data-color="rose"] { --swatch: #ff9b91; }
+.car-color-grid [data-color="ice"] { --swatch: #a7eff8; }
+.car-color-grid [data-color="violet"] { --swatch: #ead5ff; }
+.car-color-grid [data-color]:not([data-color="preset"])::before {
+    content: "";
+    width: 1em;
+    height: 1em;
+    border-radius: 50%;
+    background: var(--swatch);
+    flex: none;
+}
+@media (max-height: 450px) {
+    .car-theme-neighbor:nth-last-child(-n+2), .car-theme-translation { display: none; }
+}
 
-/* Older WebViews and narrow split screens need explicit room for the auxiliary row. */
-@media (max-width: 760px), (max-width: 1200px) and (max-aspect-ratio: 3/2) {
+@supports not (aspect-ratio: 1) {
+    .car-themed-player .car-theme-art::before {
+        content: "";
+        grid-area: 1 / 1;
+        width: 100%;
+        padding-top: 100%;
+    }
+
+    .car-theme-cover { grid-area: 1 / 1; }
+}
+
+@media (max-aspect-ratio: 3/2) {
     .tv-app.is-car.is-queue-open {
-        --car-player-dock-height: calc(55px + var(--car-player-action-size) + var(--car-player-transport-height) + 0.4vh + var(--car-player-dock-inset));
+        --car-control-width: 5vw;
+        --car-primary-width: 10vw;
     }
-    .tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-rows: var(--car-player-transport-height) var(--car-player-action-size);
-        gap: 4px;
-    }
-    .tv-app.is-car.is-queue-open .car-themed-player .tv-control-transport {
-        grid-area: 1 / 1 / 2 / 3;
-        justify-self: center;
-    }
-    .tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons > [data-tv-focus-key="controls-like"] {
-        grid-area: 2 / 1;
-        justify-self: end;
-    }
-    .tv-app.is-car.is-queue-open .car-themed-player .tv-control-utilities {
-        grid-area: 2 / 2;
-        justify-self: start;
+
+    .tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons button:not(.is-primary) {
+        width: min(var(--car-player-action-size), var(--car-control-width));
     }
 }
-.tv-app.is-car .car-preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

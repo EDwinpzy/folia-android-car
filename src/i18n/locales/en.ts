@@ -213,8 +213,15 @@ export default {
     },
     "carThemes": {
       "presets": "Playback style",
-      "frameless": "Frameless",
-      "glass": "Floating glass"
+      "vinyl": "03 Right-side vinyl",
+      "warmCover": "05 Warm artwork",
+      "violetLyrics": "42 Violet lyrics",
+      "color": "Theme color",
+      "preset": "Follow preset",
+      "sand": "Sand",
+      "rose": "Rose",
+      "ice": "Ice",
+      "violet": "Violet"
     },
     "car": {
       "brand": "Folia Music",

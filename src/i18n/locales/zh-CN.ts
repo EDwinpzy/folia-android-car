@@ -213,8 +213,15 @@ export default {
     },
     "carThemes": {
       "presets": "播放界面样式",
-      "frameless": "无边框",
-      "glass": "悬浮玻璃"
+      "vinyl": "03 右置黑胶",
+      "warmCover": "05 暖光大封面",
+      "violetLyrics": "42 紫色大字歌词",
+      "color": "主题颜色",
+      "preset": "跟随预设",
+      "sand": "沙金",
+      "rose": "暖玫瑰",
+      "ice": "冰蓝",
+      "violet": "浅紫"
     },
     "car": {
       "brand": "Folia Music",

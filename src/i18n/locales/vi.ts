@@ -213,8 +213,15 @@ export default {
     },
     "carThemes": {
       "presets": "Kiểu trình phát",
-      "frameless": "Không viền",
-      "glass": "Kính nổi"
+      "vinyl": "03 Đĩa than bên phải",
+      "warmCover": "05 Bìa tông ấm",
+      "violetLyrics": "42 Lời nhạc tím",
+      "color": "Màu chủ đề",
+      "preset": "Theo bố cục",
+      "sand": "Cát",
+      "rose": "Hồng",
+      "ice": "Xanh băng",
+      "violet": "Tím"
     },
     "car": {
       "brand": "Folia Music",
