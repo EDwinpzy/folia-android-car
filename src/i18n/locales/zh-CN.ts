@@ -211,6 +211,11 @@ export default {
       "trackCount_one": "{{count}} 首",
       "trackCount_other": "{{count}} 首"
     },
+    "carThemes": {
+      "presets": "播放界面样式",
+      "frameless": "无边框",
+      "glass": "悬浮玻璃"
+    },
     "car": {
       "brand": "Folia Music",
       "title": "车载音乐",

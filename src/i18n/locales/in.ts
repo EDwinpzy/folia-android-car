@@ -5,6 +5,11 @@ export default {
     "common": {
       "trackCount_other": "{{count}} lagu"
     },
+    "carThemes": {
+      "presets": "Gaya pemutar",
+      "frameless": "Tanpa bingkai",
+      "glass": "Kaca mengambang"
+    },
     "car": {
       "brand": "Folia Music",
       "title": "Mode mobil",

@@ -211,6 +211,11 @@ export default {
       "trackCount_one": "{{count}} track",
       "trackCount_other": "{{count}} tracks"
     },
+    "carThemes": {
+      "presets": "Playback style",
+      "frameless": "Frameless",
+      "glass": "Floating glass"
+    },
     "car": {
       "brand": "Folia Music",
       "title": "Car mode",

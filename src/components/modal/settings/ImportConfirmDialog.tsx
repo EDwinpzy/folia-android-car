@@ -49,6 +49,7 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
     [THEME_DARK_KEY]: 'options.importFieldThemeDark',
     [ACTIVATE_CUSTOM_THEME_KEY]: 'options.importFieldActivateCustomTheme',
     followSystemTheme: 'options.followSystemTheme',
+    carPlayerLook: 'tv.carThemes.presets',
     visualizerMode: 'options.visualizerMode',
     visualizerOpacity: 'options.visualizerOpacity',
     smartBeat: 'options.smartBeat',

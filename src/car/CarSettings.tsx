@@ -29,7 +29,7 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                 </button>
                 <button type="button" data-tv-focusable="true" data-tv-focus-key="settings-effects" onClick={onOpenEffects}>
                     <span className="car-settings-icon is-pink"><Sparkles size={17} /></span>
-                    <span className="car-settings-label">{t('tv.effects.title')}</span>
+                    <span className="car-settings-label">{t('tv.carThemes.presets')}</span>
                     <ChevronRight className="car-settings-chevron" size={18} />
                 </button>
                 <button type="button" data-tv-focusable="true" data-tv-focus-key="settings-default"

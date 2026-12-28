@@ -193,6 +193,7 @@ export const APPEARANCE_SHORT_KEYS = [
     'config.backgroundOpacity=bo',
     'config.cadenzaTuning=cat',
     'config.cappellaTuning=cpt',
+    'config.carPlayerLook=carlk',
     'config.claddaghTuning=clt',
     'config.classicTuning=ct',
     'config.dioramaTuning=dot',

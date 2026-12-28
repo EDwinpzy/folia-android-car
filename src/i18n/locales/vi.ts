@@ -211,6 +211,11 @@ export default {
       "trackCount_one": "{{count}} bài hát",
       "trackCount_other": "{{count}} bài hát"
     },
+    "carThemes": {
+      "presets": "Kiểu trình phát",
+      "frameless": "Không viền",
+      "glass": "Kính nổi"
+    },
     "car": {
       "brand": "Folia Music",
       "title": "Chế độ ô tô",
