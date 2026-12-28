@@ -31,6 +31,7 @@ export const TvSearchOverlay = ({
     const inputRef = useRef<HTMLInputElement>(null);
     const firstResultRef = useRef<HTMLButtonElement>(null);
     const shouldFocusResultsRef = useRef(false);
+    const composingRef = useRef(false);
 
     useEffect(() => {
         if (car) inputRef.current?.focus({ preventScroll: true });
@@ -86,9 +87,16 @@ export const TvSearchOverlay = ({
                             ref={inputRef}
                             type="search"
                             value={search.query}
+                            onCompositionStart={() => { composingRef.current = true; }}
+                            onCompositionEnd={event => {
+                                composingRef.current = false;
+                                search.setQuery(event.currentTarget.value);
+                            }}
                             onChange={event => search.setQuery(event.target.value)}
                             onKeyDown={event => {
                                 if (
+                                    composingRef.current
+                                    ||
                                     resolveTvRemoteAction(event) !== 'ok'
                                     || isTvSpaceKey(event)
                                 ) return;

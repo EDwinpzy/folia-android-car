@@ -5,7 +5,7 @@ import type { UnifiedSong } from '../../types';
 // src/tv/hooks/useTvSearch.ts
 // 遥控器搜索只保留一页结果，输入停止后再发请求；每次输入或提交都会作废旧应答。
 
-const TV_SEARCH_DEBOUNCE_MS = 320;
+const TV_SEARCH_DEBOUNCE_MS = 200;
 const TV_SEARCH_LIMIT = 40;
 
 export type TvSearchStatus = 'idle' | 'loading' | 'ready' | 'error';
