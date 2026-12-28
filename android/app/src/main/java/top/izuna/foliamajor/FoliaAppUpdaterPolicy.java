@@ -1,5 +1,7 @@
 package top.izuna.foliamajor;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -40,6 +42,47 @@ final class FoliaAppUpdaterPolicy {
     }
 
     private FoliaAppUpdaterPolicy() {}
+
+    static final class AtomRelease {
+        final String tag;
+        final Version version;
+        final String notes;
+
+        AtomRelease(String tag, Version version, String notes) {
+            this.tag = tag;
+            this.version = version;
+            this.notes = notes;
+        }
+    }
+
+    private static final Pattern ENTRY_PATTERN = Pattern.compile("<entry>([\\s\\S]*?)</entry>");
+    private static final Pattern TAG_LINK_PATTERN = Pattern.compile("releases/tag/([A-Za-z0-9._-]+)");
+    private static final Pattern CONTENT_PATTERN = Pattern.compile("<content[^>]*>([\\s\\S]*?)</content>");
+
+    /** Parse Atom release entries without any XML parser, avoiding Android XML feature limits and XXE. */
+    static List<AtomRelease> parseAtomReleases(String xml) {
+        List<AtomRelease> out = new ArrayList<>();
+        if (xml == null || !xml.contains("<feed")) return out;
+        // Strip anything outside <entry> blocks so feed-level metadata cannot be misread.
+        Matcher entryMatcher = ENTRY_PATTERN.matcher(xml);
+        while (entryMatcher.find()) {
+            String entry = entryMatcher.group(1);
+            Matcher tagMatcher = TAG_LINK_PATTERN.matcher(entry);
+            if (!tagMatcher.find()) continue;
+            String tag = tagMatcher.group(1);
+            Version version = parseTag(tag);
+            if (version == null) continue;
+            String notes = "";
+            Matcher contentMatcher = CONTENT_PATTERN.matcher(entry);
+            if (contentMatcher.find()) {
+                notes = contentMatcher.group(1)
+                    .replace("&lt;", "<").replace("&gt;", ">")
+                    .replace("&quot;", "\"").replace("&amp;", "&").replace("&#39;", "'");
+            }
+            out.add(new AtomRelease(tag, version, notes));
+        }
+        return out;
+    }
 
     /** Standard release asset URL derived from a verified tag on the official repo. */
     static String assetDownloadUrl(String tag, String versionName) {
