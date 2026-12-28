@@ -23,6 +23,8 @@ export type TvOverlay =
 
 export type TvPlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 
+export type TvPlayMode = 'list' | 'single' | 'shuffle';
+
 export type TvPlayerModel = {
     audioRef: RefObject<HTMLAudioElement | null>;
     currentSong: SongResult | null;
@@ -36,6 +38,7 @@ export type TvPlayerModel = {
     duration: number;
     visualizerMode: VisualizerMode;
     backgroundMode: VisualizerBackgroundMode;
+    playMode: TvPlayMode;
     isLyricsLoading: boolean;
     playQueue: (songs: SongResult[], startIndex?: number) => void;
     playPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch, startIndex?: number) => void;
@@ -46,6 +49,7 @@ export type TvPlayerModel = {
     next: () => void;
     previous: () => void;
     skipPrevious: () => void;
+    cyclePlayMode: () => void;
     seekBy: (deltaSeconds: number) => void;
     seekTo: (seconds: number) => void;
     setVisualizerMode: (mode: VisualizerMode) => void;

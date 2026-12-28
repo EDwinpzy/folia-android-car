@@ -5,6 +5,7 @@ import { Music2 } from 'lucide-react';
 import { getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
 import type { SongResult } from '../../types';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
+import { TvOverflowText } from './TvOverflowText';
 
 export const TvSongCard = memo(({
     song,
@@ -18,6 +19,7 @@ export const TvSongCard = memo(({
     onActivate: (song: SongResult) => void;
 }) => {
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
+    const artistLabel = getSongArtistLabel(song) || '—';
 
     return (
         <button
@@ -36,8 +38,8 @@ export const TvSongCard = memo(({
                 {isCurrent && <span className="tv-playing-bars" aria-hidden="true"><i /><i /><i /></span>}
             </span>
             <span className="tv-media-copy">
-                <strong>{song.name}</strong>
-                <small>{getSongArtistLabel(song) || '—'}</small>
+                <TvOverflowText text={song.name} as="strong" />
+                <TvOverflowText text={artistLabel} as="small" />
             </span>
         </button>
     );

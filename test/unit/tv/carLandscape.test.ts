@@ -226,13 +226,14 @@ it('uses provider offsets to browse a long car playlist and play every remaining
         collection: props.library.playlists[0], car: true, paginate: true, onPlayTracks: props.onPlayTracks,
     })));
     expect(container.querySelector('[role=dialog]')).toBeNull();
+    expect(container.querySelector('[data-tv-focus-key="collection-play-all"]')).toBeNull();
     expect(container.querySelectorAll('.car-detail .tv-track-row')).toHaveLength(120);
     await act(async () => click('collection-track-119-119'));
     expect(props.onPlayTracks).toHaveBeenCalledWith(tracks, 119);
     await act(async () => click('collection-more'));
     expect(document.activeElement?.getAttribute('data-tv-focus-key')).toBe('collection-track-120-120');
     expect(container.querySelectorAll('.tv-track-row')).toHaveLength(240);
-    await act(async () => click('collection-play-all'));
+    await act(async () => click('collection-track-0-0'));
     expect(props.onPlayTracks).toHaveBeenCalledWith(tracks, 0);
     expect(read.mock.calls.map(([, page]) => page.offset)).toEqual([0, 120, 240, 120, 240]);
     container.querySelector<HTMLButtonElement>('[data-tv-focus-key="collection-more"]')?.focus();

@@ -14,13 +14,13 @@ import { useTvPlaybackQueue } from './useTvPlaybackQueue';
  */
 export const useTvPlayer = (): TvPlayerModel => {
     const usesNativeMediaSession = readTvNativePlaybackPlugin() !== null;
-    const nextRef = useRef<() => void>(() => undefined);
+    const endedRef = useRef<() => void>(() => undefined);
     const transport = useTvAudioTransport({
-        onEnded: () => nextRef.current(),
+        onEnded: () => endedRef.current(),
         onError: () => undefined,
     });
     const playback = useTvPlaybackQueue(transport);
-    nextRef.current = playback.next;
+    endedRef.current = playback.handleEnded;
 
     useEffect(() => {
         // Android's foreground service owns the native MediaSession; registering both would show
@@ -87,6 +87,7 @@ export const useTvPlayer = (): TvPlayerModel => {
         duration,
         visualizerMode: playback.visualizerMode,
         backgroundMode: playback.backgroundMode,
+        playMode: playback.playMode,
         isLyricsLoading: playback.isLyricsLoading,
         playQueue: playback.playQueue,
         playPersonalFm: playback.playPersonalFm,
@@ -97,6 +98,7 @@ export const useTvPlayer = (): TvPlayerModel => {
         next: playback.next,
         previous: playback.previous,
         skipPrevious: playback.skipPrevious,
+        cyclePlayMode: playback.cyclePlayMode,
         seekBy: playback.seekBy,
         seekTo: playback.seekTo,
         setVisualizerMode: playback.setVisualizerMode,

@@ -155,6 +155,11 @@ test('recent songs open the full player and return to the library', async ({ pag
             if (!actionBox) throw new Error(`Missing player control: ${id}`);
             expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(42);
         }
+        const prevBox = await page.locator('[data-tv-focus-key="controls-prev"]').boundingBox();
+        const likeBox = await page.locator('[data-tv-focus-key="controls-like"]').boundingBox();
+        if (!prevBox || !likeBox) throw new Error('Missing transport or utility control');
+        expect(prevBox.height).toBeGreaterThan(likeBox.height);
+        expect(playBox.height).toBeGreaterThan(prevBox.height);
     }
     await page.clock.fastForward(8_000);
     await expect(play).toBeInViewport({ ratio: 1 });
@@ -200,12 +205,28 @@ test('recent songs open the full player and return to the library', async ({ pag
     await slider.focus();
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('.car-theme-current')).toHaveText('风把夏天吹向了海');
+    const lyricsBox = await page.locator('.car-theme-lyrics').boundingBox();
+    const stageBox = await page.locator('.car-theme-stage').boundingBox();
+    if (!lyricsBox || !stageBox) throw new Error('Missing lyrics viewport or stage');
+    expect(lyricsBox.height / stageBox.height).toBeGreaterThanOrEqual(0.5);
+    await page.locator('.car-lyric-line').filter({ hasText: '天色慢慢亮起来' }).click();
+    await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
+    await page.locator('.car-theme-lyrics').evaluate(element => {
+        element.dispatchEvent(new WheelEvent('wheel', { deltaY: 160, bubbles: true }));
+        element.scrollTop = element.scrollHeight;
+        element.dispatchEvent(new Event('scroll', { bubbles: true }));
+    });
+    await expect(page.locator('.car-lyric-scrub-guide')).toBeVisible();
+    await page.clock.fastForward(400);
+    await expect(page.locator('.car-theme-current')).toHaveText('风把夏天吹向了海');
     await page.setViewportSize({ width: 1920, height: 1080 });
     await keyTap('controls-effects');
     await keyTap('car-dock-vinyl');
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-tv-focus-key="controls-home"]')).toHaveCount(0);
     await expect(player).toHaveAttribute('data-car-dock', 'vinyl');
+    await expect(page.locator('.car-vinyl-platter')).toBeVisible();
+    await expect(page.locator('.car-vinyl-tonearm')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('frameless-navy.png') });
     await keyTap('controls-effects');
     await keyTap('car-dock-warmCover');
@@ -220,6 +241,11 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(page.locator('.car-rail')).toHaveCSS('--apple-accent', '#a7eff8');
     await expect(page.locator('.car-rail')).toHaveCSS('--apple-action', '#a7eff8');
     await page.keyboard.press('Escape');
+    const photonCanvas = page.locator('.car-seek.is-photon-wave .car-photon-wave-canvas');
+    await expect(photonCanvas).toBeVisible();
+    const canvasBox = await photonCanvas.boundingBox();
+    expect(canvasBox && canvasBox.width > 200 && canvasBox.height >= 36).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('violet-lyrics.png') });
     await keyTap('controls-queue');
     await expect(queue).toBeVisible();
     await expect.poll(async () => {

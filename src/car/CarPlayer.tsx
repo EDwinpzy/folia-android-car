@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
-import { ChevronLeft, Music2 } from 'lucide-react';
+import { ChevronLeft, Music2, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import { TvControlDock } from '../tv/components/TvControlDock';
 import { useTvSongLike } from '../tv/hooks/useTvSongLike';
+import { formatTvTime } from '../tv/model/tvLyricFill';
 import { findTvActiveLineIndex } from '../tv/model/tvLyricTimeline';
 import { resolveTvTouchGesture } from '../tv/model/tvTouchGesture';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
 import type { SongResult } from '../types';
+import { useCarPlayerEntrance } from './carMotion';
 
-const LYRIC_WINDOW_BEFORE = 4;
-const LYRIC_WINDOW_AFTER = 5;
+const LYRIC_ANCHOR_RATIO = 0.45;
+const SCRUB_SETTLE_MS = 280;
+const DRAG_THRESHOLD_PX = 10;
 
 const clampProgress = (value: number): number => Math.min(1, Math.max(0, value));
 
@@ -35,14 +38,34 @@ export const CarPlayer = ({
     const like = useTvSongLike(song, onSongLikeChanged);
     const cover = resolveTvSongCoverUrl(song, TV_COVER_SIZE.backdrop);
     const lines = player.status === 'error' ? undefined : player.lyrics?.lines;
+    const isPlaying = player.status === 'playing';
+    const isVinyl = look.dock === 'vinyl';
     const [cursor, setCursor] = useState(() => ({
         lines, index: lines ? findTvActiveLineIndex(lines, player.currentTime.get()) : -1,
     }));
+    const [scrubIndex, setScrubIndex] = useState<number | null>(null);
     const cursorRef = useRef(cursor);
+    const scrubIndexRef = useRef<number | null>(null);
+    const pageRef = useRef<HTMLDivElement>(null);
+    const artRef = useRef<HTMLDivElement>(null);
+    const copyRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
-    const trackRef = useRef<HTMLDivElement>(null);
-    const activeRowRef = useRef<HTMLDivElement>(null);
+    const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
     const activeTextRef = useRef<HTMLSpanElement>(null);
+    const userScrubbingRef = useRef(false);
+    const pointerDownRef = useRef(false);
+    const lyricDragRef = useRef<{ id: number; startY: number; startScrollTop: number; pointerType: string; moved: boolean } | null>(null);
+    const settleTimerRef = useRef<number | null>(null);
+    const lastLinesRef = useRef(lines);
+
+    useCarPlayerEntrance(pageRef, artRef, copyRef);
+
+    const clearSettleTimer = useCallback(() => {
+        if (settleTimerRef.current !== null) {
+            window.clearTimeout(settleTimerRef.current);
+            settleTimerRef.current = null;
+        }
+    }, []);
 
     const syncLyricProgress = useCallback((time: number, lineIndex: number) => {
         const activeText = activeTextRef.current;
@@ -71,25 +94,172 @@ export const CarPlayer = ({
             cursorRef.current = { lines, index: nextIndex };
             setCursor(cursorRef.current);
         }
+        if (lastLinesRef.current !== lines) {
+            lastLinesRef.current = lines;
+            rowRefs.current = [];
+            userScrubbingRef.current = false;
+            scrubIndexRef.current = null;
+            setScrubIndex(null);
+            clearSettleTimer();
+        }
         syncLyricProgress(time, nextIndex);
-    }, [lines, player.currentTime, syncLyricProgress]);
+    }, [clearSettleTimer, lines, player.currentTime, syncLyricProgress]);
+
+    useEffect(() => () => clearSettleTimer(), [clearSettleTimer]);
+
     const index = cursor.lines === lines ? cursor.index : -1;
-    const safeIndex = index >= 0 ? index : 0;
-    const windowStart = lines?.length ? Math.max(0, safeIndex - LYRIC_WINDOW_BEFORE) : 0;
-    const windowEnd = lines?.length ? Math.min(lines.length - 1, safeIndex + LYRIC_WINDOW_AFTER) : -1;
+
+    const scrollToLine = useCallback((lineIndex: number, behavior: ScrollBehavior) => {
+        const viewport = viewportRef.current;
+        if (!viewport) return;
+        const row = rowRefs.current[lineIndex];
+        if (!row) {
+            viewport.scrollTo({ top: 0, behavior: 'auto' });
+            return;
+        }
+        const targetTop = Math.max(
+            0,
+            row.offsetTop - (viewport.clientHeight - row.offsetHeight) * LYRIC_ANCHOR_RATIO,
+        );
+        viewport.scrollTo({ top: Math.round(targetTop), behavior });
+    }, []);
+
+    const findCenteredLineIndex = useCallback((): number => {
+        const viewport = viewportRef.current;
+        if (!viewport || !lines?.length) return -1;
+        const anchorY = viewport.scrollTop + viewport.clientHeight * LYRIC_ANCHOR_RATIO;
+        let bestIndex = 0;
+        let bestDistance = Number.POSITIVE_INFINITY;
+        for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+            const row = rowRefs.current[lineIndex];
+            if (!row) continue;
+            const rowCenter = row.offsetTop + row.offsetHeight * 0.5;
+            const distance = Math.abs(rowCenter - anchorY);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestIndex = lineIndex;
+            }
+        }
+        return bestIndex;
+    }, [lines]);
+
+    const commitScrubLine = useCallback((targetIndex: number) => {
+        clearSettleTimer();
+        userScrubbingRef.current = false;
+        scrubIndexRef.current = null;
+        setScrubIndex(null);
+        if (!lines || targetIndex < 0 || targetIndex >= lines.length) return;
+        const targetTime = Math.max(0, lines[targetIndex].startTime);
+        player.seekTo(targetTime);
+        scrollToLine(targetIndex, 'smooth');
+    }, [clearSettleTimer, lines, player, scrollToLine]);
+
+    const scheduleScrubSettle = useCallback(() => {
+        clearSettleTimer();
+        settleTimerRef.current = window.setTimeout(() => {
+            settleTimerRef.current = null;
+            if (pointerDownRef.current || !userScrubbingRef.current) return;
+            const targetIndex = scrubIndexRef.current;
+            if (targetIndex !== null) {
+                commitScrubLine(targetIndex);
+            } else {
+                userScrubbingRef.current = false;
+            }
+        }, SCRUB_SETTLE_MS);
+    }, [clearSettleTimer, commitScrubLine]);
+
+    const handleLyricScroll = useCallback(() => {
+        if (!userScrubbingRef.current) return;
+        const centered = findCenteredLineIndex();
+        if (centered >= 0 && centered !== scrubIndexRef.current) {
+            scrubIndexRef.current = centered;
+            setScrubIndex(centered);
+        }
+        if (!pointerDownRef.current) {
+            scheduleScrubSettle();
+        }
+    }, [findCenteredLineIndex, scheduleScrubSettle]);
+
+    const handleLyricPointerDown = useCallback((event: PointerEvent<HTMLDivElement>) => {
+        if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        const viewport = viewportRef.current;
+        if (!viewport || !lines?.length) return;
+        clearSettleTimer();
+        pointerDownRef.current = true;
+        lyricDragRef.current = {
+            id: event.pointerId,
+            startY: event.clientY,
+            startScrollTop: viewport.scrollTop,
+            pointerType: event.pointerType,
+            moved: false,
+        };
+    }, [clearSettleTimer, lines?.length]);
+
+    const handleLyricPointerMove = useCallback((event: PointerEvent<HTMLDivElement>) => {
+        const drag = lyricDragRef.current;
+        const viewport = viewportRef.current;
+        if (!drag || !viewport || drag.id !== event.pointerId) return;
+        const deltaY = event.clientY - drag.startY;
+        if (!drag.moved && Math.abs(deltaY) >= DRAG_THRESHOLD_PX) {
+            drag.moved = true;
+            userScrubbingRef.current = true;
+            const centered = findCenteredLineIndex();
+            if (centered >= 0) {
+                scrubIndexRef.current = centered;
+                setScrubIndex(centered);
+            }
+        }
+        if (drag.moved && drag.pointerType === 'mouse') {
+            viewport.scrollTop = drag.startScrollTop - deltaY;
+        }
+    }, [findCenteredLineIndex]);
+
+    const finishLyricPointer = useCallback((event: PointerEvent<HTMLDivElement>) => {
+        const drag = lyricDragRef.current;
+        if (!drag || drag.id !== event.pointerId) return;
+        pointerDownRef.current = false;
+        lyricDragRef.current = null;
+        if (drag.moved && userScrubbingRef.current) {
+            const centered = findCenteredLineIndex();
+            if (centered >= 0) {
+                scrubIndexRef.current = centered;
+                setScrubIndex(centered);
+            }
+            scheduleScrubSettle();
+        }
+    }, [findCenteredLineIndex, scheduleScrubSettle]);
+
+    const handleLyricTouchStart = useCallback(() => {
+        if (!lines?.length) return;
+        clearSettleTimer();
+        pointerDownRef.current = true;
+        userScrubbingRef.current = true;
+    }, [clearSettleTimer, lines?.length]);
+
+    const handleLyricTouchEnd = useCallback(() => {
+        pointerDownRef.current = false;
+        if (userScrubbingRef.current && scrubIndexRef.current !== null) {
+            scheduleScrubSettle();
+        }
+    }, [scheduleScrubSettle]);
+
+    const handleLyricWheel = useCallback(() => {
+        if (!lines?.length) return;
+        userScrubbingRef.current = true;
+        const centered = findCenteredLineIndex();
+        if (centered >= 0) {
+            scrubIndexRef.current = centered;
+            setScrubIndex(centered);
+        }
+        scheduleScrubSettle();
+    }, [findCenteredLineIndex, lines?.length, scheduleScrubSettle]);
 
     useLayoutEffect(() => {
         const viewport = viewportRef.current;
-        const track = trackRef.current;
-        if (!viewport || !track) return;
+        if (!viewport || userScrubbingRef.current) return;
         const recenter = () => {
-            const activeRow = activeRowRef.current;
-            if (!activeRow) {
-                track.style.transform = 'translate3d(0, 0, 0)';
-                return;
-            }
-            const targetY = (viewport.clientHeight - activeRow.offsetHeight) * 0.46 - activeRow.offsetTop;
-            track.style.transform = `translate3d(0, ${Math.round(targetY)}px, 0)`;
+            if (userScrubbingRef.current) return;
+            scrollToLine(index >= 0 ? index : 0, 'smooth');
             syncLyricProgress(player.currentTime.get(), index);
         };
         recenter();
@@ -97,7 +267,7 @@ export const CarPlayer = ({
         const observer = new ResizeObserver(recenter);
         observer.observe(viewport);
         return () => observer.disconnect();
-    }, [index, lines, look.dock, player.currentTime, syncLyricProgress]);
+    }, [index, lines, look.dock, player.currentTime, scrollToLine, syncLyricProgress]);
 
     const songName = song?.name || t('tv.player.noSong');
     const artist = song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong');
@@ -117,60 +287,124 @@ export const CarPlayer = ({
         if (gesture === 'next') player.next();
         if (gesture === 'previous') player.skipPrevious();
     };
+    const scrubLine = scrubIndex !== null && lines ? lines[scrubIndex] : undefined;
 
     return (
-        <div id="tv-layer-player" data-tv-layer="player" data-car-dock={look.dock}
+        <div ref={pageRef} id="tv-layer-player" data-tv-layer="player" data-car-dock={look.dock}
+            data-car-playing={isPlaying || undefined}
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
             <button type="button" className="car-player-back" data-tv-focusable="true"
                 data-tv-focus-key="car-player-back" disabled={inert}
                 onClick={onBack} aria-label={t('ui.backToHome')}>
-                <ChevronLeft size={22} />
+                <ChevronLeft size={36} strokeWidth={2.75} />
             </button>
             <section className="car-theme-stage"
                 onPointerDown={startGesture} onPointerUp={finishGesture}
                 onPointerCancel={() => { gestureStart.current = null; }}>
-                <div className="car-theme-art">
-                    <div className="car-theme-cover">
-                        {cover ? <img src={cover} decoding="async" alt="" /> : <Music2 aria-hidden="true" />}
-                    </div>
+                <div ref={artRef} className="car-theme-art">
+                    {isVinyl ? (
+                        <div className="car-vinyl-stage">
+                            <div className="car-vinyl-glow" aria-hidden="true" />
+                            <div className="car-vinyl-platter">
+                                <div className="car-vinyl-grooves" aria-hidden="true" />
+                                <div className="car-theme-cover">
+                                    {cover ? <img src={cover} decoding="async" alt="" /> : <Music2 aria-hidden="true" />}
+                                </div>
+                                <span className="car-vinyl-spindle" aria-hidden="true" />
+                            </div>
+                            <div className="car-vinyl-sheen" aria-hidden="true" />
+                            <div className="car-vinyl-tonearm" aria-hidden="true">
+                                <svg viewBox="0 0 120 220" fill="none">
+                                    <circle cx="88" cy="30" r="22" className="car-tonearm-base" />
+                                    <circle cx="88" cy="30" r="10" className="car-tonearm-pivot" />
+                                    <path d="M88 30 L74 134 L46 178" className="car-tonearm-shaft" />
+                                    <rect x="31" y="170" width="22" height="32" rx="6" transform="rotate(30 42 186)" className="car-tonearm-head" />
+                                </svg>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="car-theme-cover">
+                            {cover ? <img src={cover} decoding="async" alt="" /> : <Music2 aria-hidden="true" />}
+                        </div>
+                    )}
                 </div>
-                <div className="car-theme-copy">
+                <div ref={copyRef} className="car-theme-copy">
                     <h1>{songName}</h1>
                     <p className="car-theme-artist">{artist}</p>
                     {(status || like.notice) && <p className="car-theme-status" role="status">{status || like.notice?.text}</p>}
                     {lines?.length ? (
-                        <div ref={viewportRef} className="car-theme-lyrics" aria-live="off">
-                            <div ref={trackRef} className="car-lyric-track">
-                                {lines.slice(windowStart, windowEnd + 1).map((line, sliceIdx) => {
-                                    const lineIndex = windowStart + sliceIdx;
-                                    const offset = index >= 0 ? lineIndex - index : lineIndex;
-                                    const isActive = index >= 0 && offset === 0;
-                                    const stateClass = isActive ? 'is-active'
-                                        : Math.abs(offset) === 1 ? 'is-near'
-                                            : offset < 0 ? 'is-past' : 'is-future';
-                                    return (
-                                        <div
-                                            key={lineIndex}
-                                            ref={isActive ? activeRowRef : undefined}
-                                            className={`car-lyric-line ${stateClass}`}
-                                        >
-                                            <span
-                                                ref={isActive ? activeTextRef : undefined}
-                                                className={isActive ? 'car-theme-current' : undefined}
+                        <div className={scrubLine ? 'car-lyrics-shell is-scrubbing' : 'car-lyrics-shell'}>
+                            {scrubLine && (
+                                <div className="car-lyric-scrub-guide" aria-hidden="true">
+                                    <span className="car-lyric-scrub-line" />
+                                    <button
+                                        type="button"
+                                        className="car-lyric-scrub-pill"
+                                        tabIndex={-1}
+                                        onClick={() => {
+                                            if (scrubIndex !== null) commitScrubLine(scrubIndex);
+                                        }}
+                                    >
+                                        <Play size={13} fill="currentColor" />
+                                        <span>{formatTvTime(scrubLine.startTime)}</span>
+                                    </button>
+                                </div>
+                            )}
+                            <div
+                                ref={viewportRef}
+                                className="car-theme-lyrics"
+                                aria-live="off"
+                                onScroll={handleLyricScroll}
+                                onWheel={handleLyricWheel}
+                                onTouchStart={handleLyricTouchStart}
+                                onTouchEnd={handleLyricTouchEnd}
+                                onTouchCancel={handleLyricTouchEnd}
+                                onPointerDown={handleLyricPointerDown}
+                                onPointerMove={handleLyricPointerMove}
+                                onPointerUp={finishLyricPointer}
+                                onPointerCancel={finishLyricPointer}
+                            >
+                                <div className="car-lyric-track">
+                                    {lines.map((line, lineIndex) => {
+                                        const focusIndex = scrubIndex !== null ? scrubIndex : index;
+                                        const offset = focusIndex >= 0 ? lineIndex - focusIndex : lineIndex;
+                                        const isActive = index >= 0 && lineIndex === index;
+                                        const isScrubTarget = scrubIndex !== null && lineIndex === scrubIndex;
+                                        const stateClass = isActive ? 'is-active'
+                                            : isScrubTarget ? 'is-scrub-target'
+                                                : Math.abs(offset) <= 1 ? 'is-near'
+                                                    : offset < 0 ? 'is-past' : 'is-future';
+                                        return (
+                                            <button
+                                                key={lineIndex}
+                                                type="button"
+                                                tabIndex={-1}
+                                                ref={node => { rowRefs.current[lineIndex] = node; }}
+                                                className={`car-lyric-line ${stateClass}`}
+                                                onClick={() => {
+                                                    if (lyricDragRef.current?.moved) return;
+                                                    commitScrubLine(lineIndex);
+                                                }}
                                             >
-                                                {line.fullText}
-                                            </span>
-                                            {isActive && line.translation && <small>{line.translation}</small>}
-                                        </div>
-                                    );
-                                })}
+                                                <span
+                                                    ref={isActive ? activeTextRef : undefined}
+                                                    className={isActive ? 'car-theme-current' : undefined}
+                                                >
+                                                    {line.fullText}
+                                                </span>
+                                                {(isActive || isScrubTarget) && line.translation && <small>{line.translation}</small>}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         </div>
                     ) : null}
                 </div>
             </section>
             <TvControlDock player={player} like={like} constrained car blocked={inert}
+                photonWave={look.dock === 'violetLyrics'}
                 onOpenQueue={onOpenQueue} onOpenEffects={onOpenEffects} onPrevious={player.skipPrevious}
                 onSeekingChange={onSeekingChange} />
         </div>

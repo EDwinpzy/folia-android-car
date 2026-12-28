@@ -19,7 +19,7 @@ import {
     isBuiltinVisualizerBackgroundMode,
     isBuiltinVisualizerMode,
 } from '../../types/visualizerModes';
-import type { TvPlaybackStatus } from '../model/tvTypes';
+import type { TvPlayMode, TvPlaybackStatus } from '../model/tvTypes';
 import { nextTvQueueStep, previousTvQueueStep } from '../model/tvQueueNavigation';
 import {
     loadTvSongAudio,
@@ -30,6 +30,8 @@ import { loadTvPersonalFmBatch, TV_PERSONAL_FM_REFILL_THRESHOLD } from '../servi
 
 const TV_VISUALIZER_MODE_STORAGE_KEY = 'folia_tv_visualizer_mode';
 const TV_BACKGROUND_MODE_STORAGE_KEY = 'folia_tv_background_mode';
+const TV_PLAY_MODE_STORAGE_KEY = 'folia_tv_play_mode';
+const TV_PLAY_MODES: readonly TvPlayMode[] = ['list', 'single', 'shuffle'];
 
 const readVisualizerMode = (): VisualizerMode => {
     if (typeof localStorage === 'undefined') return DEFAULT_VISUALIZER_MODE;
@@ -45,6 +47,18 @@ const readBackgroundMode = (): VisualizerBackgroundMode => {
         : DEFAULT_VISUALIZER_BACKGROUND_MODE;
 };
 
+const readPlayMode = (): TvPlayMode => {
+    if (typeof localStorage === 'undefined') return 'list';
+    const stored = localStorage.getItem(TV_PLAY_MODE_STORAGE_KEY);
+    return TV_PLAY_MODES.find(mode => mode === stored) ?? 'list';
+};
+
+const pickShuffleIndex = (length: number, currentIndex: number): number => {
+    if (length <= 1) return 0;
+    const candidate = Math.floor(Math.random() * (length - 1));
+    return candidate >= currentIndex ? candidate + 1 : candidate;
+};
+
 export type TvPlaybackQueueModel = {
     currentSong: SongResult | null;
     currentIndex: number;
@@ -56,6 +70,7 @@ export type TvPlaybackQueueModel = {
     isLyricsLoading: boolean;
     visualizerMode: VisualizerMode;
     backgroundMode: VisualizerBackgroundMode;
+    playMode: TvPlayMode;
     playQueue: (songs: SongResult[], startIndex?: number) => void;
     playPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch, startIndex?: number) => void;
     playQueueItem: (index: number) => void;
@@ -63,8 +78,10 @@ export type TvPlaybackQueueModel = {
     resumeCurrent: () => void;
     pause: () => void;
     next: () => void;
+    handleEnded: () => void;
     previous: () => void;
     skipPrevious: () => void;
+    cyclePlayMode: () => void;
     seekBy: (deltaSeconds: number) => void;
     seekTo: (seconds: number) => void;
     setVisualizerMode: (mode: VisualizerMode) => void;
@@ -92,9 +109,11 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
     const [backgroundMode, setBackgroundModeState] = useState<VisualizerBackgroundMode>(
         readBackgroundMode,
     );
+    const [playMode, setPlayModeState] = useState<TvPlayMode>(readPlayMode);
     const queueRef = useRef<SongResult[]>([]);
     const indexRef = useRef(-1);
     const tvSongRef = useRef<SongResult | null>(null);
+    const playModeRef = useRef<TvPlayMode>(playMode);
     const personalFmRef = useRef<PersonalFmLaunch | null>(null);
     const fmOwnerRef = useRef({ providerId: activeProviderId, userId });
     const fmGenerationRef = useRef(0);
@@ -290,6 +309,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
 
     const next = useCallback(() => {
         const songs = queueRef.current;
+        if (personalFmRef.current === null && playModeRef.current === 'shuffle' && songs.length > 1) {
+            startPlayback(songs, pickShuffleIndex(songs.length, indexRef.current));
+            return;
+        }
         const step = nextTvQueueStep(
             songs.length,
             indexRef.current,
@@ -299,6 +322,20 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         else if (step.type === 'fetch-personal-fm') void extendPersonalFm(true);
     }, [extendPersonalFm, startPlayback]);
 
+    const handleEnded = useCallback(() => {
+        if (personalFmRef.current === null && playModeRef.current === 'single' && queueRef.current.length > 0) {
+            fmWaitingIndexRef.current = null;
+            if (hasSource) {
+                seekTransportTo(0);
+                void resume();
+            } else {
+                startPlayback(queueRef.current, indexRef.current);
+            }
+            return;
+        }
+        next();
+    }, [hasSource, next, resume, seekTransportTo, startPlayback]);
+
     const previous = useCallback(() => {
         const position = transport.currentTime.get();
         if (position > 3) {
@@ -307,6 +344,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
             return;
         }
         const songs = queueRef.current;
+        if (personalFmRef.current === null && playModeRef.current === 'shuffle' && songs.length > 1) {
+            startPlayback(songs, pickShuffleIndex(songs.length, indexRef.current));
+            return;
+        }
         const step = previousTvQueueStep(
             songs.length,
             indexRef.current,
@@ -317,6 +358,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
 
     const skipPrevious = useCallback(() => {
         const songs = queueRef.current;
+        if (personalFmRef.current === null && playModeRef.current === 'shuffle' && songs.length > 1) {
+            startPlayback(songs, pickShuffleIndex(songs.length, indexRef.current));
+            return;
+        }
         const step = previousTvQueueStep(
             songs.length,
             indexRef.current,
@@ -324,6 +369,16 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         );
         if (step.type === 'play') startPlayback(songs, step.index);
     }, [startPlayback]);
+
+    const cyclePlayMode = useCallback(() => {
+        const current = playModeRef.current;
+        const nextMode = TV_PLAY_MODES[(TV_PLAY_MODES.indexOf(current) + 1) % TV_PLAY_MODES.length];
+        playModeRef.current = nextMode;
+        setPlayModeState(nextMode);
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(TV_PLAY_MODE_STORAGE_KEY, nextMode);
+        }
+    }, []);
 
     const seekBy = useCallback((deltaSeconds: number) => {
         fmWaitingIndexRef.current = null;
@@ -437,6 +492,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         isLyricsLoading,
         visualizerMode,
         backgroundMode,
+        playMode,
         playQueue,
         playPersonalFm,
         playQueueItem,
@@ -444,8 +500,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         resumeCurrent,
         pause,
         next,
+        handleEnded,
         previous,
         skipPrevious,
+        cyclePlayMode,
         seekBy,
         seekTo,
         setVisualizerMode,

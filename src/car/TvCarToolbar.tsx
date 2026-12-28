@@ -1,10 +1,14 @@
 // src/car/TvCarToolbar.tsx
 
+import { useRef } from 'react';
 import {
     Heart,
     Music2,
     Pause,
     Play,
+    Repeat,
+    Repeat1,
+    Shuffle,
     SkipBack,
     SkipForward,
 } from 'lucide-react';
@@ -14,6 +18,7 @@ import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
 import { useTvSongLike } from '../tv/hooks/useTvSongLike';
 import { CarSeekBar } from './CarSeekBar';
+import { captureCarPlayerOrigin } from './carMotion';
 
 export const TvCarToolbar = ({
     player,
@@ -29,11 +34,17 @@ export const TvCarToolbar = ({
     onLikeChanged: Parameters<typeof useTvSongLike>[1];
 }) => {
     const { t } = useTranslation();
+    const artRef = useRef<HTMLSpanElement>(null);
     const song = player.currentSong;
     const like = useTvSongLike(song, onLikeChanged);
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
     const isPlaying = player.status === 'playing';
     const transportLabel = isPlaying ? t('tv.player.pause') : t('tv.player.play');
+    const playModeLabel = player.playMode === 'single'
+        ? t('tv.player.playModeSingle')
+        : player.playMode === 'shuffle'
+            ? t('tv.player.playModeShuffle')
+            : t('tv.player.playModeList');
     const detail = player.status === 'loading' ? t('tv.car.preparing')
         : player.status === 'error' ? t('tv.player.playbackFailed')
             : song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong');
@@ -56,9 +67,12 @@ export const TvCarToolbar = ({
                 className="tv-car-now-playing"
                 data-tv-focusable="true"
                 data-tv-focus-key="car-open-player"
-                onClick={onOpenPlayer}
+                onClick={() => {
+                    captureCarPlayerOrigin(artRef.current);
+                    onOpenPlayer();
+                }}
             >
-                <span className="tv-car-art" aria-hidden="true">
+                <span ref={artRef} className="tv-car-art" aria-hidden="true">
                     {coverUrl ? <img src={coverUrl} alt="" decoding="async" /> : <Music2 size={48} />}
                 </span>
                 <span className="car-song-copy">
@@ -101,13 +115,30 @@ export const TvCarToolbar = ({
                 </button>
             </div>
             {song && (
-                <button type="button" className="car-favorite" data-tv-focusable="true" data-tv-focus-key="car-like"
-                    aria-label={like.disabledReason || t(like.isLiked ? 'player.unlike' : 'player.like')}
-                    aria-pressed={like.isLiked} aria-busy={like.pending} disabled={like.disabled} onClick={like.toggle}>
-                    <Heart size={26} fill={like.isLiked ? 'currentColor' : 'none'} />
-                </button>
+                <div className="car-song-actions">
+                    <button
+                        type="button"
+                        className={`car-play-mode${player.playMode !== 'list' ? ' is-active' : ''}`}
+                        data-tv-focusable="true"
+                        data-tv-focus-key="car-play-mode"
+                        aria-label={playModeLabel}
+                        title={playModeLabel}
+                        onClick={player.cyclePlayMode}
+                    >
+                        {player.playMode === 'single'
+                            ? <Repeat1 size={24} />
+                            : player.playMode === 'shuffle'
+                                ? <Shuffle size={24} />
+                                : <Repeat size={24} />}
+                    </button>
+                    <button type="button" className="car-favorite" data-tv-focusable="true" data-tv-focus-key="car-like"
+                        aria-label={like.disabledReason || t(like.isLiked ? 'player.unlike' : 'player.like')}
+                        aria-pressed={like.isLiked} aria-busy={like.pending} disabled={like.disabled} onClick={like.toggle}>
+                        <Heart size={26} fill={like.isLiked ? 'currentColor' : 'none'} />
+                    </button>
+                </div>
             )}
-            <CarSeekBar player={player} />
+            <CarSeekBar player={player} showTimes />
         </section>
     );
 };

@@ -67,6 +67,7 @@ export const TvControlDock = ({
     onOpenEffects,
     onSeekingChange,
     car = false,
+    photonWave = false,
     blocked = false,
     onPrevious = player.previous,
 }: {
@@ -77,6 +78,7 @@ export const TvControlDock = ({
     onOpenEffects?: () => void;
     onSeekingChange?: (seeking: boolean) => void;
     car?: boolean;
+    photonWave?: boolean;
     blocked?: boolean;
     onPrevious?: () => void;
 }) => {
@@ -108,7 +110,13 @@ export const TvControlDock = ({
     return (
         <section id="tv-layer-controls" data-tv-layer="controls" className="tv-control-dock">
             {car ? (
-                <CarSeekBar player={player} onSeekingChange={onSeekingChange} blocked={blocked} showTimes />
+                <CarSeekBar
+                    player={player}
+                    onSeekingChange={onSeekingChange}
+                    blocked={blocked}
+                    photonWave={photonWave}
+                    showTimes
+                />
             ) : (
                 <TvProgress player={player} constrained={constrained} />
             )}
