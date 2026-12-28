@@ -49,6 +49,7 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
     [THEME_DARK_KEY]: 'options.importFieldThemeDark',
     [ACTIVATE_CUSTOM_THEME_KEY]: 'options.importFieldActivateCustomTheme',
     followSystemTheme: 'options.followSystemTheme',
+    carPlayerTheme: 'tv.carThemes.title',
     visualizerMode: 'options.visualizerMode',
     visualizerOpacity: 'options.visualizerOpacity',
     smartBeat: 'options.smartBeat',
@@ -288,6 +289,7 @@ const ImportConfirmDialog: React.FC<ImportConfirmDialogProps> = ({
                 </span>
             );
         }
+        if (key === 'carPlayerTheme' && typeof value === 'string') return t(`tv.carThemes.${value}`);
         if (key === 'visualizerMode' && typeof value === 'string' && hasVisualizerMode(value)) {
             return <span className={cls}>{getVisualizerModeLabel(value, k => t(k))}</span>;
         }

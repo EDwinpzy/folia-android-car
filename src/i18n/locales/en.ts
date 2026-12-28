@@ -211,6 +211,17 @@ export default {
       "trackCount_one": "{{count}} track",
       "trackCount_other": "{{count}} tracks"
     },
+    "carThemes": {
+      "title": "Playback themes",
+      "focus": "Soft focus",
+      "coast": "Coastal dusk",
+      "obsidian": "Obsidian",
+      "glacier": "Glacier",
+      "blueWave": "Blue wave",
+      "deepSea": "Deep sea",
+      "copper": "Copper spectrum",
+      "tealSpectrum": "Teal spectrum"
+    },
     "car": {
       "brand": "Folia Music",
       "title": "Car mode",
