@@ -105,16 +105,18 @@ export const TvSearchOverlay = ({
                             data-tv-remote-input="true"
                         />
                     </label>
-                    <button
-                        type="button"
-                        className="tv-search-submit"
-                        data-tv-focusable="true"
-                        data-tv-focus-key="search-submit"
-                        onClick={submitSearch}
-                    >
-                        <Search size={18} />
-                        {t('tv.search.action')}
-                    </button>
+                    {!car && (
+                        <button
+                            type="button"
+                            className="tv-search-submit"
+                            data-tv-focusable="true"
+                            data-tv-focus-key="search-submit"
+                            onClick={submitSearch}
+                        >
+                            <Search size={18} />
+                            {t('tv.search.action')}
+                        </button>
+                    )}
                 </div>
 
                 <div className="tv-search-body">
