@@ -61,4 +61,18 @@ public class FoliaAppUpdaterPolicyTest {
         assertFalse(FoliaAppUpdaterPolicy.isCarApkAsset("folia-debug.apk"));
         assertFalse(FoliaAppUpdaterPolicy.isCarApkAsset("../Folia-Car-evil.apk"));
     }
+
+    @Test
+    public void atomParserExtractsOnlyValidCarReleaseEntriesWithoutXmlParser() {
+        String xml = "<feed><title>feed</title><entry><id>tag:github.com,2008:Repository/1/v0.7.27-android.459</id>"
+            + "<link rel=\"alternate\" type=\"text/html\" href=\"https://github.com/EDwinpzy/folia-android-car/releases/tag/v0.7.27-android.459\"/>"
+            + "<content type=\"html\">&lt;p&gt;New build&lt;/p&gt;</content></entry>"
+            + "<entry><link href=\"https://github.com/EDwinpzy/folia-android-car/releases/tag/limo\"/></entry>"
+            + "<entry><link href=\"https://github.com/EDwinpzy/folia-android-car/releases/tag/v0.7.26-android.450\"/></entry></feed>";
+        java.util.List<FoliaAppUpdaterPolicy.AtomRelease> releases = FoliaAppUpdaterPolicy.parseAtomReleases(xml);
+        assertEquals(2, releases.size());
+        assertEquals("v0.7.27-android.459", releases.get(0).tag);
+        assertEquals("<p>New build</p>", releases.get(0).notes);
+        assertEquals("v0.7.26-android.450", releases.get(1).tag);
+    }
 }

@@ -21,13 +21,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
-
-import javax.xml.parsers.DocumentBuilderFactory;
-import java.io.StringReader;
-import org.xml.sax.InputSource;
+import java.util.List;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -341,24 +335,12 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             if (!response.isSuccessful()) throw new IOException("GitHub HTTP " + response.code());
             ResponseBody body = response.body();
             if (body == null) throw new IOException("GitHub 返回空响应");
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            // Atom feeds carry plain release text; disallow external entities defensively.
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-            Document doc = factory.newDocumentBuilder().parse(new InputSource(new StringReader(body.string())));
-            NodeList entries = doc.getElementsByTagName("entry");
+            List<FoliaAppUpdaterPolicy.AtomRelease> entries = FoliaAppUpdaterPolicy.parseAtomReleases(body.string());
             Candidate best = null;
             String snoozed = prefs().getString(KEY_SNOOZE_TAG, "");
-            for (int i = 0; i < entries.getLength(); i++) {
-                Element entry = (Element) entries.item(i);
-                String link = "";
-                NodeList links = entry.getElementsByTagName("link");
-                for (int l = 0; l < links.getLength(); l++) {
-                    Element linkEl = (Element) links.item(l);
-                    if ("alternate".equals(linkEl.getAttribute("rel"))) link = linkEl.getAttribute("href");
-                }
-                String tag = link.substring(link.lastIndexOf('/') + 1);
-                FoliaAppUpdaterPolicy.Version version = FoliaAppUpdaterPolicy.parseTag(tag);
-                if (version == null) continue;
+            for (FoliaAppUpdaterPolicy.AtomRelease entry : entries) {
+                String tag = entry.tag;
+                FoliaAppUpdaterPolicy.Version version = entry.version;
                 if (tag.equals(snoozed)) continue;
                 if (best != null && version.compareTo(best.version) <= 0) continue;
                 String versionName = tag.startsWith("v") ? tag.substring(1) : tag;
@@ -366,8 +348,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 if (!FoliaAppUpdaterPolicy.isTrustedDownloadUrl(url)) continue;
                 String shaSidecar = fetchReleaseSha256(FoliaAppUpdaterPolicy.shaSidecarUrl(tag, versionName));
                 if (shaSidecar.isEmpty()) continue;
-                NodeList contents = entry.getElementsByTagName("content");
-                String notes = contents.getLength() > 0 ? ((Element) contents.item(0)).getTextContent() : "";
+                String notes = entry.notes;
                 Candidate item = new Candidate();
                 item.tag = tag;
                 item.versionName = versionName;
