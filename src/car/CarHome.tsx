@@ -56,7 +56,7 @@ export const CarHome = ({
     const { t } = useTranslation();
     const { section, limit } = view;
     const openAccountSettings = () => onViewChange({ section: 'settings', limit: CAR_HOME_ROW_SIZE });
-    const { busy, needsAllFilesAccess, scanDeviceMusic, scanAllFilesMusic } =
+    const { busy, needsAllFilesAccess, scanAllFilesMusic } =
         useCarLibraryActions(library.refreshLocalSongs);
     const lastAutoSection = useRef<string | null>(null);
     useEffect(() => {
@@ -66,8 +66,8 @@ export const CarHome = ({
         }
         if (lastAutoSection.current === 'local') return;
         lastAutoSection.current = 'local';
-        void scanDeviceMusic();
-    }, [scanDeviceMusic, section]);
+        void scanAllFilesMusic();
+    }, [scanAllFilesMusic, section]);
 
     const tracks = section === 'local' ? library.localSongs : library.likedSongs;
     const needsLogin = section === 'liked' && !account.isAuthenticated;
@@ -82,8 +82,8 @@ export const CarHome = ({
             : tracks.length ? t('tv.common.trackCount', { count: tracks.length }) : emptyLabel;
     const title = sections.find(item => item.id === section) ?? sections[0];
     const SectionIcon = title.icon;
-    const showPlayAll = (section === 'liked' || section === 'local') && tracks.length > 0;
-    const showInlineActions = showPlayAll || section === 'local';
+    const showPlayAll = section === 'liked' && tracks.length > 0;
+    const showInlineActions = showPlayAll;
 
     return (
         <div id="tv-layer-home" data-tv-layer="home" className="tv-page car-cockpit" hidden={hidden} inert={inert || hidden || undefined}>
@@ -139,22 +139,6 @@ export const CarHome = ({
                                         <Play size={18} fill="currentColor" />{t('tv.collection.playAll')}
                                     </button>
                                 )}
-                                {section === 'local' && (
-                                    <>
-                                        {tracks.length > 0 && (
-                                            <button type="button" className="car-secondary-action" data-tv-focusable="true"
-                                                aria-label={t('tv.car.rescan')} data-tv-focus-key="car-rescan-local" aria-busy={scanning} disabled={scanning}
-                                                onClick={() => void scanDeviceMusic()}>
-                                                <RefreshCw size={18} />{t('tv.car.rescan')}
-                                            </button>
-                                        )}
-                                        <button type="button" className="car-secondary-action" data-tv-focusable="true"
-                                            aria-label={t('tv.car.scanAllFiles')} data-tv-focus-key="car-scan-all-files" aria-busy={scanning} disabled={scanning}
-                                            onClick={() => void scanAllFilesMusic()}>
-                                            {t('tv.car.scanAllFiles')}
-                                        </button>
-                                    </>
-                                )}
                             </div>
                         )}
                         {tracks.length === 0 && (
@@ -164,7 +148,7 @@ export const CarHome = ({
                                 {!loading && !scanning && (
                                     <button type="button" className="car-primary-pill" data-tv-focusable="true"
                                         data-tv-focus-key="car-empty-action"
-                                        onClick={section === 'local' ? () => void scanDeviceMusic()
+                                        onClick={section === 'local' ? () => void scanAllFilesMusic()
                                             : needsLogin ? openAccountSettings : onOpenSearch}>
                                         {section === 'local' && <RefreshCw />}
                                         {section === 'local' ? t('tv.car.rescan') : needsLogin ? t('options.settingsWindowName') : t('tv.search.action')}
