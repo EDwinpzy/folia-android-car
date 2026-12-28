@@ -13,7 +13,8 @@ final class FoliaAppUpdaterPolicy {
     static final String RELEASES_API =
         "https://api.github.com/repos/" + OWNER + "/" + REPO + "/releases?per_page=20";
     private static final String RELEASE_DOWNLOAD_PREFIX = "/" + OWNER + "/" + REPO + "/releases/download/";
-    private static final Pattern TAG_PATTERN = Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)(?:-android\\.(\\d+))?$");
+    // Car releases carry an -android.N build tag; plain vA.B.C tags belong to desktop releases.
+    private static final Pattern TAG_PATTERN = Pattern.compile("^v?(\\d+)\\.(\\d+)\\.(\\d+)-android\\.(\\d+)$");
     private static final Pattern APK_NAME_PATTERN = Pattern.compile("^Folia-Car-[^/\\\\]+\\.apk$");
 
     static final class Version {
@@ -46,6 +47,7 @@ final class FoliaAppUpdaterPolicy {
         Matcher matcher = TAG_PATTERN.matcher(tag.trim());
         if (!matcher.matches()) return null;
         try {
+            if (matcher.group(4) == null) return null;
             return new Version(
                 Integer.parseInt(matcher.group(1)),
                 Integer.parseInt(matcher.group(2)),

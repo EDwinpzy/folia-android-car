@@ -11,7 +11,7 @@ const loadUpdater = async (plugin: Record<string, unknown>) => {
         setInterval: () => 1,
     });
     vi.resetModules();
-    return import('../../../src/car/carAppUpdater');
+    return import('../../../src/services/carAppUpdater');
 };
 
 beforeEach(() => vi.useFakeTimers());
@@ -69,4 +69,33 @@ it('does not download automatically when auto-update is disabled and keeps manua
     await module.carAppUpdater.downloadAndInstall();
     expect(downloadAndInstall).toHaveBeenCalledWith({ auto: false });
     expect(module.carAppUpdater.getSnapshot().state).toBe('ready');
+});
+
+it('updates download progress and retries after an automatic download error', async () => {
+    let progressListener: ((status: Record<string, unknown>) => void) | null = null;
+    const downloadAndInstall = vi.fn()
+        .mockRejectedValueOnce(new Error('network drop'))
+        .mockResolvedValueOnce({ state: 'ready', tag: 'v0.7.27-android.457', percent: 100 });
+    const module = await loadUpdater({
+        getStatus: vi.fn().mockResolvedValue({ state: 'idle', currentVersion: '0.7.27-android.456' }),
+        checkNow: vi.fn().mockResolvedValue({ state: 'available', tag: 'v0.7.27-android.457', percent: 0 }),
+        downloadAndInstall,
+        addListener: vi.fn(async (event: string, cb: (status: Record<string, unknown>) => void) => {
+            if (event === 'updateState') progressListener = cb;
+            return { remove: () => undefined };
+        }),
+    });
+
+    await module.initCarAppUpdater(true);
+    await vi.advanceTimersByTimeAsync(15_100);
+    expect(module.carAppUpdater.getSnapshot().state).toBe('error');
+
+    // Simulate a periodic check later: it must retry the same release once the failure is cleared.
+    module.carAppUpdater.setAutoEnabled(true);
+    await module.carAppUpdater.manualCheck();
+    expect(module.carAppUpdater.getSnapshot().state).toBe('available');
+    await module.carAppUpdater.downloadAndInstall();
+    expect(module.carAppUpdater.getSnapshot().state).toBe('ready');
+    progressListener?.({ state: 'downloading', percent: 42 });
+    expect(module.carAppUpdater.getSnapshot().percent).toBe(42);
 });

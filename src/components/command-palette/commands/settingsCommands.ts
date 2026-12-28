@@ -18,7 +18,7 @@ import { librarySuitePickerSurface } from '../surfaces/librarySuitePickerSurface
 import { libraryWallLookCommands } from './libraryWallLookCommands';
 import { openCurrentPagePonder } from '../../../services/ponder/pagePonderTarget';
 import { copyText } from '../../../utils/system/clipboard';
-import { carAppUpdater } from '../../../car/carAppUpdater';
+import { carAppUpdater } from '../../../services/carAppUpdater';
 import { useCarUpdateSettingsStore } from '../../../stores/useCarUpdateSettingsStore';
 
 const isCarUpdaterAvailable = (context?: CommandPaletteContext): boolean => {

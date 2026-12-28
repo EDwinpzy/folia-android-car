@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { Download, RefreshCw, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCarUpdateSettingsStore } from '../stores/useCarUpdateSettingsStore';
-import { carAppUpdater } from './carAppUpdater';
+import { carAppUpdater } from '../services/carAppUpdater';
 
 export const CarOnlineUpdate = () => {
     const { t } = useTranslation();
@@ -95,6 +95,18 @@ export const CarOnlineUpdate = () => {
                     >
                         <Download size={17} />
                         <span>{t('tv.car.downloadUpdate')}</span>
+                    </button>
+                )}
+                {snapshot.state === 'permission-required' && (
+                    <button
+                        type="button"
+                        className="car-update-action is-primary"
+                        data-tv-focusable="true"
+                        data-tv-focus-key="settings-install-update"
+                        onClick={() => void carAppUpdater.openInstaller()}
+                    >
+                        <RotateCcw size={17} />
+                        <span>{t('tv.car.installUpdate')}</span>
                     </button>
                 )}
             </div>

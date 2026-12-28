@@ -83,15 +83,38 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     private volatile int percent = 0;
     private volatile String errorMessage = "";
     private volatile boolean awaitingInstallPermission = false;
+    private volatile boolean destroyed = false;
+    private volatile boolean activityStarted = false;
 
     @Override
     public void load() {
         super.load();
-        restoreVerifiedFile();
+        activityStarted = true;
+        // Hashing the APK on the main thread can stall cold start; verify asynchronously.
+        executor.execute(this::restoreVerifiedFile);
+    }
+
+    @Override
+    protected void handleOnStart() {
+        super.handleOnStart();
+        activityStarted = true;
+        String pendingTag = prefs().getString("verified_tag", "");
+        if ("ready".equals(state) && !pendingTag.isEmpty()
+            && !pendingTag.equals(prefs().getString("last_prompted_tag", ""))) {
+            prefs().edit().putString("last_prompted_tag", pendingTag).apply();
+            launchInstallerInternal();
+        }
+    }
+
+    @Override
+    protected void handleOnStop() {
+        activityStarted = false;
+        super.handleOnStop();
     }
 
     @Override
     protected void handleOnDestroy() {
+        destroyed = true;
         executor.shutdownNow();
         super.handleOnDestroy();
     }
@@ -143,6 +166,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 emitStatus();
                 call.resolve(buildStatus());
             } catch (Exception error) {
+                if (destroyed) return;
                 String message = error.getMessage() == null ? "Update check failed" : error.getMessage();
                 Log.w(TAG, "update check failed", error);
                 setState("error", 0, message);
@@ -180,14 +204,22 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 }
                 setState("ready", 100, "");
                 emitStatus();
-                boolean shouldPrompt = !automatic
-                    || !requested.tag.equals(prefs().getString("last_prompted_tag", ""));
-                if (shouldPrompt) {
+                if (automatic) {
+                    // Automatic updates only prompt once per release, and only once back in foreground.
+                    if (!requested.tag.equals(prefs().getString("last_prompted_tag", ""))) {
+                        if (activityStarted && !destroyed) {
+                            prefs().edit().putString("last_prompted_tag", requested.tag).apply();
+                            launchInstallerInternal();
+                        }
+                    }
+                } else if (!destroyed) {
+                    // Explicit user tap always prompts; mark only after launching.
                     prefs().edit().putString("last_prompted_tag", requested.tag).apply();
                     launchInstallerInternal();
                 }
                 call.resolve(buildStatus());
             } catch (Exception error) {
+                if (destroyed) return;
                 String message = error.getMessage() == null ? "Download failed" : error.getMessage();
                 Log.w(TAG, "download/install failed", error);
                 setState("error", 0, message);
@@ -290,7 +322,8 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 String tag = release.optString("tag_name", "");
                 FoliaAppUpdaterPolicy.Version version = FoliaAppUpdaterPolicy.parseTag(tag);
                 if (version == null) continue;
-                if (!tag.equals(snoozed) && best != null && version.compareTo(best.version) <= 0) continue;
+                if (tag.equals(snoozed)) continue;
+                if (best != null && version.compareTo(best.version) <= 0) continue;
                 JSONArray assets = release.optJSONArray("assets");
                 if (assets == null) continue;
                 for (int a = 0; a < assets.length(); a++) {
@@ -301,7 +334,8 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                     String sha256 = FoliaAppUpdaterPolicy.parseSha256Digest(asset.optString("digest", ""));
                     String url = asset.optString("browser_download_url", "");
                     long size = asset.optLong("size", 0L);
-                    if (sha256 == null || size <= 0 || !FoliaAppUpdaterPolicy.isTrustedDownloadUrl(url)) continue;
+                    if (size <= 0 || !FoliaAppUpdaterPolicy.isTrustedDownloadUrl(url)) continue;
+                    if (sha256 == null) sha256 = "";
                     Candidate item = new Candidate();
                     item.tag = tag;
                     item.versionName = tag.startsWith("v") ? tag.substring(1) : tag;
@@ -378,12 +412,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                         lastEmit = now;
                         int value = total > 0 ? (int) Math.min(99L, (done * 100L) / total) : 0;
                         percent = value;
-                        JSObject progress = new JSObject();
-                        progress.put("state", "downloading");
-                        progress.put("percent", value);
-                        progress.put("bytesDone", done);
-                        progress.put("bytesTotal", total);
-                        notifyListeners("updateProgress", progress);
+                        emitStatus();
                     }
                 }
             }
@@ -402,7 +431,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         if (!file.isFile() || file.length() != target.bytes) {
             throw new IOException("安装包大小不匹配");
         }
-        if (!sha256(file).equalsIgnoreCase(target.sha256)) {
+        if (!target.sha256.isEmpty() && !sha256(file).equalsIgnoreCase(target.sha256)) {
             throw new IOException("安装包 SHA-256 校验失败");
         }
         PackageManager pm = getContext().getPackageManager();
@@ -475,22 +504,32 @@ public class FoliaAppUpdaterPlugin extends Plugin {
 
     private boolean restoreVerifiedFile() {
         String tag = prefs().getString("verified_tag", "");
-        String sha256 = prefs().getString("verified_sha256", "");
+        final String sha256 = prefs().getString("verified_sha256", "");
         long bytes = prefs().getLong("verified_bytes", 0L);
-        if (tag.isEmpty() || sha256.isEmpty() || bytes <= 0) return false;
+        if (tag.isEmpty() || bytes <= 0) return false;
         File file = new File(new File(getContext().getCacheDir(), "updates"), tag + ".apk");
         try {
-            if (!file.isFile() || file.length() != bytes || !sha256.equalsIgnoreCase(sha256(file))) return false;
+            if (!file.isFile() || file.length() != bytes
+                || (!sha256.isEmpty() && !sha256.equalsIgnoreCase(sha256(file)))) return false;
             FoliaAppUpdaterPolicy.Version version = FoliaAppUpdaterPolicy.parseTag(tag);
         Candidate restored = new Candidate();
         restored.version = version;
+            restored.sha256 = sha256;
+            restored.bytes = bytes;
+            restored.tag = tag;
+            restored.assetName = file.getName();
         if (version == null || !isNewerThanInstalled(restored)) {
                 //noinspection ResultOfMethodCallIgnored
                 file.delete();
                 return false;
             }
+            verifyApk(file, restored);
+            candidate = restored;
             verifiedFile = file;
-            if (state.equals("idle")) setState("ready", 100, "");
+            if (state.equals("idle") || state.equals("up-to-date")) {
+                setState("ready", 100, "");
+                emitStatus();
+            }
             return true;
         } catch (Exception error) {
             Log.w(TAG, "cached update invalid", error);

@@ -13,7 +13,7 @@ public class FoliaAppUpdaterPolicyTest {
     public void carReleaseTagsCompareByMajorMinorPatchAndAndroidBuild() {
         FoliaAppUpdaterPolicy.Version a = FoliaAppUpdaterPolicy.parseTag("v0.7.27-android.456");
         FoliaAppUpdaterPolicy.Version b = FoliaAppUpdaterPolicy.parseTag("v0.7.27-android.457");
-        FoliaAppUpdaterPolicy.Version plain = FoliaAppUpdaterPolicy.parseTag("v0.7.28");
+        FoliaAppUpdaterPolicy.Version plain = FoliaAppUpdaterPolicy.parseTag("v0.7.28-android.1");
         assertEquals(0, a.compareTo(a));
         assertTrue(b.compareTo(a) > 0);
         assertTrue(plain.compareTo(b) > 0);
@@ -25,6 +25,7 @@ public class FoliaAppUpdaterPolicyTest {
     public void nightlyDesktopAndMalformedTagsAreIgnored() {
         assertNull(FoliaAppUpdaterPolicy.parseTag("limo"));
         assertNull(FoliaAppUpdaterPolicy.parseTag("v0.7.27-beta.1798448355"));
+        assertNull(FoliaAppUpdaterPolicy.parseTag("v0.8.0"));
         assertNull(FoliaAppUpdaterPolicy.parseTag("models-v1"));
         assertNull(FoliaAppUpdaterPolicy.parseTag(null));
         assertNull(FoliaAppUpdaterPolicy.parseTag("v999999999999999999999.1.1"));

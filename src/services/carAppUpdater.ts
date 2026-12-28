@@ -101,6 +101,7 @@ const emit = (partial: Partial<CarUpdateStatus>) => {
     const merged = { ...snapshot, ...parseStatus(partial) };
     snapshot = {
         ...merged,
+        supported: partial.state === 'unsupported' ? false : merged.supported,
         busy: merged.state === 'checking' || merged.state === 'downloading' || merged.state === 'installing',
     };
     for (const listener of listeners) listener();
@@ -134,8 +135,11 @@ const runCheck = async (manual: boolean, allowAutoInstall: boolean): Promise<Car
         emit(result);
         if (allowAutoInstall && result.skipped !== true && snapshot.state === 'available'
             && snapshot.tag && snapshot.tag !== autoTriggeredForTag) {
-            autoTriggeredForTag = snapshot.tag;
-            void runDownload(true);
+            const tagAtStart = snapshot.tag;
+            autoTriggeredForTag = tagAtStart;
+            void runDownload(true).then(downloaded => {
+                if (downloaded.state === 'error' && snapshot.tag === tagAtStart) autoTriggeredForTag = '';
+            });
         }
     } catch (error) {
         emit({ state: 'error', error: error instanceof Error ? error.message : String(error) });
@@ -188,7 +192,10 @@ export const carAppUpdater = {
         return () => { listeners.delete(listener); };
     },
     setAutoEnabled: (enabled: boolean) => void initCarAppUpdater(enabled),
-    manualCheck: () => runCheck(true, false),
+    manualCheck: () => {
+        if (snapshot.state === 'error') autoTriggeredForTag = '';
+        return runCheck(true, false);
+    },
     downloadAndInstall: () => runDownload(false),
     openInstaller: async () => {
         const plugin = getNativePlugin();
