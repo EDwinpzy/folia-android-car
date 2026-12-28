@@ -255,6 +255,7 @@ export default {
             localScanDirsAdd: '添加',
             localScanDirsSaved: '已保存扫描目录，切换回「本地」时自动生效',
       onlineUpdate: '在线更新',
+      autoUpdateShort: '自动更新',
       autoUpdate: '自动检查并下载更新',
       currentVersion: '当前版本 {{version}}',
       updateAutoDesc: '通过 GitHub 自动检查更新；下载并校验后需确认系统安装提示',

@@ -319,6 +319,7 @@
 }
 .tv-app.is-car .car-settings-icon.is-green { background: #30d158; }
 .tv-app.is-car .car-settings-icon.is-amber { background: #ff9f0a; }
+.tv-app.is-car .car-settings-icon.is-purple { background: #bf5af2; }
 
 .tv-app.is-car .car-settings-dirs {
     display: flex;

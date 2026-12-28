@@ -180,7 +180,7 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                 </button>
                 <CarOnlineUpdate />
             </div>
-            <p className="car-settings-footnote" role="status">{t(notice || 'tv.car.defaultHint')}</p>
+            {notice && <p className="car-settings-footnote" role="status">{t(notice)}</p>}
         </section>
     );
 };

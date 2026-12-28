@@ -302,10 +302,6 @@ export const CarPlayer = ({
                     onClick={onBack} aria-label={t('ui.backToHome')}>
                     <ChevronLeft size={38} strokeWidth={2.9} />
                 </button>
-                <div className="car-player-meta">
-                    <h1 className="car-player-title">{songName}</h1>
-                    <span className="car-theme-artist">{artist}</span>
-                </div>
             </div>
             <section className="car-theme-stage"
                 onPointerDown={startGesture} onPointerUp={finishGesture}
@@ -334,6 +330,10 @@ export const CarPlayer = ({
                     )}
                 </div>
                 <div ref={copyRef} className="car-theme-copy">
+                    <div className="car-player-meta">
+                        <h1 className="car-player-title">{songName}</h1>
+                        <span className="car-theme-artist">{artist}</span>
+                    </div>
                     {(status || like.notice) && <p className="car-theme-status" role="status">{status || like.notice?.text}</p>}
                     {lines?.length ? (
                         <div className={scrubLine ? 'car-lyrics-shell is-scrubbing' : 'car-lyrics-shell'}>

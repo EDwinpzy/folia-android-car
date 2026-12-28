@@ -64,12 +64,11 @@ describe('photon wave seek bar while paused', () => {
         vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({
             width: 800, height: 48, top: 0, left: 0, right: 800, bottom: 48, x: 0, y: 0, toJSON: () => ({}),
         });
-        const widthDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width')!;
-        const originalWidthSet = widthDescriptor.set;
-        if (!originalWidthSet) throw new Error('HTMLCanvasElement.width setter missing');
+        const widthDescriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+        if (!widthDescriptor?.set) throw new Error('HTMLCanvasElement.width setter missing');
         vi.spyOn(HTMLCanvasElement.prototype, 'width', 'set').mockImplementation(function (this: HTMLCanvasElement, value: number) {
             widthAssignments += 1;
-            originalWidthSet.call(this, value);
+            widthDescriptor.set?.apply(this, [value]);
         });
         container = document.createElement('div');
         document.body.appendChild(container);
