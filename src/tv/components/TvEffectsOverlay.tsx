@@ -13,7 +13,7 @@ import {
 } from '../../components/visualizer/backgrounds/registry';
 import { TvOverlayCloseButton } from './TvOverlayCloseButton';
 import { useRef } from 'react';
-import { useCarSheetPresentation } from '../../car/carMotion';
+import { useCarModalPresentation } from '../../car/carMotion';
 
 // src/tv/components/TvEffectsOverlay.tsx
 // Both effect families stay on one page and use the same D-pad geometry as the rest of TV.
@@ -34,7 +34,7 @@ export const TvEffectsOverlay = ({
 }) => {
     const { t } = useTranslation();
     const panelRef = useRef<HTMLDivElement>(null);
-    const sheetHandlers = useCarSheetPresentation(car, panelRef, onClose);
+    useCarModalPresentation(car, panelRef);
     const { url } = useVisualizerBackgroundConfig();
     const allowUrl = !car || url?.items?.some(item => item.id === url.selectedId && Boolean(item.url?.trim()));
     const activeMode = !allowUrl && backgroundMode === 'url' ? 'common' : backgroundMode;
@@ -47,10 +47,9 @@ export const TvEffectsOverlay = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="tv-effects-title"
-                {...sheetHandlers}
+                onClick={event => event.stopPropagation()}
             >
-                {car && <div className="car-sheet-grabber" aria-hidden="true"><span /></div>}
-                <header className="tv-overlay-header" style={car ? { touchAction: 'none' } : undefined}>
+                <header className="tv-overlay-header">
                     <div>
                         <span className="tv-overlay-icon"><Sparkles size={22} /></span>
                         <span>

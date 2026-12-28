@@ -10,7 +10,7 @@ import { LOGIN_CASE_TEXTS } from '../../components/login/window/loginCaseTexts';
 import type { TvAccountModel } from '../hooks/useTvAccount';
 import { TvOverlayCloseButton } from './TvOverlayCloseButton';
 import { dismissTvOverlayOnBackdrop } from './tvOverlayDismiss';
-import { useCarSheetPresentation } from '../../car/carMotion';
+import { useCarModalPresentation } from '../../car/carMotion';
 
 const errorMessage = (error: unknown): string => (
     error instanceof Error ? error.message : String(error)
@@ -33,7 +33,7 @@ export const TvLoginOverlay = ({
 }) => {
     const { t } = useTranslation();
     const panelRef = useRef<HTMLDivElement>(null);
-    const sheetHandlers = useCarSheetPresentation(car, panelRef, onClose);
+    useCarModalPresentation(car, panelRef);
     const compactProviderStrip = useMediaQuery('(max-width: 600px)');
     const [actionError, setActionError] = useState<string | null>(null);
     const session = account.login;
@@ -129,10 +129,9 @@ export const TvLoginOverlay = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="tv-login-title"
-                {...sheetHandlers}
+                onClick={event => event.stopPropagation()}
             >
-                {car && <div className="car-sheet-grabber" aria-hidden="true"><span /></div>}
-                <header className="tv-overlay-header" style={car ? { touchAction: 'none' } : undefined}>
+                <header className="tv-overlay-header">
                     <div>
                         <span className="tv-overlay-icon">
                             {session ? <QrCode size={22} /> : <UserRound size={22} />}

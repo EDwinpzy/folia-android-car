@@ -319,53 +319,65 @@
     visibility: hidden;
 }
 
-/* Apple Sheets: floating dark glass panels, grabber, symmetric spring entrance */
+/* Centered dark-glass car dialogs with themed specular accents. */
 .tv-app.is-car .tv-overlay {
-    align-items: flex-end;
+    display: grid;
+    place-items: center;
+    align-items: center;
     justify-content: center;
-    padding: 0 3.2vw 2.4vh;
-    background: rgba(0, 0, 0, 0.48);
-
+    padding: 3.2vh 3.2vw;
+    background: radial-gradient(ellipse at 50% 42%, rgba(10, 12, 18, 0.56), rgba(0, 0, 0, 0.74));
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     animation: none;
 }
 
 .tv-app.is-car .tv-overlay-panel.is-car-sheet,
 .tv-app.is-car .tv-overlay-panel {
+    position: relative;
     width: min(1140px, 100%);
-    max-height: 90vh;
+    max-height: 82vh;
     border-radius: 3vh;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(28, 29, 34, 0.94);
-    -webkit-backdrop-filter: blur(18px) saturate(145%);
-    backdrop-filter: blur(18px) saturate(145%);
+    border: 1px solid var(--car-edge, rgba(255, 255, 255, 0.14));
+    border-color: rgba(255, 82, 110, 0.32);
+    background: linear-gradient(160deg, rgba(34, 37, 46, 0.96), rgba(20, 22, 29, 0.97));
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(24px) saturate(150%);
     box-shadow:
-        0 32px 90px rgba(0, 0, 0, 0.6),
-        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        0 36px 100px rgba(0, 0, 0, 0.62),
+        0 0 0 1px rgba(255, 82, 110, 0.16),
+        0 0 64px rgba(255, 82, 110, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    border-color: color-mix(in srgb, var(--car-accent, var(--apple-accent)) 32%, var(--car-edge, rgba(255, 255, 255, 0.14)));
+    box-shadow:
+        0 36px 100px rgba(0, 0, 0, 0.62),
+        0 0 0 1px color-mix(in srgb, var(--car-accent, var(--apple-accent)) 16%, transparent),
+        0 0 64px color-mix(in srgb, var(--car-accent, var(--apple-accent)) 12%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
     animation: none;
 }
 
-.tv-app.is-car .car-sheet-grabber {
-    display: grid;
-    place-items: center;
-    padding: 1.1vh 0 0.2vh;
-    touch-action: none;
-    cursor: grab;
-}
-
-.tv-app.is-car .car-sheet-grabber span {
-    width: 5.2vh;
-    height: 5px;
-    min-width: 36px;
-    border-radius: 999px;
-    background: rgba(235, 235, 245, 0.28);
+.tv-app.is-car .tv-overlay-panel::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 8%;
+    left: 8%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 82, 110, 0.55), transparent);
+    background: linear-gradient(90deg, transparent, var(--car-accent, var(--apple-accent)), transparent);
+    opacity: 0.55;
+    pointer-events: none;
 }
 
 .tv-app.is-car .tv-overlay-header {
     min-height: 7.2vh;
     padding: 1vh 2vw 1.4vh;
     border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-    background: transparent;
-    touch-action: none;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--car-accent, var(--apple-accent)) 7%, transparent), transparent);
+    background: linear-gradient(180deg, rgba(255, 82, 110, 0.07), transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--car-accent, var(--apple-accent)) 7%, transparent), transparent);
+    touch-action: auto;
 }
 
 .tv-app.is-car .tv-overlay-header > div {
@@ -384,15 +396,15 @@
     overflow-wrap: anywhere;
 }
 
-.tv-app.is-car .tv-overlay-icon {
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-icon {
     width: 5.4vh;
     height: 5.4vh;
     min-width: 38px;
     min-height: 38px;
     border: 0;
     border-radius: 1.4vh;
-    background: rgba(255, 82, 110, 0.18);
-    color: #ff849b;
+    background: var(--tv-accent-soft);
+    color: var(--car-accent, var(--apple-accent));
 }
 
 .tv-app.is-car .tv-overlay-header h2 {
@@ -401,8 +413,8 @@
     letter-spacing: -0.022em;
 }
 
-.tv-app.is-car .tv-overlay-header > button,
-.tv-app.is-car .tv-overlay-close {
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-header > button,
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-close {
     width: var(--hit);
     height: var(--hit);
     flex: 0 0 var(--hit);
@@ -414,10 +426,19 @@
     color: var(--apple-secondary);
 }
 
-.tv-app.is-car .tv-overlay-header > button:hover,
-.tv-app.is-car .tv-overlay-close:hover {
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-header > button:hover,
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-close:hover {
     background: rgba(255, 255, 255, 0.15);
-    color: var(--apple-label);
+    color: var(--car-accent, var(--apple-accent));
+}
+
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-exit-option:hover {
+    border-color: color-mix(in srgb, var(--car-accent, var(--apple-accent)) 55%, transparent);
+    box-shadow: 0 0 24px color-mix(in srgb, var(--car-accent, var(--apple-accent)) 14%, transparent);
+    border-color: rgba(255, 82, 110, 0.55);
+    border-color: color-mix(in srgb, var(--car-accent, var(--apple-accent)) 55%, transparent);
+    box-shadow: 0 0 24px rgba(255, 82, 110, 0.14);
+    box-shadow: 0 0 24px color-mix(in srgb, var(--car-accent, var(--apple-accent)) 14%, transparent);
 }
 
 .tv-app.is-car .tv-overlay-list {
@@ -703,11 +724,15 @@
 
 .tv-app.is-car .tv-effects-option.is-selected {
     border-color: rgba(255, 82, 110, 0.65) !important;
+    border-color: color-mix(in srgb, var(--car-accent, var(--apple-accent)) 65%, transparent) !important;
     background: rgba(255, 82, 110, 0.18) !important;
+    background: color-mix(in srgb, var(--car-accent, var(--apple-accent)) 18%, transparent) !important;
+    box-shadow: 0 0 24px rgba(255, 82, 110, 0.14) !important;
+    box-shadow: 0 0 24px color-mix(in srgb, var(--car-accent, var(--apple-accent)) 14%, transparent) !important;
 }
 
 .tv-app.is-car .tv-effects-option.is-selected > svg:last-child {
-    color: #ff849b;
+    color: var(--car-accent, #ff849b);
 }
 
 .tv-app.is-car .tv-effects-glyph {

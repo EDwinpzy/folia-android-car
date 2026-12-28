@@ -299,8 +299,8 @@
 .tv-app.is-car .car-themed-player input:focus-visible { outline: 3px solid var(--car-accent); outline-offset: 2px; }
 .tv-app.is-car .car-themed-player[data-car-modal-blocked],
 .tv-app.is-car .car-themed-player[data-car-modal-blocked] * { pointer-events: none !important; }
-.tv-app.is-car .tv-effects-overlay[data-above-car-player] { bottom: var(--car-player-dock-height); overflow: hidden; }
-.tv-app.is-car .tv-effects-overlay[data-above-car-player] .is-car-sheet { max-height: 100%; }
+.tv-app.is-car .tv-effects-overlay[data-above-car-player] { overflow: auto; }
+.tv-app.is-car .tv-effects-overlay[data-above-car-player] .is-car-sheet { max-height: min(82vh, 100%); }
 .tv-app.is-car .car-preset-grid, .tv-app.is-car .car-color-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .car-color-heading { margin: 1em 0 .4em; }
 .car-color-grid [data-color="sand"] { --swatch: #efc5a1; }

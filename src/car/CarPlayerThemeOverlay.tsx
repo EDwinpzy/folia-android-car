@@ -4,13 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import { CAR_PLAYER_COLORS, CAR_PLAYER_PRESETS } from '../types/carPlayerLook';
 import { TvOverlayCloseButton } from '../tv/components/TvOverlayCloseButton';
-import { useCarSheetPresentation } from './carMotion';
+import { useCarModalPresentation } from './carMotion';
 
 // One choice switches the entire player preset.
 export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () => void; abovePlayer: boolean }) => {
     const { t } = useTranslation();
     const panelRef = useRef<HTMLDivElement>(null);
-    const sheetHandlers = useCarSheetPresentation(true, panelRef, onClose);
+    useCarModalPresentation(true, panelRef);
     const look = useCarPlayerSettingsStore(state => state.carPlayerLook);
     const selected = look.dock;
     const setLook = useCarPlayerSettingsStore(state => state.setCarPlayerLook);
@@ -19,9 +19,9 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
         <section id="tv-layer-effects" data-tv-layer="effects" className="tv-overlay tv-effects-overlay"
             data-above-car-player={abovePlayer || undefined}>
             <div ref={panelRef} className="tv-overlay-panel tv-effects-panel is-car-sheet"
-                role="dialog" aria-modal="true" aria-labelledby="tv-effects-title" {...sheetHandlers}>
-                <div className="car-sheet-grabber" aria-hidden="true"><span /></div>
-                <header className="tv-overlay-header" style={{ touchAction: 'none' }}>
+                role="dialog" aria-modal="true" aria-labelledby="tv-effects-title"
+                onClick={event => event.stopPropagation()}>
+                <header className="tv-overlay-header">
                     <div>
                         <span className="tv-overlay-icon"><Sparkles size={22} /></span>
                         <span><h2 id="tv-effects-title">{t('tv.carThemes.presets')}</h2></span>

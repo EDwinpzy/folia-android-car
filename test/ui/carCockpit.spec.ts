@@ -149,12 +149,20 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.clock.fastForward(8_000);
     await expect(play).toBeInViewport({ ratio: 1 });
     await expect(slider).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await keyTap('controls-effects');
     const themeOverlay = page.locator('[data-above-car-player]');
-    const overlayBox = await themeOverlay.boundingBox();
-    const dockBox = await page.locator('.tv-control-dock').boundingBox();
-    if (!overlayBox || !dockBox) throw new Error('Theme settings or playback dock is missing');
-    expect(overlayBox.y + overlayBox.height).toBeLessThanOrEqual(dockBox.y + 1);
+    await expect.poll(async () => {
+        const overlayBox = await themeOverlay.boundingBox();
+        const panelBox = await page.locator('[data-above-car-player] .tv-overlay-panel').boundingBox();
+        if (!overlayBox || !panelBox) return Infinity;
+        return Math.max(
+            Math.abs(overlayBox.x + overlayBox.width / 2 - 1920 / 2),
+            Math.abs(overlayBox.y + overlayBox.height / 2 - 1080 / 2),
+            Math.abs(panelBox.x + panelBox.width / 2 - 1920 / 2),
+            Math.abs(panelBox.y + panelBox.height / 2 - 1080 / 2),
+        );
+    }).toBeLessThanOrEqual(1);
     // Chromium 83 does not enforce inert.
     await page.locator('.car-themed-player').evaluate(el => el.removeAttribute('inert'));
     await expect(page.locator('[data-tv-focus-key="controls-queue"]')).toBeDisabled();
