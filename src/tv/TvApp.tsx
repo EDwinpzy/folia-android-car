@@ -757,7 +757,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     />
                 )}
                 {route.overlay === 'effects' && (isCar ? (
-                    <CarPlayerThemeOverlay onClose={goBack} />
+                    <CarPlayerThemeOverlay onClose={goBack} abovePlayer={route.page === 'player'} />
                 ) : (
                     <TvChunkLoadBoundary onChunkError={reportChunkFailure}>
                         <Suspense fallback={null}>

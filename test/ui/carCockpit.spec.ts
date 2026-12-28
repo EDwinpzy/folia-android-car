@@ -136,7 +136,16 @@ test('recent songs open the full player and return to the library', async ({ pag
             expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(47);
         }
     }
+    await page.clock.install();
+    await page.clock.fastForward(8_000);
+    await expect(play).toBeInViewport({ ratio: 1 });
+    await expect(slider).toBeInViewport({ ratio: 1 });
     await keyTap('controls-effects');
+    const themeOverlay = page.locator('[data-above-car-player]');
+    const overlayBox = await themeOverlay.boundingBox();
+    const dockBox = await page.locator('.tv-control-dock').boundingBox();
+    if (!overlayBox || !dockBox) throw new Error('Theme settings or playback dock is missing');
+    expect(overlayBox.y + overlayBox.height).toBeLessThanOrEqual(dockBox.y + 1);
     const themes = page.locator('.car-theme-grid button');
     await expect(themes).toHaveCount(8);
     await expect(page.locator('.tv-effects-grid.is-lyrics, .tv-effects-grid.is-backgrounds')).toHaveCount(0);

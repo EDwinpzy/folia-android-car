@@ -7,7 +7,7 @@ import { TvOverlayCloseButton } from '../tv/components/TvOverlayCloseButton';
 import { useCarSheetPresentation } from './carMotion';
 
 // The car theme sheet replaces the separate lyric and background pickers.
-export const CarPlayerThemeOverlay = ({ onClose }: { onClose: () => void }) => {
+export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () => void; abovePlayer: boolean }) => {
     const { t } = useTranslation();
     const panelRef = useRef<HTMLDivElement>(null);
     const sheetHandlers = useCarSheetPresentation(true, panelRef, onClose);
@@ -15,7 +15,8 @@ export const CarPlayerThemeOverlay = ({ onClose }: { onClose: () => void }) => {
     const setTheme = useCarPlayerSettingsStore(state => state.setCarPlayerTheme);
 
     return (
-        <section id="tv-layer-effects" data-tv-layer="effects" className="tv-overlay tv-effects-overlay">
+        <section id="tv-layer-effects" data-tv-layer="effects" className="tv-overlay tv-effects-overlay"
+            data-above-car-player={abovePlayer || undefined}>
             <div ref={panelRef} className="tv-overlay-panel tv-effects-panel is-car-sheet"
                 role="dialog" aria-modal="true" aria-labelledby="tv-effects-title" {...sheetHandlers}>
                 <div className="car-sheet-grabber" aria-hidden="true"><span /></div>
