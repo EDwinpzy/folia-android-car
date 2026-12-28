@@ -3,7 +3,6 @@
 import { CarSeekBar } from '../../car/CarSeekBar';
 import { motion, useMotionValueEvent, useTransform } from 'framer-motion';
 import {
-    ChevronLeft,
     Heart,
     ListMusic,
     Pause,
@@ -67,7 +66,6 @@ export const TvControlDock = ({
     onOpenQueue,
     onOpenEffects,
     onSeekingChange,
-    onCarBack,
     car = false,
     blocked = false,
     onPrevious = player.previous,
@@ -78,7 +76,6 @@ export const TvControlDock = ({
     onOpenQueue: () => void;
     onOpenEffects?: () => void;
     onSeekingChange?: (seeking: boolean) => void;
-    onCarBack?: () => void;
     car?: boolean;
     blocked?: boolean;
     onPrevious?: () => void;
@@ -177,13 +174,6 @@ export const TvControlDock = ({
                         >
                             <ListMusic size={21} />
                         </button>
-                        {onCarBack && (
-                            <button type="button" className="is-utility" data-tv-focusable="true"
-                                data-tv-focus-key="car-player-back" disabled={blocked}
-                                onClick={onCarBack} aria-label={t('ui.backToHome')}>
-                                <ChevronLeft size={21} />
-                            </button>
-                        )}
                         {onOpenEffects && (
                             <button
                                 type="button"

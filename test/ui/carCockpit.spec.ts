@@ -14,13 +14,22 @@ test('car library and transport stay reachable across head unit sizes', async ({
     await page.keyboard.press('ArrowUp');
     await expect(key('car-open-player')).toBeFocused({ timeout: 3000 });
     await page.keyboard.press('ArrowLeft');
-    await expect(key('car-online-login')).toBeFocused({ timeout: 3000 });
+    await expect(page.locator('.car-rail :focus')).toHaveCount(1, { timeout: 3000 });
+    const [railBox, consoleBox, libraryBox] = await Promise.all([
+        page.locator('.car-rail').boundingBox(),
+        page.locator('.tv-car-console').boundingBox(),
+        page.locator('.car-library-body').boundingBox(),
+    ]);
+    expect(railBox && consoleBox && libraryBox && railBox.x < consoleBox.x && consoleBox.x < libraryBox.x).toBe(true);
+    await expect(page.locator('.car-topbar')).toHaveCount(0);
+    await expect(page.locator('.car-rail-brand-text')).toHaveText('Folia');
     for (const [width, height] of [[1280, 720], [800, 480], [1024, 600], [1920, 1080]]) {
         await page.setViewportSize({ width, height });
         for (const section of ['liked', 'playlists', 'radio', 'settings', 'local']) {
             const tab = key('car-section-' + section);
             await tab.tap();
-            await expect(tab).toHaveAttribute('aria-pressed', 'true');
+            await expect(tab).toHaveAttribute('data-car-active', 'true');
+            expect(await tab.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
             for (const id of ['car-play', 'home-search']) {
                 await expect(key(id)).toBeInViewport({ ratio: 0.99 });
                 const box = await key(id).boundingBox();
@@ -34,6 +43,7 @@ test('car library and transport stay reachable across head unit sizes', async ({
     await key('home-search').focus();
     await page.keyboard.press('Enter');
     await expect(key('search-input')).toBeFocused();
+    await expect(page.locator('#tv-layer-search .tv-overlay-header')).toHaveCount(0);
     await expect(page.locator('.tv-overlay-panel')).toHaveCount(0);
     await key('car-section-settings').tap();
     for (const id of ['settings-effects', 'settings-account']) {
@@ -117,7 +127,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.screenshot({ path: testInfo.outputPath('queue.png') });
     await queue.locator('[aria-current="true"]').focus();
     await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('.tv-control-dock :focus')).toHaveCount(1);
+    await expect(page.locator('.car-themed-player :focus')).toHaveCount(1);
     await keyTap('controls-queue');
     await expect(queue).toBeHidden();
     await page.setViewportSize({ width: 640, height: 360 });
@@ -207,6 +217,8 @@ test('recent songs open the full player and return to the library', async ({ pag
     await keyTap('car-dock-violetLyrics');
     await keyTap('car-color-ice');
     await expect(page.locator('.tv-app')).toHaveAttribute('data-car-color', 'ice');
+    await expect(page.locator('.car-rail')).toHaveCSS('--apple-accent', '#a7eff8');
+    await expect(page.locator('.car-rail')).toHaveCSS('--apple-action', '#a7eff8');
     await page.keyboard.press('Escape');
     await keyTap('controls-queue');
     await expect(queue).toBeVisible();
@@ -224,6 +236,10 @@ test('recent songs open the full player and return to the library', async ({ pag
     }
     await keyTap('controls-queue');
     await expect(queue).toBeHidden();
+    const backBox = await page.locator('[data-tv-focus-key="car-player-back"]').boundingBox();
+    const playerBox = await player.boundingBox();
+    expect(backBox && playerBox && backBox.x < playerBox.x + playerBox.width / 2
+        && backBox.y < playerBox.y + playerBox.height / 2).toBe(true);
     await keyTap('car-player-back');
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(page.locator('[data-tv-focus-key="search-input"]')).toHaveValue('Folia Studio');

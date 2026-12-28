@@ -6,7 +6,7 @@ export default {
       "trackCount_other": "{{count}} lagu"
     },
     "carThemes": {
-      "presets": "Gaya pemutar",
+      "presets": "Pengaturan tema",
       "vinyl": "03 Vinil di kanan",
       "warmCover": "05 Sampul hangat",
       "violetLyrics": "42 Lirik ungu",
@@ -18,7 +18,7 @@ export default {
       "violet": "Ungu"
     },
     "car": {
-      "brand": "Folia Music",
+      "brand": "Folia",
       "title": "Mode mobil",
       "noSong": "Belum ada lagu diputar",
       "import": "Impor musik",

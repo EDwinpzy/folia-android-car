@@ -64,17 +64,20 @@ export const TvSearchOverlay = ({
                 className={car ? 'car-detail-content' : 'tv-overlay-panel tv-search-panel'}
                 role={car ? 'region' : 'dialog'}
                 aria-modal={car ? undefined : true}
-                aria-labelledby="tv-search-title"
+                aria-labelledby={car ? undefined : 'tv-search-title'}
+                aria-label={car ? t('tv.search.title') : undefined}
             >
-                <header className="tv-overlay-header">
-                    <div>
-                        <span className="tv-overlay-icon"><Search size={22} /></span>
-                        <span>
-                            <h2 id="tv-search-title">{t('tv.search.title')}</h2>
-                        </span>
-                    </div>
-                    {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
-                </header>
+                {!car && (
+                    <header className="tv-overlay-header">
+                        <div>
+                            <span className="tv-overlay-icon"><Search size={22} /></span>
+                            <span>
+                                <h2 id="tv-search-title">{t('tv.search.title')}</h2>
+                            </span>
+                        </div>
+                        {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
+                    </header>
+                )}
 
                 <div className="tv-search-bar">
                     <label className="tv-search-field">

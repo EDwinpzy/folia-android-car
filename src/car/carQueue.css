@@ -168,7 +168,7 @@
     animation: none;
 }
 
-.tv-app.is-car .tv-playing-bars i:nth-child(2) { height: 58%; background: #ff879d; }
+.tv-app.is-car .tv-playing-bars i:nth-child(2) { height: 58%; background: var(--car-accent, var(--apple-accent)); }
 .tv-app.is-car .tv-playing-bars i:nth-child(3) { height: 44%; }
 
 @media (prefers-reduced-motion: no-preference) {

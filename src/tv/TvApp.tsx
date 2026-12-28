@@ -650,7 +650,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             data-tv-performance-tier={performanceProfile.tier}
             data-tv-variant={variant}
             data-car-preset={isCar ? carDock : undefined}
-            data-car-color={isCar ? carLook.color : undefined}
+            data-car-color={isCar ? carLook.color ?? 'preset' : undefined}
         >
             <audio
                 ref={player.audioRef}

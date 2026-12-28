@@ -212,7 +212,7 @@ export default {
       "trackCount_other": "{{count}} 首"
     },
     "carThemes": {
-      "presets": "播放界面样式",
+      "presets": "主题设置",
       "vinyl": "03 右置黑胶",
       "warmCover": "05 暖光大封面",
       "violetLyrics": "42 紫色大字歌词",
@@ -224,7 +224,7 @@ export default {
       "violet": "浅紫"
     },
     "car": {
-      "brand": "Folia Music",
+      "brand": "Folia",
       "title": "车载音乐",
       "subtitle": "方向盘、触控与大屏",
       "nowPlaying": "当前播放",
@@ -236,7 +236,7 @@ export default {
       "importing": "正在导入…",
       "defaultPlayer": "默认播放器",
       "openingSettings": "正在打开设置…",
-      "defaultHint": "不同车机入口不同：请在“设置 → 默认应用 → 音乐”中选择 Music。",
+      "defaultHint": "不同车机入口不同：请在“设置 → 默认应用 → 音乐”中选择 Folia。",
       "voiceHint": "车机语音可控制播放、暂停和上下曲；点歌取决于车机是否开放媒体搜索接口。",
       "scanDone": "已扫描 {{count}} 首歌曲",
       "importDone": "曲库已更新，共 {{count}} 首",

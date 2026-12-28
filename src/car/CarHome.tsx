@@ -82,53 +82,19 @@ export const CarHome = ({
             : tracks.length ? t('tv.common.trackCount', { count: tracks.length }) : emptyLabel;
     const title = sections.find(item => item.id === section) ?? sections[0];
     const SectionIcon = title.icon;
-    const headerStatus = section !== 'liked' && section !== 'local' ? ''
-        : scanning && tracks.length ? scanStatus
-            : loading ? t('tv.home.loading') : (tracks.length ? t('tv.common.trackCount', { count: tracks.length }) : '');
+    const showPlayAll = (section === 'liked' || section === 'local') && tracks.length > 0;
+    const showInlineActions = showPlayAll || section === 'local';
 
     return (
         <div id="tv-layer-home" data-tv-layer="home" className="tv-page car-cockpit" hidden={hidden} inert={inert || hidden || undefined}>
-            {!detail && <header className="car-topbar" data-tv-focus-group="home-header" data-tv-focus-axis="horizontal">
-                <div className="car-topbar-title">
-                    <h1>{t(title.label)}</h1>
-                    {headerStatus && (
-                        <span role="status" aria-busy={scanning}>
-                            {headerStatus}
-                        </span>
-                    )}
-                </div>
-                <div className="car-topbar-actions">
-                    {(section === 'liked' || section === 'local') && tracks.length > 0 && (
-                        <button type="button" data-tv-focusable="true" aria-label={t('tv.collection.playAll')} data-tv-focus-key="car-play-all"
-                            onClick={() => onPlayTracks(tracks, 0)}>
-                            <Play size={18} fill="currentColor" />{t('tv.collection.playAll')}
-                        </button>
-                    )}
-                    {section === 'local' && (
-                        <>
-                            {tracks.length > 0 && (
-                                <button type="button" className="car-secondary-action" data-tv-focusable="true"
-                                    aria-label={t('tv.car.rescan')} data-tv-focus-key="car-rescan-local" aria-busy={scanning} disabled={scanning}
-                                    onClick={() => void scanDeviceMusic()}>
-                                    <RefreshCw size={18} />{t('tv.car.rescan')}
-                                </button>
-                            )}
-                            <button type="button" className="car-secondary-action" data-tv-focusable="true"
-                                aria-label={t('tv.car.scanAllFiles')} data-tv-focus-key="car-scan-all-files" aria-busy={scanning} disabled={scanning}
-                                onClick={() => void scanAllFilesMusic()}>
-                                {t('tv.car.scanAllFiles')}
-                            </button>
-                        </>
-                    )}
-                </div>
-            </header>}
             <nav className="car-rail" data-tv-focus-group="car-sections" data-tv-focus-axis="vertical">
                 <div className="car-rail-brand" aria-hidden="true">
                     <span className="car-rail-logo"><AudioLines size={20} /></span>
                     <span className="car-rail-brand-text">{t('tv.car.brand')}</span>
                 </div>
                 <button type="button" data-tv-focusable="true" data-tv-focus-key="home-search"
-                    aria-pressed={Boolean(searchActive)} aria-label={t('tv.search.open')} onClick={onOpenSearch}>
+                    data-car-active={searchActive || undefined} aria-current={searchActive ? 'page' : undefined}
+                    aria-label={t('tv.search.open')} onClick={onOpenSearch}>
                     <Search size={26} /><span>{t('tv.search.action')}</span>
                 </button>
                 {sections.map(({ id, label, icon: Icon }) => (
@@ -137,7 +103,8 @@ export const CarHome = ({
                         type="button"
                         data-tv-focusable="true"
                         data-tv-focus-key={`car-section-${id}`}
-                        aria-pressed={!searchActive && section === id}
+                        data-car-active={!searchActive && section === id ? true : undefined}
+                        aria-current={!searchActive && section === id ? 'page' : undefined}
                         onClick={() => {
                             if (detail || id !== section) onViewChange({ section: id, limit: CAR_HOME_ROW_SIZE });
                         }}
@@ -163,6 +130,33 @@ export const CarHome = ({
                     />
                 ) : (
                     <>
+                        {showInlineActions && (
+                            <div className="car-inline-actions" data-tv-focus-group="home-header" data-tv-focus-axis="horizontal">
+                                {showPlayAll && (
+                                    <button type="button" className="car-primary-pill" data-tv-focusable="true"
+                                        aria-label={t('tv.collection.playAll')} data-tv-focus-key="car-play-all"
+                                        onClick={() => onPlayTracks(tracks, 0)}>
+                                        <Play size={18} fill="currentColor" />{t('tv.collection.playAll')}
+                                    </button>
+                                )}
+                                {section === 'local' && (
+                                    <>
+                                        {tracks.length > 0 && (
+                                            <button type="button" className="car-secondary-action" data-tv-focusable="true"
+                                                aria-label={t('tv.car.rescan')} data-tv-focus-key="car-rescan-local" aria-busy={scanning} disabled={scanning}
+                                                onClick={() => void scanDeviceMusic()}>
+                                                <RefreshCw size={18} />{t('tv.car.rescan')}
+                                            </button>
+                                        )}
+                                        <button type="button" className="car-secondary-action" data-tv-focusable="true"
+                                            aria-label={t('tv.car.scanAllFiles')} data-tv-focus-key="car-scan-all-files" aria-busy={scanning} disabled={scanning}
+                                            onClick={() => void scanAllFilesMusic()}>
+                                            {t('tv.car.scanAllFiles')}
+                                        </button>
+                                    </>
+                                )}
+                            </div>
+                        )}
                         {tracks.length === 0 && (
                             <div className="car-empty-state" role="status">
                                 <div className="car-empty-icon"><SectionIcon size={36} /></div>
