@@ -35,6 +35,7 @@ export default {
             localScanDirsAdd: 'Tambahkan',
             localScanDirsSaved: 'Folder pemindaian disimpan dan akan digunakan saat membuka Lokal.',
       onlineUpdate: 'Pembaruan daring',
+      autoUpdateShort: 'Pembaruan otomatis',
       autoUpdate: 'Periksa dan unduh otomatis',
       currentVersion: 'Versi saat ini {{version}}',
       updateAutoDesc: 'Memeriksa GitHub otomatis; Android meminta konfirmasi pemasangan setelah diunduh.',

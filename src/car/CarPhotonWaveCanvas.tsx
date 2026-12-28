@@ -34,12 +34,12 @@ export const CarPhotonWaveCanvas = ({
     audioRef,
     status,
     progressRef,
-    activeVersion,
+    wakeRef,
 }: {
     audioRef: RefObject<HTMLAudioElement | null>;
     status: TvPlaybackStatus;
     progressRef: RefObject<number>;
-    activeVersion: number;
+    wakeRef: { current: (() => void) | null };
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const particlesRef = useRef<PhotonParticle[] | null>(null);
@@ -65,14 +65,24 @@ export const CarPhotonWaveCanvas = ({
         let frameId = 0;
         let lastFrameAt = performance.now();
 
-        const resize = () => {
+        const resize = (): boolean => {
             const rect = canvas.getBoundingClientRect();
-            dpr = Math.min(window.devicePixelRatio || 1, 2);
-            width = Math.max(1, Math.round(rect.width));
-            height = Math.max(1, Math.round(rect.height));
-            canvas.width = Math.round(width * dpr);
-            canvas.height = Math.round(height * dpr);
+            const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+            const nextWidth = Math.max(1, Math.round(rect.width));
+            const nextHeight = Math.max(1, Math.round(rect.height));
+            const pixelWidth = Math.round(nextWidth * nextDpr);
+            const pixelHeight = Math.round(nextHeight * nextDpr);
             accent = readAccentColor(canvas);
+            // Reassigning canvas.width clears the bitmap; only touch it when the size really changed.
+            if (canvas.width === pixelWidth && canvas.height === pixelHeight && width > 0 && height > 0) {
+                return false;
+            }
+            dpr = nextDpr;
+            width = nextWidth;
+            height = nextHeight;
+            canvas.width = pixelWidth;
+            canvas.height = pixelHeight;
+            return true;
         };
 
         resize();
@@ -82,7 +92,6 @@ export const CarPhotonWaveCanvas = ({
                 if (!frameId) frameId = window.requestAnimationFrame(draw);
             })
             : null;
-        resizeObserver?.observe(canvas);
 
         const draw = (now: number) => {
             frameId = 0;
@@ -253,12 +262,20 @@ export const CarPhotonWaveCanvas = ({
             }
         };
 
-        frameId = window.requestAnimationFrame(draw);
+        const scheduleFrame = () => {
+            if (frameId) return;
+            frameId = window.requestAnimationFrame(draw);
+        };
+
+        wakeRef.current = scheduleFrame;
+        resizeObserver?.observe(canvas);
+        scheduleFrame();
         return () => {
+            wakeRef.current = null;
             if (frameId) window.cancelAnimationFrame(frameId);
             resizeObserver?.disconnect();
         };
-    }, [activeVersion, audioBands, audioPower, audioRef, progressRef, status]);
+    }, [audioBands, audioPower, audioRef, progressRef, status, wakeRef]);
 
     return <canvas ref={canvasRef} className="car-photon-wave-canvas" aria-hidden="true" />;
 };

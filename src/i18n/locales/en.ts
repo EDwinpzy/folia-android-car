@@ -255,6 +255,7 @@ export default {
             localScanDirsAdd: 'Add',
             localScanDirsSaved: 'Scan folders saved. Takes effect when opening Local.',
       onlineUpdate: 'Online update',
+      autoUpdateShort: 'Automatic updates',
       autoUpdate: 'Automatic check and download',
       currentVersion: 'Current version {{version}}',
       updateAutoDesc: 'Checks GitHub automatically; Android asks you to confirm installation after download.',

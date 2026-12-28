@@ -38,33 +38,7 @@
     display: none !important;
 }
 
-.car-settings-update {
-    padding: clamp(14px, 2vh, 22px) clamp(16px, 1.6vw, 26px);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.car-settings-update-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.car-settings-update-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-}
-
-.car-settings-update-copy strong { font-size: 1.02em; font-weight: 650; color: var(--apple-label); }
-.car-settings-update-copy small { font-size: .82em; color: var(--apple-secondary); }
-.car-settings-update-status { margin: 0; font-size: .88em; color: var(--apple-secondary); line-height: 1.4; }
-.car-settings-update-error { color: #ff9b91; overflow-wrap: anywhere; }
-
-.tv-app.is-car .car-settings-update button.car-update-switch {
+.tv-app.is-car .car-settings-group button .car-update-switch {
     width: 50px;
     height: 29px;
     min-height: 29px;
@@ -72,12 +46,12 @@
     border: 0;
     border-radius: 999px;
     background: rgba(255, 255, 255, .18);
-    display: flex;
+    display: inline-flex;
     align-items: center;
     flex: none;
 }
 
-.tv-app.is-car .car-settings-update button.car-update-switch span {
+.tv-app.is-car .car-settings-group button .car-update-switch > span {
     width: 23px;
     height: 23px;
     border-radius: 50%;
@@ -85,53 +59,12 @@
     transition: transform 180ms ease;
 }
 
-.tv-app.is-car .car-settings-update button.car-update-switch.is-on {
+.tv-app.is-car .car-settings-group button .car-update-switch.is-on {
     background: var(--apple-accent, #ff526e);
 }
 
-.tv-app.is-car .car-settings-update button.car-update-switch.is-on span {
+.tv-app.is-car .car-settings-group button .car-update-switch.is-on > span {
     transform: translateX(21px);
-}
-
-.car-update-progress {
-    height: 4px;
-    border-radius: 99px;
-    background: rgba(255, 255, 255, .1);
-    overflow: hidden;
-}
-
-.car-update-progress span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--apple-accent, #ff526e);
-    transition: width 200ms ease;
-}
-
-.car-settings-update-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.tv-app.is-car .car-settings-update button.car-update-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 16px;
-    min-height: 44px;
-    border: 1px solid rgba(255, 255, 255, .12);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, .075);
-    color: var(--apple-label);
-    font-size: .9em;
-}
-
-.tv-app.is-car .car-settings-update button.car-update-action.is-primary {
-    background: var(--apple-accent, #ff526e);
-    color: #17121a;
-    border-color: transparent;
 }
 
 /* Seamless home console: no card frame around the cover and no pane-to-pane box outline. */
@@ -377,9 +310,12 @@
     flex: 0 1 auto;
     min-height: 0;
     overflow: hidden;
-    height: clamp(200px, 42vh, 480px);
-    max-height: 52vh;
-    margin-top: 0;
+    flex: 1 1 auto;
+    height: auto;
+    max-height: none;
+    margin-top: 1.6vh;
+    padding-top: 1.8vh;
+    border-top: 1px solid rgba(255, 255, 255, .12);
     display: flex;
     flex-direction: column;
 }
@@ -571,7 +507,6 @@
 }
 
 [data-car-dock="vinyl"] .car-theme-copy { grid-area: 1 / 1; }
-[data-car-dock="vinyl"] .car-lyrics-shell { height: clamp(200px, 44vh, 500px); }
 [data-car-dock="vinyl"] .car-lyric-line.is-active {
     font-size: clamp(21px, min(3.4vw, 5vh), 72px);
     font-size: clamp(21px, min(3.4cqw, 5vh), 72px);
@@ -781,51 +716,49 @@
     transition: transform 140ms ease, color 180ms ease;
 }
 
-/* Centered song and artist stack with soft hierarchy; back stays top-left. */
+/* Song header sits above the lyrics so it reads separately from lyric lines. */
 .car-player-meta {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
-    gap: clamp(4px, 0.65vh, 8px);
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: min(66%, 980px);
-    text-align: center;
+    flex: none;
+    gap: .5vh;
+    width: 100%;
+    text-align: left;
     overflow: hidden;
 }
 
 .car-player-title {
     display: block;
-    width: fit-content;
+    width: 100%;
     max-width: 100%;
     margin: 0;
-    font-size: clamp(24px, min(3vw, 4.6vh), 48px);
-    font-size: clamp(24px, min(3cqw, 4.6vh), 48px);
+    font-size: clamp(20px, min(2.3vw, 4.2vh), 44px);
+    font-size: clamp(20px, min(2.3cqw, 4.2vh), 44px);
     font-weight: 700;
     letter-spacing: .02em;
-    line-height: 1.08;
+    line-height: 1.15;
     color: var(--car-ink);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    text-shadow: 0 2px 18px rgba(0, 0, 0, .28);
 }
 
 .car-player-meta .car-theme-artist {
     display: inline-block;
-    max-width: 82%;
-    padding: 3px 14px;
-    border-radius: 999px;
-    font-size: clamp(13px, min(1.55vw, 2.6vh), 24px);
-    font-size: clamp(13px, min(1.45cqw, 2.6vh), 24px);
-    font-weight: 450;
-    letter-spacing: .04em;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-size: clamp(12px, min(1.2vw, 2.2vh), 22px);
+    font-size: clamp(12px, min(1.2cqw, 2.2vh), 22px);
+    font-weight: 400;
+    letter-spacing: .05em;
     line-height: 1.2;
-    color: rgba(245, 241, 235, .72);
-    background: rgba(255, 255, 255, .055);
+    color: var(--car-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

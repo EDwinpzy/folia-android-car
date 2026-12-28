@@ -1,5 +1,5 @@
 import { useMotionValueEvent } from 'framer-motion';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getPlaybackSongKey } from '../utils/appPlaybackGuards';
 import { resolveTvRemoteAction } from '../tv/input/tvKeys';
@@ -23,8 +23,8 @@ export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked
     const dragging = useRef(false);
     const lastTick = useRef(-1);
     const progressRef = useRef(0);
+    const wakeWaveRef = useRef<(() => void) | null>(null);
     const fallbackAudioRef = useRef<HTMLAudioElement | null>(null);
-    const [waveVersion, setWaveVersion] = useState(0);
     const track = player.currentSong ? getPlaybackSongKey(player.currentSong) : '';
     const sliderKey = `${player.currentIndex}:${track}`;
     const length = Number.isFinite(duration) && duration > 0 ? duration : 0;
@@ -40,10 +40,10 @@ export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked
         if (!dragging.current) input.current.value = String(position);
         const label = formatTvTime(position);
         if (elapsed.current && elapsed.current.textContent !== label) elapsed.current.textContent = label;
-        if (photonWave && player.status !== 'playing') {
-            setWaveVersion(version => version + 1);
+        if (photonWave) {
+            wakeWaveRef.current?.();
         }
-    }, [length, photonWave, player.status, suspendProgress]);
+    }, [length, photonWave, suspendProgress]);
 
     useMotionValueEvent(currentTime, 'change', time => {
         if (!dragging.current) paint(time);
@@ -76,7 +76,7 @@ export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked
                         audioRef={player.audioRef ?? fallbackAudioRef}
                         status={player.status ?? 'idle'}
                         progressRef={progressRef}
-                        activeVersion={waveVersion}
+                        wakeRef={wakeWaveRef}
                     />
                 )}
                 <input

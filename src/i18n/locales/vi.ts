@@ -254,6 +254,7 @@ export default {
             localScanDirsAdd: 'Thêm',
             localScanDirsSaved: 'Đã lưu thư mục quét. Thay đổi có hiệu lực khi mở Nhạc cục bộ.',
       onlineUpdate: 'Cập nhật trực tuyến',
+      autoUpdateShort: 'Tự động cập nhật',
       autoUpdate: 'Tự động kiểm tra và tải xuống',
       currentVersion: 'Phiên bản hiện tại {{version}}',
       updateAutoDesc: 'Tự động kiểm tra GitHub; Android yêu cầu xác nhận cài đặt sau khi tải xong.',

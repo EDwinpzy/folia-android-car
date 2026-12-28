@@ -77,9 +77,9 @@ test('car library and transport stay reachable across head unit sizes', async ({
     const updatePanel = page.getByTestId('car-online-update');
     await expect(updatePanel).toBeVisible();
     await expect(key('settings-auto-update')).toHaveAttribute('aria-checked', 'true');
-    await expect(key('settings-check-update')).toBeVisible();
     await key('settings-auto-update').tap();
     await expect(key('settings-auto-update')).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('.car-settings-footnote')).toHaveCount(0);
 });
 
 test('recent songs open the full player and return to the library', async ({ page }, testInfo) => {
@@ -239,6 +239,12 @@ test('recent songs open the full player and return to the library', async ({ pag
     const slider = page.locator('.tv-control-dock input');
     for (const width of [800, 1280, 1920]) {
         await page.setViewportSize({ width, height: Math.round(width * 9 / 16) });
+        // Focus scrolls from earlier steps can offset the overflow-hidden player container.
+        await page.locator('.car-themed-player').evaluate(el => el.scrollTo({ top: 0, left: 0, behavior: 'instant' }));
+        await page.clock.runFor(300);
+        await page.evaluate(() => new Promise<void>(resolve => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }));
         const playBox = await play.boundingBox();
         const sliderBox = await slider.boundingBox();
         if (!playBox || !sliderBox) throw new Error('Player controls are not visible');
@@ -265,13 +271,30 @@ test('recent songs open the full player and return to the library', async ({ pag
         const expectedCenterY = (realSeekBottom + screenBottom) / 2;
         expect(Math.abs(playBox.y + playBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
         expect(Math.abs(likeBox.y + likeBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
-        // Title and artist are centered horizontally as a stack.
-        const titleBox = await page.locator('.car-player-title').boundingBox();
-        const artistBox = await page.locator('.car-player-meta .car-theme-artist').boundingBox();
-        if (!titleBox || !artistBox) throw new Error('Missing centered song title or artist');
-        expect(Math.abs(titleBox.x + titleBox.width / 2 - width / 2)).toBeLessThanOrEqual(4);
-        expect(Math.abs(artistBox.x + artistBox.width / 2 - width / 2)).toBeLessThanOrEqual(4);
-        expect(artistBox.y).toBeGreaterThan(titleBox.y);
+        // Song header aligns with the lyric column; artist has no pill background and reads smaller than title.
+        const headerLayout = await page.locator('.car-theme-copy').evaluate(el => {
+            const title = el.querySelector('.car-player-title');
+            const artist = el.querySelector('.car-theme-artist');
+            if (!title || !artist) throw new Error('Missing song title or artist');
+            const titleRect = title.getBoundingClientRect();
+            const artistRect = artist.getBoundingClientRect();
+            const copyRect = el.getBoundingClientRect();
+            return { titleLeft: titleRect.left, artistLeft: artistRect.left, copyLeft: copyRect.left, titleTop: titleRect.top, artistTop: artistRect.top };
+        });
+        expect(Math.abs(headerLayout.titleLeft - headerLayout.copyLeft)).toBeLessThanOrEqual(2);
+        expect(Math.abs(headerLayout.artistLeft - headerLayout.copyLeft)).toBeLessThanOrEqual(2);
+        expect(headerLayout.artistTop).toBeGreaterThan(headerLayout.titleTop);
+        const artistStyle = await page.locator('.car-player-meta .car-theme-artist').evaluate(el => {
+            const style = getComputedStyle(el);
+            return { background: style.backgroundColor, size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
+        });
+        const titleStyle = await page.locator('.car-player-title').evaluate(el => {
+            const style = getComputedStyle(el);
+            return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
+        });
+        expect(artistStyle.background).toBe('rgba(0, 0, 0, 0)');
+        expect(artistStyle.size).toBeLessThan(titleStyle.size);
+        expect(artistStyle.weight).toBeLessThan(titleStyle.weight);
     }
     await page.clock.fastForward(8_000);
     await expect(play).toBeInViewport({ ratio: 1 });
