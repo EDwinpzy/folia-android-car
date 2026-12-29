@@ -193,7 +193,7 @@ test('recent songs open the full player and return to the library', async ({ pag
         playerScroll: el.scrollTop,
         appScroll: el.parentElement?.scrollTop,
     }))).toEqual({ top: 0, playerScroll: 0, appScroll: 0 });
-    await expect(playerPage.locator('.car-player-title')).toBeInViewport({ ratio: 1 });
+    await expect(playerPage.locator('.tv-control-main > .tv-control-song strong')).toBeInViewport({ ratio: 1 });
     const preview = page.locator('.car-theme-cover img').first();
     const fullImage = page.locator('.car-cover-detail');
     await expect(preview).toHaveAttribute('src', /param=512y512/);
@@ -218,9 +218,9 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(queue.locator('.car-queue-cover .tv-playing-bars')).toBeVisible();
     await expect.poll(async () => Math.round((await page.locator('.tv-player-page').boundingBox())!.width)).toBe(533);
     await expect.poll(async () => Math.round((await queue.boundingBox())!.width)).toBe(267);
-    const queuePlayBox = await page.locator('[data-tv-focus-key="controls-play"]').boundingBox();
-    if (!queuePlayBox) throw new Error('Playback controls are hidden behind the queue');
-    expect(Math.abs(queuePlayBox.x + queuePlayBox.width / 2 - 800 / 3)).toBeLessThan(2);
+    const queueTransportBox = await page.locator('.tv-control-transport').boundingBox();
+    if (!queueTransportBox) throw new Error('Playback controls are hidden behind the queue');
+    expect(Math.abs(queueTransportBox.x + queueTransportBox.width / 2 - 800 / 3)).toBeLessThan(2);
     await page.screenshot({ path: testInfo.outputPath('queue.png') });
     await queue.locator('[aria-current="true"]').focus();
     await page.keyboard.press('ArrowLeft');
@@ -248,7 +248,9 @@ test('recent songs open the full player and return to the library', async ({ pag
         const playBox = await play.boundingBox();
         const sliderBox = await slider.boundingBox();
         if (!playBox || !sliderBox) throw new Error('Player controls are not visible');
-        expect(Math.abs(playBox.x + playBox.width / 2 - width / 2)).toBeLessThan(2);
+        const transportBox = await page.locator('.tv-control-transport').boundingBox();
+        if (!transportBox) throw new Error('Missing transport container');
+        expect(Math.abs(transportBox.x + transportBox.width / 2 - width / 2)).toBeLessThan(2);
         expect(Math.abs(sliderBox.x + sliderBox.width / 2 - width / 2)).toBeLessThan(2);
         expect(sliderBox.y).toBeLessThan(playBox.y);
         expect(playBox.height).toBeGreaterThanOrEqual(56);
@@ -259,9 +261,10 @@ test('recent songs open the full player and return to the library', async ({ pag
             expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(42);
         }
         const prevBox = await page.locator('[data-tv-focus-key="controls-prev"]').boundingBox();
+        const nextBox = await page.locator('[data-tv-focus-key="controls-next"]').boundingBox();
         const likeBox = await page.locator('[data-tv-focus-key="controls-like"]').boundingBox();
-        if (!prevBox || !likeBox) throw new Error('Missing transport or utility control');
-        expect(prevBox.height).toBeGreaterThan(likeBox.height);
+        if (!prevBox || !nextBox || !likeBox) throw new Error('Missing transport or utility control');
+        expect(likeBox.x).toBeGreaterThan(nextBox.x);
         expect(playBox.height).toBeGreaterThan(prevBox.height);
         // Buttons sit midway between the slider and the bottom of the screen, not flush against the edge.
         const screenBottom = Math.round(width * 9 / 16);
@@ -271,24 +274,25 @@ test('recent songs open the full player and return to the library', async ({ pag
         const expectedCenterY = (realSeekBottom + screenBottom) / 2;
         expect(Math.abs(playBox.y + playBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
         expect(Math.abs(likeBox.y + likeBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
-        // Song header aligns with the lyric column; artist has no pill background and reads smaller than title.
-        const headerLayout = await page.locator('.car-theme-copy').evaluate(el => {
-            const title = el.querySelector('.car-player-title');
-            const artist = el.querySelector('.car-theme-artist');
+        // Song meta sits in the bottom-left dock with an inset margin; artist reads smaller than title.
+        const headerLayout = await page.locator('.tv-control-main > .tv-control-song').evaluate(el => {
+            const title = el.querySelector('strong');
+            const artist = el.querySelector('small');
             if (!title || !artist) throw new Error('Missing song title or artist');
             const titleRect = title.getBoundingClientRect();
             const artistRect = artist.getBoundingClientRect();
-            const copyRect = el.getBoundingClientRect();
-            return { titleLeft: titleRect.left, artistLeft: artistRect.left, copyLeft: copyRect.left, titleTop: titleRect.top, artistTop: artistRect.top };
+            const songRect = el.getBoundingClientRect();
+            return { titleLeft: titleRect.left, artistLeft: artistRect.left, songLeft: songRect.left, titleTop: titleRect.top, artistTop: artistRect.top };
         });
-        expect(Math.abs(headerLayout.titleLeft - headerLayout.copyLeft)).toBeLessThanOrEqual(2);
-        expect(Math.abs(headerLayout.artistLeft - headerLayout.copyLeft)).toBeLessThanOrEqual(2);
+        expect(headerLayout.songLeft).toBeGreaterThanOrEqual(40);
+        expect(Math.abs(headerLayout.titleLeft - headerLayout.songLeft)).toBeLessThanOrEqual(2);
+        expect(Math.abs(headerLayout.artistLeft - headerLayout.songLeft)).toBeLessThanOrEqual(2);
         expect(headerLayout.artistTop).toBeGreaterThan(headerLayout.titleTop);
-        const artistStyle = await page.locator('.car-player-meta .car-theme-artist').evaluate(el => {
+        const artistStyle = await page.locator('.tv-control-main > .tv-control-song small').evaluate(el => {
             const style = getComputedStyle(el);
             return { background: style.backgroundColor, size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
         });
-        const titleStyle = await page.locator('.car-player-title').evaluate(el => {
+        const titleStyle = await page.locator('.tv-control-main > .tv-control-song strong').evaluate(el => {
             const style = getComputedStyle(el);
             return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
         });
@@ -335,7 +339,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-tv-focus-key="controls-next"]')).toBeFocused();
     await keyTap('controls-next');
-    await expect(page.locator('.car-player-title')).toHaveText('日落公路');
+    await expect(page.locator('.tv-control-main > .tv-control-song strong')).toHaveText('日落公路');
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await slider.focus();
     await page.keyboard.press('ArrowRight');
@@ -344,7 +348,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     const stageBox = await page.locator('.car-theme-stage').boundingBox();
     if (!lyricsBox || !stageBox) throw new Error('Missing lyrics viewport or stage');
     expect(lyricsBox.height / stageBox.height).toBeGreaterThanOrEqual(0.45);
-    expect(lyricsBox.height / stageBox.height).toBeLessThanOrEqual(0.7);
+    expect(lyricsBox.height / stageBox.height).toBeLessThanOrEqual(0.95);
     await page.locator('.car-lyric-line').filter({ hasText: '天色慢慢亮起来' }).click();
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await page.locator('.car-theme-lyrics').evaluate(element => {
