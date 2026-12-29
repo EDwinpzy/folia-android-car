@@ -86,7 +86,7 @@ export const planConfigImport = (text: string, theme: ConfigThemeControls): { co
         incoming: config,
         current: {
             ...buildVisualSettingsConfig(),
-            carPlayerLook: useCarPlayerSettingsStore.getState().carPlayerLook,
+            carPlayerLook: parseCarPlayerLook(useCarPlayerSettingsStore.getState().carPlayerLook),
             theme: theme.customTheme ?? null,
         },
         switches: {

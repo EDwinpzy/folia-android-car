@@ -7,6 +7,7 @@ import { useNativeBackButton } from '../hooks/useNativeBackButton';
 import { canRetryLogin } from '../library/core/account/accountRules';
 import { useCarInitialFocus } from '../car/useCarInitialFocus';
 import { useCarInputModality } from '../car/useCarInputModality';
+import { useCarLighting } from '../car/useCarLighting';
 import { CarHome, initialCarView } from '../car/CarHome';
 import { CarPlayer } from '../car/CarPlayer';
 import { CarPlayerThemeOverlay } from '../car/CarPlayerThemeOverlay';
@@ -93,6 +94,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const isCar = variant === 'car';
     const player = useTvPlayer(isCar);
     const carLook = useCarPlayerSettingsStore(state => state.carPlayerLook);
+    const carLighting = useCarLighting(isCar, carLook);
     const carDock = carLook.dock;
     const nativePlayback = useTvNativePlayback(player, isCar ? 'car' : 'tv');
     const performanceProfile = useTvPerformanceProfile();
@@ -651,6 +653,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             data-tv-variant={variant}
             data-car-preset={isCar ? carDock : undefined}
             data-car-color={isCar ? carLook.color ?? 'preset' : undefined}
+            data-car-lighting={carLighting}
         >
             <audio
                 ref={player.audioRef}

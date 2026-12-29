@@ -212,6 +212,19 @@ export default {
       "trackCount_other": "{{count}} tracks"
     },
     "carThemes": {
+      "lightingEarlier": "Move {{label}} 15 minutes earlier",
+      "lightingLater": "Move {{label}} 15 minutes later",
+      "lighting": "Day and night",
+      "lightingMode": {
+        "preset": "Original theme",
+        "day": "Day",
+        "night": "Night",
+        "system": "Follow system",
+        "schedule": "Scheduled",
+        "black": "Pure black"
+      },
+      "dayStart": "Day starts",
+      "nightStart": "Night starts",
       "presets": "Theme settings",
       "vinyl": "03 Right-side vinyl",
       "warmCover": "05 Warm artwork",

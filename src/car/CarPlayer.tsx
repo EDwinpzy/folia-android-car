@@ -73,7 +73,7 @@ export const CarPlayer = ({
                 ? <CarDrivingStage player={player} status={status} />
                 : <CarThemedStage player={player} look={look} artRef={artRef} copyRef={copyRef} status={status} />}
             <TvControlDock player={player} like={like} constrained car blocked={inert}
-                photonWave={!driving && look.dock === 'violetLyrics'}
+                photonWave={!driving && (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics'}
                 capsuleTransport={!driving && look.dock === 'cinemaFull'}
                 onOpenQueue={onOpenQueue} onOpenEffects={driving ? undefined : onOpenEffects}
                 onPrevious={player.skipPrevious} onSeekingChange={onSeekingChange} />

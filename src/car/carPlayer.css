@@ -440,8 +440,8 @@
             90deg,
             var(--car-accent) 0%,
             var(--car-accent) var(--car-lyric-progress, 0%),
-            rgba(245, 241, 235, 0.42) calc(var(--car-lyric-progress, 0%) + 7%),
-            rgba(245, 241, 235, 0.42) 100%
+            var(--car-lyric-unsung, rgba(245, 241, 235, 0.42)) calc(var(--car-lyric-progress, 0%) + 7%),
+            var(--car-lyric-unsung, rgba(245, 241, 235, 0.42)) 100%
         );
         -webkit-background-clip: text;
         background-clip: text;

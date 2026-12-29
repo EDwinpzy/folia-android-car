@@ -212,6 +212,19 @@ export default {
       "trackCount_other": "{{count}} bài hát"
     },
     "carThemes": {
+      "lightingEarlier": "Đặt {{label}} sớm hơn 15 phút",
+      "lightingLater": "Đặt {{label}} muộn hơn 15 phút",
+      "lighting": "Chế độ ngày và đêm",
+      "lightingMode": {
+        "preset": "Giao diện gốc",
+        "day": "Ngày",
+        "night": "Đêm",
+        "system": "Theo hệ thống",
+        "schedule": "Theo lịch",
+        "black": "Đen thuần"
+      },
+      "dayStart": "Bắt đầu ban ngày",
+      "nightStart": "Bắt đầu ban đêm",
       "presets": "Cài đặt chủ đề",
       "vinyl": "03 Đĩa than bên phải",
       "warmCover": "05 Bìa tông ấm",

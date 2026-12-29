@@ -493,6 +493,65 @@ test('car driving mode keeps the current track and offers touch and D-pad contro
     await expect(player.locator('h1')).toHaveText('遥远的海岸线'.repeat(10));
 });
 
+test('car lighting switches manually, follows the system and restores its schedule', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.clock.install({ time: new Date(2026, 11, 29, 18, 58) });
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await seedCarAudio(page);
+    await page.goto('/car.html', { waitUntil: 'commit' });
+    const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
+    const app = page.locator('.tv-app');
+    const player = page.locator('#tv-layer-player');
+    await key('car-play').tap();
+    await expect(page.locator('.car-song-copy strong')).toHaveText('山间晚风');
+    await key('car-open-player').tap();
+    await key('controls-next').tap();
+    await expect(player.locator('h1')).toHaveText('日落公路');
+    await key('controls-effects').tap();
+    await key('car-lighting-day').tap();
+    await expect(app).toHaveAttribute('data-car-lighting', 'day');
+    await key('car-dock-filmWidescreen').tap();
+    await page.keyboard.press('Escape');
+    await expect(player.locator('h1')).toHaveCSS('color', 'rgb(23, 38, 54)');
+    await expect(player.locator('.tv-control-dock')).toHaveCSS('background-color', 'rgb(231, 237, 243)');
+    await key('controls-effects').tap();
+    await key('car-dock-violetLyrics').tap();
+    await key('car-lighting-night').tap();
+    await expect(app).toHaveAttribute('data-car-lighting', 'night');
+    await key('car-lighting-black').tap();
+    await page.keyboard.press('Escape');
+    await expect(player).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await key('controls-effects').tap();
+    await key('car-lighting-system').tap();
+    await expect(app).toHaveAttribute('data-car-lighting', 'day');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(app).toHaveAttribute('data-car-lighting', 'night');
+    await key('car-lighting-schedule').tap();
+    const dayStart = page.locator('#car-lighting-dayStart');
+    await key('car-lighting-dayStart-later').focus();
+    await page.keyboard.press('Enter');
+    await expect(dayStart).toHaveValue('07:15');
+    await dayStart.fill('08:15');
+    await expect(app).toHaveAttribute('data-car-lighting', 'day');
+    await page.keyboard.press('Escape');
+    await expect(player).toHaveCSS('background-color', 'rgb(242, 246, 250)');
+    await expect(player.locator('h1')).toHaveCSS('color', 'rgb(23, 38, 54)');
+    await expect(player.locator('.car-theme-current')).toHaveCSS('background-image', /rgb\(85, 103, 119\)/);
+    await expect(player.locator('.car-photon-wave-canvas')).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('car-day.png') });
+    await page.clock.fastForward(180_000);
+    await expect(app).toHaveAttribute('data-car-lighting', 'night');
+    await expect(player.locator('h1')).toHaveCSS('color', 'rgb(215, 220, 230)');
+    await page.screenshot({ path: testInfo.outputPath('car-night.png') });
+    await page.reload({ waitUntil: 'commit' });
+    await expect(app).toHaveAttribute('data-car-lighting', 'night');
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    await key('car-open-player').tap();
+    await key('controls-effects').tap();
+    await expect(key('car-lighting-schedule')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dayStart).toHaveValue('08:15');
+});
+
 async function seedCarAudio(page: Page, online = false) {
     // Supply a silent PCM clip at the media boundary, preserving the actual player and queue.
     const header = new Uint8Array(44);
