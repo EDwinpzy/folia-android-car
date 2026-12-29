@@ -45,6 +45,7 @@ export const CarPlayer = ({
     const isLiquidMesh = look.dock === 'liquidMesh';
     const isCinemaFull = look.dock === 'cinemaFull';
     const isFilmWidescreen = look.dock === 'filmWidescreen';
+    const hasDockMetaLayout = isVinyl || look.dock === 'warmCover' || look.dock === 'violetLyrics' || isFilmWidescreen;
     const hasCoverBackdrop = isLiquidMesh || isCinemaFull || isFilmWidescreen;
     const backdropUrl = cover || coverPreview;
     const [cursor, setCursor] = useState(() => ({
@@ -308,6 +309,7 @@ export const CarPlayer = ({
 
     return (
         <div ref={pageRef} id="tv-layer-player" data-tv-layer="player" data-car-dock={look.dock}
+            data-car-dock-meta={hasDockMetaLayout || undefined}
             data-car-playing={isPlaying || undefined}
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
@@ -354,7 +356,7 @@ export const CarPlayer = ({
                     {isLiquidMesh && metaBlock}
                 </div>
                 <div ref={copyRef} className="car-theme-copy">
-                    {!isLiquidMesh && metaBlock}
+                    {!isLiquidMesh && !hasDockMetaLayout && metaBlock}
                     {(status || like.notice) && <p className="car-theme-status" role="status">{status || like.notice?.text}</p>}
                     {lines?.length ? (
                         <div className={scrubLine ? 'car-lyrics-shell is-scrubbing' : 'car-lyrics-shell'}>
@@ -428,7 +430,7 @@ export const CarPlayer = ({
             </section>
             <TvControlDock player={player} like={like} constrained car blocked={inert}
                 photonWave={look.dock === 'violetLyrics'}
-                capsuleTransport={isCinemaFull}
+                capsuleTransport={isCinemaFull || hasDockMetaLayout}
                 onOpenQueue={onOpenQueue} onOpenEffects={onOpenEffects} onPrevious={player.skipPrevious}
                 onSeekingChange={onSeekingChange} />
         </div>
