@@ -3,6 +3,7 @@ package top.izuna.foliamajor;
 import android.content.ComponentCallbacks2;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.RenderProcessGoneDetail;
@@ -12,6 +13,7 @@ import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.pm.PackageInfoCompat;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
@@ -33,7 +35,7 @@ public class MainActivity extends BridgeActivity {
     private static final int MAX_BACK_TO_BACK_RENDERER_RECOVERIES = 3;
     private static final long RENDERER_RECOVERY_WINDOW_MS = 60_000L;
     private static final String WEBVIEW_UPDATE_PREFS = "folia_webview_update";
-    private static final String WEBVIEW_UPDATE_KEY = "last_cleared_update_time";
+    private static final String WEBVIEW_UPDATE_STAMP_KEY = "last_cleared_update_stamp";
     private static final String VOICE_REQUEST_HANDLED =
         "top.izuna.foliamajor.extra.VOICE_REQUEST_HANDLED";
     private static final String WIDGET_OPEN_HANDLED =
@@ -48,7 +50,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         CrashDiagnostics.install(getApplicationContext());
-        clearWebViewCachesAfterAppUpdate();
+        boolean clearedCachesAfterUpdate = clearWebViewCachesAfterAppUpdate();
         registerPlugin(FoliaNativePlugin.class);
         registerPlugin(FoliaQishuiAudioPlugin.class);
         registerPlugin(FoliaAnalysisModelsPlugin.class);
@@ -74,6 +76,9 @@ public class MainActivity extends BridgeActivity {
         );
         installWebViewRendererGuard();
         WebView webView = getBridge().getWebView();
+        if (clearedCachesAfterUpdate) {
+            webView.clearCache(true);
+        }
         WebSettings settings = webView.getSettings();
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
@@ -142,10 +147,11 @@ public class MainActivity extends BridgeActivity {
      * WebView's HTTP / service-worker / code caches once per install so the first launch reads the
      * fresh index.html from the APK. Cookies, localStorage and IndexedDB are deliberately kept.
      */
-    private void clearWebViewCachesAfterAppUpdate() {
-        long updateTime;
+    private boolean clearWebViewCachesAfterAppUpdate() {
+        String updateStamp;
         try {
-            updateTime = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            updateStamp = PackageInfoCompat.getLongVersionCode(info) + ":" + info.lastUpdateTime;
         } catch (Exception error) {
             CrashDiagnostics.recordText(
                 getApplicationContext(),
@@ -155,14 +161,19 @@ public class MainActivity extends BridgeActivity {
                 error.getClass().getSimpleName() + ": " + error.getMessage(),
                 "Could not read lastUpdateTime"
             );
-            return;
+            return false;
         }
 
         SharedPreferences preferences = getSharedPreferences(WEBVIEW_UPDATE_PREFS, MODE_PRIVATE);
-        if (preferences.getLong(WEBVIEW_UPDATE_KEY, -1L) == updateTime) return;
-        preferences.edit().putLong(WEBVIEW_UPDATE_KEY, updateTime).apply();
+        if (updateStamp.equals(preferences.getString(WEBVIEW_UPDATE_STAMP_KEY, null))) return false;
+        preferences.edit().putString(WEBVIEW_UPDATE_STAMP_KEY, updateStamp).apply();
 
-        File webViewRoot = new File(getDataDir(), "app_webview/Default");
+        File[] webViewRoots = {
+            new File(getDataDir(), "app_webview/Default"),
+            new File(getDataDir(), "app_webview"),
+            new File(getCacheDir(), "WebView/Default"),
+            new File(getCacheDir(), "WebView"),
+        };
         String[] cachePaths = {
             "HTTP Cache",
             "Code Cache",
@@ -172,7 +183,10 @@ public class MainActivity extends BridgeActivity {
             "Service Worker",
             "Cache",
         };
-        for (String path : cachePaths) deleteQuietly(new File(webViewRoot, path));
+        for (File root : webViewRoots) {
+            for (String path : cachePaths) deleteQuietly(new File(root, path));
+        }
+        return true;
     }
 
     private static void deleteQuietly(File file) {

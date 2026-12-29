@@ -18,6 +18,24 @@ import './carPlayer.css';
 // @ts-ignore The online provider adapters expect Node's Buffer during request signing.
 globalThis.Buffer = Buffer;
 
+const isAndroidCapacitor = typeof window !== 'undefined'
+    && (window as unknown as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.() === 'android';
+
+if (isAndroidCapacitor) {
+    if ('serviceWorker' in navigator) {
+        void navigator.serviceWorker.getRegistrations()
+            .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
+            .catch(() => undefined);
+    }
+    if ('caches' in window) {
+        void window.caches.keys()
+            .then(keys => Promise.all(
+                keys.filter(key => key.startsWith('workbox-precache')).map(key => window.caches.delete(key)),
+            ))
+            .catch(() => undefined);
+    }
+}
+
 const syncSystemLanguage = () => void i18n.changeLanguage(detectSystemLanguage());
 syncSystemLanguage();
 window.addEventListener('languagechange', syncSystemLanguage);
