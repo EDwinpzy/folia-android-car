@@ -75,15 +75,55 @@ test('car library and transport stay reachable across head unit sizes', async ({
         await page.keyboard.press('Escape');
         await expect(page.locator('.tv-overlay-panel')).toBeHidden();
     }
-    // Online update lives in settings with auto-update enabled by default.
+    // Online update lives in settings as a manual check-update text button (no auto-update switch).
     await page.setViewportSize({ width: 1280, height: 720 });
     await key('car-section-settings').tap();
     const updatePanel = page.getByTestId('car-online-update');
     await expect(updatePanel).toBeVisible();
-    await expect(key('settings-auto-update')).toHaveAttribute('aria-checked', 'true');
-    await key('settings-auto-update').tap();
-    await expect(key('settings-auto-update')).toHaveAttribute('aria-checked', 'false');
+    await expect(key('settings-auto-update')).toHaveCount(0);
+    await expect(key('settings-check-update')).toBeVisible();
     await expect(page.locator('.car-settings-footnote')).toHaveCount(0);
+});
+
+test('check-update button opens update dialog when a newer release is found', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/car.html');
+    await page.evaluate(() => {
+        (window as unknown as { Capacitor?: unknown }).Capacitor = {
+            getPlatform: () => 'android',
+            Plugins: {
+                FoliaAppUpdater: {
+                    getStatus: async () => ({ state: 'idle', currentVersion: '0.7.27-android.463' }),
+                    setAutoEnabled: async () => undefined,
+                    checkNow: async () => ({
+                        state: 'available',
+                        currentVersion: '0.7.27-android.463',
+                        versionName: '0.7.27-android.464',
+                        tag: 'v0.7.27-android.464',
+                        notes: '<p>修复若干问题</p>',
+                        percent: 0,
+                    }),
+                    downloadAndInstall: async () => ({
+                        state: 'ready',
+                        currentVersion: '0.7.27-android.463',
+                        versionName: '0.7.27-android.464',
+                        tag: 'v0.7.27-android.464',
+                        percent: 100,
+                    }),
+                    openInstaller: async () => ({ state: 'installing', percent: 100 }),
+                    addListener: async () => ({ remove: () => undefined }),
+                },
+            },
+        };
+    });
+    await page.locator('[data-tv-focus-key="car-section-settings"]').tap();
+    await page.locator('[data-tv-focus-key="settings-check-update"]').tap();
+    const dialog = page.getByTestId('car-update-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('0.7.27-android.464');
+    await expect(dialog).toContainText('修复若干问题');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
 });
 
 test('recent songs open the full player and return to the library', async ({ page }, testInfo) => {
@@ -156,7 +196,7 @@ test('recent songs open the full player and return to the library', async ({ pag
         playerScroll: el.scrollTop,
         appScroll: el.parentElement?.scrollTop,
     }))).toEqual({ top: 0, playerScroll: 0, appScroll: 0 });
-    await expect(playerPage.locator('.car-player-title')).toBeInViewport({ ratio: 1 });
+    await expect(playerPage.locator('.tv-control-main > .tv-control-song strong')).toBeInViewport({ ratio: 1 });
     const preview = page.locator('.car-theme-cover img').first();
     const fullImage = page.locator('.car-cover-detail');
     await expect(preview).toHaveAttribute('src', /param=512y512/);
@@ -181,9 +221,9 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(queue.locator('.car-queue-cover .tv-playing-bars')).toBeVisible();
     await expect.poll(async () => Math.round((await page.locator('.tv-player-page').boundingBox())!.width)).toBe(533);
     await expect.poll(async () => Math.round((await queue.boundingBox())!.width)).toBe(267);
-    const queuePlayBox = await page.locator('[data-tv-focus-key="controls-play"]').boundingBox();
-    if (!queuePlayBox) throw new Error('Playback controls are hidden behind the queue');
-    expect(Math.abs(queuePlayBox.x + queuePlayBox.width / 2 - 800 / 3)).toBeLessThan(2);
+    const queueTransportBox = await page.locator('.tv-control-transport').boundingBox();
+    if (!queueTransportBox) throw new Error('Playback controls are hidden behind the queue');
+    expect(Math.abs(queueTransportBox.x + queueTransportBox.width / 2 - 800 / 3)).toBeLessThan(2);
     await page.screenshot({ path: testInfo.outputPath('queue.png') });
     await queue.locator('[aria-current="true"]').focus();
     await page.keyboard.press('ArrowLeft');
@@ -211,7 +251,9 @@ test('recent songs open the full player and return to the library', async ({ pag
         const playBox = await play.boundingBox();
         const sliderBox = await slider.boundingBox();
         if (!playBox || !sliderBox) throw new Error('Player controls are not visible');
-        expect(Math.abs(playBox.x + playBox.width / 2 - width / 2)).toBeLessThan(2);
+        const transportBox = await page.locator('.tv-control-transport').boundingBox();
+        if (!transportBox) throw new Error('Missing transport container');
+        expect(Math.abs(transportBox.x + transportBox.width / 2 - width / 2)).toBeLessThan(2);
         expect(Math.abs(sliderBox.x + sliderBox.width / 2 - width / 2)).toBeLessThan(2);
         expect(sliderBox.y).toBeLessThan(playBox.y);
         expect(playBox.height).toBeGreaterThanOrEqual(56);
@@ -222,9 +264,10 @@ test('recent songs open the full player and return to the library', async ({ pag
             expect(Math.min(actionBox.width, actionBox.height)).toBeGreaterThanOrEqual(42);
         }
         const prevBox = await page.locator('[data-tv-focus-key="controls-prev"]').boundingBox();
+        const nextBox = await page.locator('[data-tv-focus-key="controls-next"]').boundingBox();
         const likeBox = await page.locator('[data-tv-focus-key="controls-like"]').boundingBox();
-        if (!prevBox || !likeBox) throw new Error('Missing transport or utility control');
-        expect(prevBox.height).toBeGreaterThan(likeBox.height);
+        if (!prevBox || !nextBox || !likeBox) throw new Error('Missing transport or utility control');
+        expect(likeBox.x).toBeGreaterThan(nextBox.x);
         expect(playBox.height).toBeGreaterThan(prevBox.height);
         // Buttons sit midway between the slider and the bottom of the screen, not flush against the edge.
         const screenBottom = Math.round(width * 9 / 16);
@@ -234,24 +277,25 @@ test('recent songs open the full player and return to the library', async ({ pag
         const expectedCenterY = (realSeekBottom + screenBottom) / 2;
         expect(Math.abs(playBox.y + playBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
         expect(Math.abs(likeBox.y + likeBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
-        // Song header aligns with the lyric column; artist has no pill background and reads smaller than title.
-        const headerLayout = await page.locator('.car-theme-copy').evaluate(el => {
-            const title = el.querySelector('.car-player-title');
-            const artist = el.querySelector('.car-theme-artist');
+        // Song meta sits in the bottom-left dock with an inset margin; artist reads smaller than title.
+        const headerLayout = await page.locator('.tv-control-main > .tv-control-song').evaluate(el => {
+            const title = el.querySelector('strong');
+            const artist = el.querySelector('small');
             if (!title || !artist) throw new Error('Missing song title or artist');
             const titleRect = title.getBoundingClientRect();
             const artistRect = artist.getBoundingClientRect();
-            const copyRect = el.getBoundingClientRect();
-            return { titleLeft: titleRect.left, artistLeft: artistRect.left, copyLeft: copyRect.left, titleTop: titleRect.top, artistTop: artistRect.top };
+            const songRect = el.getBoundingClientRect();
+            return { titleLeft: titleRect.left, artistLeft: artistRect.left, songLeft: songRect.left, titleTop: titleRect.top, artistTop: artistRect.top };
         });
-        expect(Math.abs(headerLayout.titleLeft - headerLayout.copyLeft)).toBeLessThanOrEqual(2);
-        expect(Math.abs(headerLayout.artistLeft - headerLayout.copyLeft)).toBeLessThanOrEqual(2);
+        expect(headerLayout.songLeft).toBeGreaterThanOrEqual(40);
+        expect(Math.abs(headerLayout.titleLeft - headerLayout.songLeft)).toBeLessThanOrEqual(2);
+        expect(Math.abs(headerLayout.artistLeft - headerLayout.songLeft)).toBeLessThanOrEqual(2);
         expect(headerLayout.artistTop).toBeGreaterThan(headerLayout.titleTop);
-        const artistStyle = await page.locator('.car-player-meta .car-theme-artist').evaluate(el => {
+        const artistStyle = await page.locator('.tv-control-main > .tv-control-song small').evaluate(el => {
             const style = getComputedStyle(el);
             return { background: style.backgroundColor, size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
         });
-        const titleStyle = await page.locator('.car-player-title').evaluate(el => {
+        const titleStyle = await page.locator('.tv-control-main > .tv-control-song strong').evaluate(el => {
             const style = getComputedStyle(el);
             return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
         });
@@ -298,7 +342,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('[data-tv-focus-key="controls-next"]')).toBeFocused();
     await keyTap('controls-next');
-    await expect(page.locator('.car-player-title')).toHaveText('日落公路');
+    await expect(page.locator('.tv-control-main > .tv-control-song strong')).toHaveText('日落公路');
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await slider.focus();
     await page.keyboard.press('ArrowRight');
@@ -307,7 +351,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     const stageBox = await page.locator('.car-theme-stage').boundingBox();
     if (!lyricsBox || !stageBox) throw new Error('Missing lyrics viewport or stage');
     expect(lyricsBox.height / stageBox.height).toBeGreaterThanOrEqual(0.45);
-    expect(lyricsBox.height / stageBox.height).toBeLessThanOrEqual(0.7);
+    expect(lyricsBox.height / stageBox.height).toBeLessThanOrEqual(0.95);
     await page.locator('.car-lyric-line').filter({ hasText: '天色慢慢亮起来' }).click();
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await page.locator('.car-theme-lyrics').evaluate(element => {
@@ -418,6 +462,7 @@ test('car driving mode keeps the current track and offers touch and D-pad contro
     await key('car-play').tap();
     await key('car-open-player').tap();
     const player = page.locator('#tv-layer-player');
+    const playerTitle = () => player.locator('h1:visible, .tv-control-main > .tv-control-song strong:visible');
     await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
     await key('controls-effects').focus();
     await page.keyboard.press('Enter');
@@ -425,7 +470,7 @@ test('car driving mode keeps the current track and offers touch and D-pad contro
     await page.keyboard.press('Escape');
     await expect(key('controls-effects')).toBeFocused();
     await key('controls-next').tap();
-    await expect(player.locator('h1')).toHaveText('日落公路');
+    await expect(playerTitle()).toHaveText('日落公路');
     const toggle = key('car-driving-toggle');
     const play = key('controls-play');
     await expect(play).toHaveAccessibleName('暂停');
@@ -439,7 +484,7 @@ test('car driving mode keeps the current track and offers touch and D-pad contro
     await page.keyboard.press('Enter');
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await expect(toggle).toBeFocused();
-    await expect(player.locator('h1')).toHaveText('日落公路');
+    await expect(playerTitle()).toHaveText('日落公路');
     expect(await audio.evaluate(element => (element as HTMLAudioElement).currentTime)).toBe(position);
     await expect(page.locator('.car-driving-line')).toHaveText('天色慢慢亮起来');
     await expect(page.locator('.car-theme-lyrics, .car-photon-wave-canvas')).toHaveCount(0);
@@ -477,7 +522,7 @@ test('car driving mode keeps the current track and offers touch and D-pad contro
     await expect(toggle).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
-    await expect(player.locator('h1')).toHaveText('日落公路');
+    await expect(playerTitle()).toHaveText('日落公路');
     await page.keyboard.press('Enter');
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
@@ -490,7 +535,7 @@ test('car driving mode keeps the current track and offers touch and D-pad contro
     await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 110, y }] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await touch.detach();
-    await expect(player.locator('h1')).toHaveText('遥远的海岸线'.repeat(10));
+    await expect(playerTitle()).toHaveText('遥远的海岸线'.repeat(10));
 });
 
 test('car lighting switches manually, follows the system and restores its schedule', async ({ page }, testInfo) => {
@@ -502,20 +547,23 @@ test('car lighting switches manually, follows the system and restores its schedu
     const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
     const app = page.locator('.tv-app');
     const player = page.locator('#tv-layer-player');
+    const playerTitle = () => player.locator('h1:visible, .tv-control-main > .tv-control-song strong:visible');
     await key('car-play').tap();
     await expect(page.locator('.car-song-copy strong')).toHaveText('山间晚风');
     await key('car-open-player').tap();
     await key('controls-next').tap();
-    await expect(player.locator('h1')).toHaveText('日落公路');
+    await expect(playerTitle()).toHaveText('日落公路');
     await key('controls-effects').tap();
     await key('car-lighting-day').tap();
     await expect(app).toHaveAttribute('data-car-lighting', 'day');
     await key('car-dock-filmWidescreen').tap();
     await page.keyboard.press('Escape');
-    await expect(player.locator('h1')).toHaveCSS('color', 'rgb(23, 38, 54)');
+    await expect(playerTitle()).toHaveCSS('color', 'rgb(23, 38, 54)');
     await expect(player.locator('.tv-control-dock')).toHaveCSS('background-color', 'rgb(231, 237, 243)');
+    await expect(player.locator('.car-theme-current')).toHaveCSS('-webkit-text-fill-color', 'rgb(23, 38, 54)');
     await key('controls-effects').tap();
     await key('car-dock-violetLyrics').tap();
+    await expect(playerTitle()).toHaveCSS('color', 'rgb(23, 38, 54)');
     await key('car-lighting-night').tap();
     await expect(app).toHaveAttribute('data-car-lighting', 'night');
     await key('car-lighting-black').tap();
@@ -535,13 +583,13 @@ test('car lighting switches manually, follows the system and restores its schedu
     await expect(app).toHaveAttribute('data-car-lighting', 'day');
     await page.keyboard.press('Escape');
     await expect(player).toHaveCSS('background-color', 'rgb(242, 246, 250)');
-    await expect(player.locator('h1')).toHaveCSS('color', 'rgb(23, 38, 54)');
+    await expect(playerTitle()).toHaveCSS('color', 'rgb(23, 38, 54)');
     await expect(player.locator('.car-theme-current')).toHaveCSS('background-image', /rgb\(85, 103, 119\)/);
     await expect(player.locator('.car-photon-wave-canvas')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('car-day.png') });
     await page.clock.fastForward(180_000);
     await expect(app).toHaveAttribute('data-car-lighting', 'night');
-    await expect(player.locator('h1')).toHaveCSS('color', 'rgb(215, 220, 230)');
+    await expect(playerTitle()).toHaveCSS('color', 'rgb(215, 220, 230)');
     await page.screenshot({ path: testInfo.outputPath('car-night.png') });
     await page.reload({ waitUntil: 'commit' });
     await expect(app).toHaveAttribute('data-car-lighting', 'night');

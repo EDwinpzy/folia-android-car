@@ -59,6 +59,21 @@
     background: var(--car-deep) !important;
 }
 
+.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock] .tv-control-main > .tv-control-song strong,
+.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock] .car-lyric-line {
+    color: var(--car-ink) !important;
+    text-shadow: none !important;
+}
+
+.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock="cinemaFull"] .car-lyric-line.is-active .car-theme-current,
+.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock="filmWidescreen"] .car-lyric-line.is-active .car-theme-current {
+    -webkit-text-fill-color: var(--car-ink) !important;
+}
+
+.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock] .tv-control-main > .tv-control-song small {
+    color: var(--car-muted) !important;
+}
+
 .tv-app.is-car[data-car-lighting="day"] .car-driving-toggle {
     background: var(--apple-surface-strong);
     color: var(--car-ink);

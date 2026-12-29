@@ -13,6 +13,7 @@ export type TvLayerId =
     | 'search'
     | 'login'
     | 'exit'
+    | 'update'
     | 'failure';
 
 const FOCUSABLE_SELECTOR = '[data-tv-focusable="true"]:not(:disabled):not([aria-disabled="true"])';

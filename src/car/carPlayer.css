@@ -38,33 +38,98 @@
     display: none !important;
 }
 
-.tv-app.is-car .car-settings-group button .car-update-switch {
-    width: 50px;
-    height: 29px;
-    min-height: 29px;
-    padding: 3px;
-    border: 0;
+.tv-app.is-car .car-update-overlay {
+    z-index: 60;
+}
+
+.tv-app.is-car .car-update-panel {
+    width: min(560px, 88vw);
+    max-height: min(480px, 84vh);
+}
+
+.tv-app.is-car .car-update-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 4px 0 2px;
+}
+
+.tv-app.is-car .car-update-headline {
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: var(--apple-ink, #f5f5f7);
+}
+
+.tv-app.is-car .car-update-meta {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--apple-muted, rgba(255, 255, 255, 0.65));
+}
+
+.tv-app.is-car .car-update-progress {
+    width: 100%;
+    height: 8px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, .18);
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+}
+
+.tv-app.is-car .car-update-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--apple-accent, #ff526e);
+    transition: width 180ms ease;
+}
+
+.tv-app.is-car .car-update-notes {
+    margin: 0;
+    padding: 12px 14px;
+    max-height: 160px;
+    overflow-y: auto;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--apple-muted, rgba(255, 255, 255, 0.78));
+    font-family: inherit;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.tv-app.is-car .car-update-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.tv-app.is-car .car-update-btn {
+    flex: 1;
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--apple-ink, #f5f5f7);
+    font-size: 0.96rem;
+    font-weight: 600;
     display: inline-flex;
     align-items: center;
-    flex: none;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
 }
 
-.tv-app.is-car .car-settings-group button .car-update-switch > span {
-    width: 23px;
-    height: 23px;
-    border-radius: 50%;
-    background: #ffffff;
-    transition: transform 180ms ease;
-}
-
-.tv-app.is-car .car-settings-group button .car-update-switch.is-on {
+.tv-app.is-car .car-update-btn.is-primary {
+    border-color: transparent;
     background: var(--apple-accent, #ff526e);
+    color: #ffffff;
 }
 
-.tv-app.is-car .car-settings-group button .car-update-switch.is-on > span {
-    transform: translateX(21px);
+.tv-app.is-car .car-update-btn:disabled {
+    opacity: 0.65;
+    cursor: default;
 }
 
 /* Seamless home console: no card frame around the cover and no pane-to-pane box outline. */
@@ -540,9 +605,88 @@
 }
 
 [data-car-dock="vinyl"] .car-theme-copy { grid-area: 1 / 1; }
-[data-car-dock="vinyl"] .car-lyric-line.is-active {
-    font-size: clamp(21px, min(3.4vw, 5vh), 72px);
-    font-size: clamp(21px, min(3.4cqw, 5vh), 72px);
+.car-themed-player[data-car-dock-meta] .car-lyrics-shell {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+[data-car-dock="vinyl"] .car-lyric-track,
+[data-car-dock="warmCover"] .car-lyric-track {
+    padding: 24% 0;
+    gap: 1.35vh;
+}
+[data-car-dock="vinyl"] .car-lyric-line.is-active,
+[data-car-dock="warmCover"] .car-lyric-line.is-active {
+    font-size: clamp(28px, min(4.8vw, 7.2vh), 96px);
+    font-size: clamp(28px, min(4.8cqw, 7.2vh), 96px);
+}
+[data-car-dock="vinyl"] .car-lyric-line.is-near,
+[data-car-dock="warmCover"] .car-lyric-line.is-near {
+    font-size: clamp(18px, min(2.7vw, 3.8vh), 52px);
+    font-size: clamp(18px, min(2.7cqw, 3.8vh), 52px);
+}
+[data-car-dock="vinyl"] .car-lyric-line.is-past,
+[data-car-dock="vinyl"] .car-lyric-line.is-future,
+[data-car-dock="warmCover"] .car-lyric-line.is-past,
+[data-car-dock="warmCover"] .car-lyric-line.is-future {
+    font-size: clamp(15px, min(2.2vw, 3vh), 42px);
+    font-size: clamp(15px, min(2.2cqw, 3vh), 42px);
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
+    display: flex !important;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    align-self: center;
+    align-items: center;
+    min-width: 0;
+    max-width: calc(100% - clamp(44px, 5.4cqw, 88px) - 16px);
+    margin-left: clamp(44px, 5.4cqw, 88px);
+    padding: 0;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main,
+.tv-app.is-car.is-queue-open .car-themed-player[data-car-dock-meta] .tv-control-main {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song img {
+    display: none !important;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song > span {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35vh;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song strong {
+    display: block;
+    max-width: 100%;
+    font-size: clamp(18px, min(2cqw, 3.2vh), 32px);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--car-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song small {
+    display: block;
+    max-width: 100%;
+    font-size: clamp(12px, min(1.2cqw, 2vh), 20px);
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--car-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-transport [data-tv-focus-key="controls-like"] {
+    margin-left: 0;
 }
 [data-car-dock="vinyl"] .car-theme-art {
     grid-area: 1 / 2;
@@ -705,7 +849,8 @@
 
 [data-car-dock="warmCover"] .car-theme-art { width: min(100%, 52vh); }
 [data-car-dock="violetLyrics"] .car-theme-art { width: min(100%, 43vh); justify-self: center; }
-[data-car-dock="violetLyrics"] .car-lyrics-shell { height: clamp(220px, 48vh, 540px); }
+[data-car-dock="violetLyrics"] .car-lyrics-shell { height: auto; flex: 1 1 auto; }
+[data-car-dock="violetLyrics"] .car-lyric-track { padding: 22% 0; gap: 1.3vh; }
 [data-car-dock="violetLyrics"] .car-lyric-line.is-active {
     font-size: clamp(26px, min(5.4vw, 8.4vh), 122px);
     font-size: clamp(26px, min(5.8cqw, 8.4vh), 122px);
@@ -1527,7 +1672,7 @@
 
 .car-themed-player[data-car-dock="filmWidescreen"] .car-lyrics-shell {
     flex: none;
-    height: clamp(114px, 20vh, 178px);
+    height: clamp(132px, 23vh, 210px);
     max-height: none;
     margin-top: auto;
     padding-top: 0;
@@ -1553,15 +1698,25 @@
 
 .car-themed-player[data-car-dock="filmWidescreen"] .car-lyric-line.is-active {
     color: #fff6e0;
-    font-size: clamp(22px, min(3cqw, 5.2vh), 42px);
+    font-size: clamp(26px, min(3.4cqw, 5.8vh), 50px);
     letter-spacing: 0.08em;
     text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9);
 }
 
 .car-themed-player[data-car-dock="filmWidescreen"] .car-lyric-line.is-near {
     color: rgba(244, 235, 216, 0.56);
-    font-size: clamp(14px, min(1.5cqw, 2.5vh), 20px);
+    font-size: clamp(16px, min(1.7cqw, 2.8vh), 24px);
     letter-spacing: 0.05em;
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"] .tv-control-main > .tv-control-song strong {
+    font-family: "STZhongsong", "STSong", "Noto Serif CJK SC", Georgia, serif;
+    letter-spacing: 0.04em;
+    color: #fff8ea;
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"] .tv-control-main > .tv-control-song small {
+    color: rgba(244, 235, 216, 0.72);
 }
 
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"] > .tv-control-dock {

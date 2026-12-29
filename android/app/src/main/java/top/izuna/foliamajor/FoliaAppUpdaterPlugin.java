@@ -98,12 +98,6 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     protected void handleOnStart() {
         super.handleOnStart();
         activityStarted = true;
-        autoCancelled.set(false);
-        String pendingTag = prefs().getString("verified_tag", "");
-        if ("ready".equals(state) && !pendingTag.isEmpty()
-            && !pendingTag.equals(prefs().getString("last_prompted_tag", ""))) {
-            launchInstallerInternal();
-        }
     }
 
     @Override
@@ -127,7 +121,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void checkNow(PluginCall call) {
         boolean manual = call.getBoolean("manual", false);
-        long requestedInterval = call.getDouble("intervalMs", 900_000d).longValue();
+        long requestedInterval = call.getDouble("intervalMs", 3_600_000d).longValue();
         long intervalMs = manual ? 0L : Math.max(60_000L, requestedInterval);
         SharedPreferences prefs = prefs();
         long now = System.currentTimeMillis();
@@ -562,11 +556,6 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             if (state.equals("idle") || state.equals("up-to-date")) {
                 setState("ready", 100, "");
                 emitStatus();
-                if (!autoCancelled.get() && activityStarted
-                    && !tag.equals(prefs().getString("last_prompted_tag", ""))) {
-                    prefs().edit().putString("last_prompted_tag", tag).apply();
-                    launchInstallerInternal();
-                }
             }
             return true;
         } catch (Exception error) {

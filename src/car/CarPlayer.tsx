@@ -24,6 +24,10 @@ const DRAG_THRESHOLD_PX = 10;
 
 const clampProgress = (value: number): number => Math.min(1, Math.max(0, value));
 
+const hasCarDockMetaLayout = (dock: CarPlayerLook['dock']): boolean => (
+    dock === 'vinyl' || dock === 'warmCover' || dock === 'violetLyrics' || dock === 'filmWidescreen'
+);
+
 // Both layouts share the same controls, focus keys and player model.
 export const CarPlayer = ({
     player, inert, onBack, onOpenQueue, onOpenEffects, onSeekingChange, onSongLikeChanged,
@@ -44,6 +48,7 @@ export const CarPlayer = ({
     const artRef = useRef<HTMLDivElement>(null);
     const copyRef = useRef<HTMLDivElement>(null);
     const [driving, setDriving] = useState(false);
+    const dockMetaLayout = hasCarDockMetaLayout(look.dock);
     useCarPlayerEntrance(pageRef, artRef, copyRef);
     const status = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.player.loading')
         : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '') || like.notice?.text;
@@ -51,6 +56,7 @@ export const CarPlayer = ({
     return (
         <div ref={pageRef} id="tv-layer-player" data-tv-layer="controls" data-tv-car-controls
             data-car-dock={driving ? undefined : look.dock}
+            data-car-dock-meta={!driving && dockMetaLayout || undefined}
             data-car-driving={driving || undefined}
             data-car-playing={player.status === 'playing' || undefined}
             data-car-modal-blocked={inert || undefined}
@@ -71,19 +77,20 @@ export const CarPlayer = ({
             </div>
             {driving
                 ? <CarDrivingStage player={player} status={status} />
-                : <CarThemedStage player={player} look={look} artRef={artRef} copyRef={copyRef} status={status} />}
+                : <CarThemedStage player={player} look={look} dockMetaLayout={dockMetaLayout} artRef={artRef} copyRef={copyRef} status={status} />}
             <TvControlDock player={player} like={like} constrained car blocked={inert}
                 photonWave={!driving && (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics'}
-                capsuleTransport={!driving && look.dock === 'cinemaFull'}
+                capsuleTransport={!driving && (look.dock === 'cinemaFull' || dockMetaLayout)}
                 onOpenQueue={onOpenQueue} onOpenEffects={driving ? undefined : onOpenEffects}
                 onPrevious={player.skipPrevious} onSeekingChange={onSeekingChange} />
         </div>
     );
 };
 
-const CarThemedStage = ({ player, look, artRef, copyRef, status }: {
+const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status }: {
     player: TvPlayerModel;
     look: CarPlayerLook;
+    dockMetaLayout: boolean;
     artRef: RefObject<HTMLDivElement | null>;
     copyRef: RefObject<HTMLDivElement | null>;
     status?: string;
@@ -388,7 +395,7 @@ const CarThemedStage = ({ player, look, artRef, copyRef, status }: {
                     {isLiquidMesh && metaBlock}
                 </div>
                 <div ref={copyRef} className="car-theme-copy">
-                    {!isLiquidMesh && metaBlock}
+                    {!isLiquidMesh && !dockMetaLayout && metaBlock}
                     {status && <p className="car-theme-status" role="status">{status}</p>}
                     {lines?.length ? (
                         <div className={scrubLine ? 'car-lyrics-shell is-scrubbing' : 'car-lyrics-shell'}>
