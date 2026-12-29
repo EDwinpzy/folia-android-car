@@ -81,6 +81,7 @@ export const useTvPlayer = (isCar = false): TvPlayerModel => {
         queue: playback.queue,
         lyrics: playback.lyrics,
         status: playback.status,
+        recovering: playback.recovering,
         error: playback.error,
         currentTime: transport.currentTime,
         positionRevision: transport.positionRevision,

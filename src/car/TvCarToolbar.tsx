@@ -40,7 +40,7 @@ export const TvCarToolbar = ({
     const song = player.currentSong;
     const like = useTvSongLike(song, onLikeChanged);
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
-    const isPlaying = player.status === 'playing';
+    const isPlaying = (player.status === 'playing' || player.recovering);
     const transportLabel = isPlaying ? t('tv.player.pause') : t('tv.player.play');
     const playModeLabel = player.playMode === 'single'
         ? t('tv.player.playModeSingle')

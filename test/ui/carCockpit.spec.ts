@@ -377,30 +377,37 @@ test('recent songs open the full player and return to the library', async ({ pag
     }
 });
 
-async function seedCarAudio(page: Page) {
+async function seedCarAudio(page: Page, online = false) {
     // Supply a silent PCM clip at the media boundary, preserving the actual player and queue.
-    const clip = Buffer.alloc(44 + 8000 * 30, 128);
-    clip.write('RIFF');
-    clip.writeUInt32LE(clip.length - 8, 4);
-    clip.write('WAVEfmt ', 8);
-    clip.writeUInt32LE(16, 16);
-    clip.writeUInt16LE(1, 20);
-    clip.writeUInt16LE(1, 22);
-    clip.writeUInt32LE(8000, 24);
-    clip.writeUInt32LE(8000, 28);
-    clip.writeUInt16LE(1, 32);
-    clip.writeUInt16LE(8, 34);
-    clip.write('data', 36);
-    clip.writeUInt32LE(clip.length - 44, 40);
+    const header = new Uint8Array(44);
+    const pcm = new DataView(header.buffer);
+    const encoder = new TextEncoder();
+    header.set(encoder.encode('RIFF'));
+    pcm.setUint32(4, 36 + 8000 * 30, true);
+    header.set(encoder.encode('WAVEfmt '), 8);
+    pcm.setUint32(16, 16, true);
+    pcm.setUint16(20, 1, true);
+    pcm.setUint16(22, 1, true);
+    pcm.setUint32(24, 8000, true);
+    pcm.setUint32(28, 8000, true);
+    pcm.setUint16(32, 1, true);
+    pcm.setUint16(34, 8, true);
+    header.set(encoder.encode('data'), 36);
+    pcm.setUint32(40, 8000 * 30, true);
+    const clip = btoa(String.fromCharCode(...header) + String.fromCharCode(128).repeat(8000 * 30));
     await page.route('**/tvPlaybackSource.ts*', async route => {
         const url = new URL(route.request().url());
         if (url.searchParams.has('original')) return route.continue();
         url.searchParams.set('original', '1');
         await route.fulfill({ contentType: 'application/javascript', body: `
             export * from '${url.pathname}${url.search}';
-            export const loadTvSongAudio = async song => ({
-                song, localSong: null, audioSrc: 'data:audio/wav;base64,${clip.toString('base64')}',
-            });
+            import { TvPlaybackSourceError } from '${url.pathname}${url.search}';
+            export const loadTvSongAudio = async song => {
+                const attempts = Number(sessionStorage.getItem('loads') || 0) + 1;
+                sessionStorage.setItem('loads', String(attempts));
+                if (sessionStorage.getItem('offline')) throw new TvPlaybackSourceError('unreachable');
+                return { song, localSong: null, audioSrc: 'data:audio/wav;base64,${clip}' };
+            };
             export const loadTvSongLyrics = async ({ song, onLyrics }) => onLyrics(song?.name === '日落公路'
                 ? { lines: [
                     { startTime: 0, endTime: 5, fullText: '天色慢慢亮起来', words: [] },
@@ -408,7 +415,7 @@ async function seedCarAudio(page: Page) {
                 ] } : null);
         ` });
     });
-    await page.addInitScript(() => {
+    await page.addInitScript(useOnline => {
         if (!localStorage.getItem('folia_car_player_look')) {
             localStorage.setItem('folia_car_player_look', JSON.stringify({ dock: 'violetLyrics' }));
         }
@@ -416,10 +423,12 @@ async function seedCarAudio(page: Page) {
             '#local:': ['山间晚风', '日落公路', '遥远的海岸线'.repeat(10), '夜色渐浓', '星河', '城市漫游', '晴日', '晨光'].map((name, id) => ({
                 name, id: id + 1, artists: [{ id, name: 'Folia Studio' }],
                 album: { id, name, coverUrl: id === 0 ? 'https://p1.music.126.net/folia-car-fixture' : undefined },
-                durationMs: 183000 + id * 7200, sourceRef: { kind: 'local', mediaId: String(id + 1) },
+                durationMs: 183000 + id * 7200, sourceRef: useOnline
+                    ? { kind: 'online', providerId: 'netease', mediaId: String(id + 1) }
+                    : { kind: 'local', mediaId: String(id + 1) },
             })),
         }));
-    });
+    }, online);
 }
 
 test('car restores paused audio at the saved queue position only', async ({ page }) => {
@@ -455,4 +464,57 @@ test('car restores paused audio at the saved queue position only', async ({ page
     await expect(page.locator('.car-song-copy strong')).toHaveText('遥远的海岸线'.repeat(10));
     await expect.poll(position).toBeLessThan(2);
     await expect(audio).toHaveJSProperty('paused', false);
+});
+
+test('car retries an unavailable online track once connectivity returns', async ({ page, context }) => {
+    await seedCarAudio(page, true);
+    await page.goto('/car.html');
+    const play = page.locator('[data-tv-focus-key="car-play"]');
+    await expect(play).toBeVisible();
+    await page.evaluate(() => sessionStorage.setItem('offline', '1'));
+    await context.setOffline(true);
+    await play.tap();
+    const loads = () => page.evaluate(() => Number(sessionStorage.getItem('loads')));
+    await expect.poll(loads).toBe(1);
+    await page.evaluate(() => sessionStorage.removeItem('offline'));
+    await context.setOffline(false);
+    await expect.poll(loads, { timeout: 5000 }).toBe(2);
+    const audio = page.locator('audio').first();
+    await expect(audio).toHaveJSProperty('paused', false);
+    await audio.evaluate((el: HTMLAudioElement) => { el.currentTime = 12; });
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(12);
+    await context.setOffline(true);
+    await audio.evaluate((el: HTMLAudioElement) => {
+        Object.defineProperty(el, 'error', { configurable: true, value: { code: 2 } });
+        el.dispatchEvent(new Event('error'));
+        Reflect.deleteProperty(el, 'error');
+    });
+    await context.setOffline(false);
+    await expect.poll(loads, { timeout: 5000 }).toBe(3);
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(12);
+    await expect(audio).toHaveJSProperty('paused', false);
+});
+
+test('car pause cancels offline recovery until the driver presses play', async ({ page, context }) => {
+    await seedCarAudio(page, true);
+    await page.goto('/car.html');
+    const play = page.locator('[data-tv-focus-key="car-play"]');
+    await expect(play).toBeVisible();
+    const playLabel = await play.getAttribute('aria-label');
+    await page.evaluate(() => sessionStorage.setItem('offline', '1'));
+    await context.setOffline(true);
+    await play.tap();
+    const loads = () => page.evaluate(() => Number(sessionStorage.getItem('loads')));
+    await expect.poll(loads).toBe(1);
+    await expect.poll(() => play.getAttribute('aria-label')).not.toBe(playLabel);
+    await play.tap();
+    await expect.poll(() => play.getAttribute('aria-label')).toBe(playLabel);
+    await page.evaluate(() => sessionStorage.removeItem('offline'));
+    await context.setOffline(false);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+    expect(await loads()).toBe(1);
+    await expect(page.locator('audio').first()).toHaveJSProperty('paused', true);
+    await play.tap();
+    await expect.poll(loads).toBe(2);
+    await expect(page.locator('audio').first()).toHaveJSProperty('paused', false);
 });

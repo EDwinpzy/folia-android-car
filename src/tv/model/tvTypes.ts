@@ -32,6 +32,7 @@ export type TvPlayerModel = {
     queue: SongResult[];
     lyrics: LyricData | null;
     status: TvPlaybackStatus;
+    recovering?: boolean;
     error: string | null;
     currentTime: MotionValue<number>;
     positionRevision: number;
