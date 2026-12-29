@@ -16,6 +16,7 @@ export type CarUpdateStatus = {
     state: string;
     percent: number;
     error: string;
+    errorCode?: string;
     currentVersion: string;
     tag: string;
     versionName: string;
@@ -30,6 +31,7 @@ export type CarUpdateSnapshot = {
     state: CarUpdateState;
     percent: number;
     error: string;
+    errorCode: string;
     currentVersion: string;
     versionName: string;
     tag: string;
@@ -74,6 +76,7 @@ const parseStatus = (raw: Partial<CarUpdateStatus> | null | undefined): Partial<
     if (raw && UPDATE_STATES.has(raw.state as CarUpdateState)) partial.state = raw.state as CarUpdateState;
     if (typeof raw?.percent === 'number') partial.percent = Math.max(0, Math.min(100, raw.percent || 0));
     if (typeof raw?.error === 'string') partial.error = raw.error;
+    if (typeof raw?.errorCode === 'string') partial.errorCode = raw.errorCode;
     if (typeof raw?.currentVersion === 'string') partial.currentVersion = raw.currentVersion;
     if (typeof raw?.versionName === 'string') partial.versionName = raw.versionName;
     if (typeof raw?.tag === 'string') partial.tag = raw.tag;
@@ -88,6 +91,7 @@ let snapshot: CarUpdateSnapshot = {
     state: 'idle',
     percent: 0,
     error: '',
+    errorCode: '',
     currentVersion: '',
     versionName: '',
     tag: '',
@@ -128,7 +132,8 @@ const runDownload = (automatic: boolean): Promise<CarUpdateSnapshot> => {
             return snapshot;
         })
         .catch((error: unknown) => {
-            emit({ state: 'error', error: error instanceof Error ? error.message : String(error) });
+            const message = error instanceof Error ? error.message : String(error);
+            emit({ state: 'error', error: message, errorCode: 'download_generic' });
             return snapshot;
         })
         .finally(() => { downloadInFlight = null; });
@@ -154,7 +159,8 @@ const runCheck = async (manual: boolean): Promise<CarUpdateSnapshot> => {
         const shouldPrompt = result.skipped !== true && isPromptableState(nextState);
         emit(result, shouldPrompt ? true : undefined);
     } catch (error) {
-        emit({ state: 'error', error: error instanceof Error ? error.message : String(error) });
+        const message = error instanceof Error ? error.message : String(error);
+        emit({ state: 'error', error: message, errorCode: 'generic' });
     }
     return snapshot;
 };
@@ -218,7 +224,8 @@ export const carAppUpdater = {
         try {
             emit(await plugin.openInstaller());
         } catch (error) {
-            emit({ state: 'error', error: error instanceof Error ? error.message : String(error) });
+            const message = error instanceof Error ? error.message : String(error);
+            emit({ state: 'error', error: message, errorCode: 'generic' });
         }
     },
 };
