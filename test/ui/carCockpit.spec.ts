@@ -324,7 +324,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(queue).toBeHidden();
     const player = page.locator('.car-themed-player');
     const presets = page.locator('.car-preset-grid button');
-    await expect(presets).toHaveCount(3);
+    await expect(presets).toHaveCount(6);
     await expect(page.locator('[data-tv-focus-key^="car-background-"], [data-tv-focus-key^="car-theme-"], input[type="file"]')).toHaveCount(0);
     await expect(player.locator('header')).toHaveCount(0);
     await keyTap('car-dock-warmCover');
@@ -370,6 +370,29 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(player).toHaveAttribute('data-car-dock', 'warmCover');
     await page.screenshot({ path: testInfo.outputPath('glass-navy.png') });
     await page.setViewportSize({ width: 1280, height: 720 });
+    await keyTap('controls-effects');
+    await keyTap('car-dock-liquidMesh');
+    await page.keyboard.press('Escape');
+    await expect(player).toHaveAttribute('data-car-dock', 'liquidMesh');
+    await expect(page.locator('.car-player-backdrop')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('liquid-mesh.png') });
+    await keyTap('controls-effects');
+    await keyTap('car-dock-cinemaFull');
+    await page.keyboard.press('Escape');
+    await expect(player).toHaveAttribute('data-car-dock', 'cinemaFull');
+    await expect(page.locator('[data-tv-focus-key="controls-play"]')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('[data-tv-focus-key="controls-like"]')).toBeInViewport({ ratio: 1 });
+    const [nextBox, likeBox] = await Promise.all([
+        page.locator('[data-tv-focus-key="controls-next"]').boundingBox(),
+        page.locator('[data-tv-focus-key="controls-like"]').boundingBox(),
+    ]);
+    expect(nextBox && likeBox && likeBox.x > nextBox.x && likeBox.x < 640).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('cinema-full.png') });
+    await keyTap('controls-effects');
+    await keyTap('car-dock-filmWidescreen');
+    await page.keyboard.press('Escape');
+    await expect(player).toHaveAttribute('data-car-dock', 'filmWidescreen');
+    await page.screenshot({ path: testInfo.outputPath('film-widescreen.png') });
     await keyTap('controls-effects');
     await keyTap('car-dock-violetLyrics');
     await keyTap('car-color-ice');
