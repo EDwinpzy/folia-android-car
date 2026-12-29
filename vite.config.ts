@@ -2,6 +2,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { type ConfigEnv, type Plugin, type UserConfig, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
+import { inlineCarStartup } from './dev/build/carStartup';
 import { commandPinyinPlugin } from './dev/pinyin/commandPinyinPlugin.mjs';
 import { traditionalLocalePlugin } from './dev/i18n/traditionalLocalePlugin.mjs';
 import { icuFoliaDataPlugin } from './dev/icuFolia/icuFoliaDataPlugin.mjs';
@@ -65,6 +66,19 @@ function readDevRequestBody(req: import('http').IncomingMessage): Promise<Uint8A
     req.on('end', () => resolve(new Uint8Array(Buffer.concat(chunks))));
     req.on('error', reject);
   });
+}
+
+// The APK ships both classic scripts locally. Run them in place before the first module,
+// avoiding two blocking WebView requests without changing the Docker runtime config.
+function capacitorCarStartupPlugin(): Plugin {
+  return {
+    name: 'folia-capacitor-car-startup',
+    apply: 'build',
+    transformIndexHtml(html, context) {
+      return inlineCarStartup(html, context.path, process.env.FOLIA_BUILD_TARGET,
+        source => fs.readFileSync(path.join(__dirname, 'public', source), 'utf8'));
+    },
+  };
 }
 
 /**
@@ -363,6 +377,7 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
           ]
         }
       }),
+      capacitorCarStartupPlugin(),
       capacitorLegacyCascadeLayersPlugin(),
     ],
     define: {
