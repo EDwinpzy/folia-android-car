@@ -228,6 +228,8 @@ export default {
     },
     "car": {
       "brand": "Folia",
+      "drivingMode": "Chế độ lái xe",
+      "drivingLyrics": "Hiện lời đang phát",
       "title": "Chế độ ô tô",
       "subtitle": "Vô lăng, cảm ứng và màn hình lớn",
       "nowPlaying": "Đang phát",

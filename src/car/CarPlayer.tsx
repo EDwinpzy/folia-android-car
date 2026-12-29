@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
-import { ChevronLeft, Play } from 'lucide-react';
+import { CarFront, ChevronLeft, Play } from 'lucide-react';
 import { carPlaybackNotice } from './carPlaybackNotice';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
@@ -13,7 +13,9 @@ import { resolveTvTouchGesture } from '../tv/model/tvTouchGesture';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
 import type { SongResult } from '../types';
+import type { CarPlayerLook } from '../types/carPlayerLook';
 import { useCarPlayerEntrance } from './carMotion';
+import { CarDrivingStage } from './CarDrivingStage';
 import { CarPlayerCover } from './CarPlayerCover';
 
 const LYRIC_ANCHOR_RATIO = 0.45;
@@ -22,7 +24,7 @@ const DRAG_THRESHOLD_PX = 10;
 
 const clampProgress = (value: number): number => Math.min(1, Math.max(0, value));
 
-// The presets share one lyric timeline and one fixed bottom control dock.
+// Both layouts share the same controls, focus keys and player model.
 export const CarPlayer = ({
     player, inert, onBack, onOpenQueue, onOpenEffects, onSeekingChange, onSongLikeChanged,
 }: {
@@ -38,10 +40,59 @@ export const CarPlayer = ({
     const look = useCarPlayerSettingsStore(state => state.carPlayerLook);
     const song = player.currentSong;
     const like = useTvSongLike(song, onSongLikeChanged);
+    const pageRef = useRef<HTMLDivElement>(null);
+    const artRef = useRef<HTMLDivElement>(null);
+    const copyRef = useRef<HTMLDivElement>(null);
+    const [driving, setDriving] = useState(false);
+    useCarPlayerEntrance(pageRef, artRef, copyRef);
+    const status = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.player.loading')
+        : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '') || like.notice?.text;
+
+    return (
+        <div ref={pageRef} id="tv-layer-player" data-tv-layer="controls" data-tv-car-controls
+            data-car-dock={driving ? undefined : look.dock}
+            data-car-driving={driving || undefined}
+            data-car-playing={player.status === 'playing' || undefined}
+            data-car-modal-blocked={inert || undefined}
+            className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
+            <div className="car-player-topbar" data-tv-fixed-focus
+                data-tv-focus-group="car-player-header" data-tv-focus-axis="horizontal">
+                <button type="button" className="car-player-back" data-tv-focusable="true"
+                    data-tv-focus-key="car-player-back" disabled={inert}
+                    onClick={onBack} aria-label={t('ui.backToHome')}>
+                    <ChevronLeft size={38} strokeWidth={2.9} />
+                </button>
+                <button type="button" className="car-driving-toggle" data-tv-focusable="true"
+                    data-tv-focus-key="car-driving-toggle" disabled={inert}
+                    aria-pressed={driving} onClick={() => setDriving(!driving)}>
+                    <CarFront size={22} aria-hidden="true" />
+                    {t('tv.car.drivingMode')}
+                </button>
+            </div>
+            {driving
+                ? <CarDrivingStage player={player} status={status} />
+                : <CarThemedStage player={player} look={look} artRef={artRef} copyRef={copyRef} status={status} />}
+            <TvControlDock player={player} like={like} constrained car blocked={inert}
+                photonWave={!driving && look.dock === 'violetLyrics'}
+                capsuleTransport={!driving && look.dock === 'cinemaFull'}
+                onOpenQueue={onOpenQueue} onOpenEffects={driving ? undefined : onOpenEffects}
+                onPrevious={player.skipPrevious} onSeekingChange={onSeekingChange} />
+        </div>
+    );
+};
+
+const CarThemedStage = ({ player, look, artRef, copyRef, status }: {
+    player: TvPlayerModel;
+    look: CarPlayerLook;
+    artRef: RefObject<HTMLDivElement | null>;
+    copyRef: RefObject<HTMLDivElement | null>;
+    status?: string;
+}) => {
+    const { t } = useTranslation();
+    const song = player.currentSong;
     const cover = resolveTvSongCoverUrl(song, TV_COVER_SIZE.backdrop);
     const coverPreview = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
     const lines = player.status === 'error' ? undefined : player.lyrics?.lines;
-    const isPlaying = player.status === 'playing';
     const isVinyl = look.dock === 'vinyl';
     const isLiquidMesh = look.dock === 'liquidMesh';
     const isCinemaFull = look.dock === 'cinemaFull';
@@ -54,9 +105,6 @@ export const CarPlayer = ({
     const [scrubIndex, setScrubIndex] = useState<number | null>(null);
     const cursorRef = useRef(cursor);
     const scrubIndexRef = useRef<number | null>(null);
-    const pageRef = useRef<HTMLDivElement>(null);
-    const artRef = useRef<HTMLDivElement>(null);
-    const copyRef = useRef<HTMLDivElement>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
     const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
     const activeTextRef = useRef<HTMLSpanElement>(null);
@@ -66,8 +114,6 @@ export const CarPlayer = ({
     const settleTimerRef = useRef<number | null>(null);
     const lastLinesRef = useRef(lines);
     const lastDockRef = useRef(look.dock);
-
-    useCarPlayerEntrance(pageRef, artRef, copyRef);
 
     const clearSettleTimer = useCallback(() => {
         if (settleTimerRef.current !== null) {
@@ -283,8 +329,6 @@ export const CarPlayer = ({
 
     const songName = song?.name || t('tv.player.noSong');
     const artist = song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong');
-    const status = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.player.loading')
-        : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '');
     const gestureStart = useRef<{ id: number; x: number; y: number } | null>(null);
     const startGesture = (event: PointerEvent<HTMLElement>) => {
         if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -307,10 +351,7 @@ export const CarPlayer = ({
     );
 
     return (
-        <div ref={pageRef} id="tv-layer-player" data-tv-layer="player" data-car-dock={look.dock}
-            data-car-playing={isPlaying || undefined}
-            data-car-modal-blocked={inert || undefined}
-            className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
+        <>
             {hasCoverBackdrop && (
                 <div className="car-player-backdrop" aria-hidden="true">
                     {backdropUrl && (
@@ -319,13 +360,6 @@ export const CarPlayer = ({
                     <div className="car-backdrop-tint" />
                 </div>
             )}
-            <div className="car-player-topbar" data-tv-fixed-focus>
-                <button type="button" className="car-player-back" data-tv-focusable="true"
-                    data-tv-focus-key="car-player-back" disabled={inert}
-                    onClick={onBack} aria-label={t('ui.backToHome')}>
-                    <ChevronLeft size={38} strokeWidth={2.9} />
-                </button>
-            </div>
             <section className="car-theme-stage"
                 onPointerDown={startGesture} onPointerUp={finishGesture}
                 onPointerCancel={() => { gestureStart.current = null; }}>
@@ -355,7 +389,7 @@ export const CarPlayer = ({
                 </div>
                 <div ref={copyRef} className="car-theme-copy">
                     {!isLiquidMesh && metaBlock}
-                    {(status || like.notice) && <p className="car-theme-status" role="status">{status || like.notice?.text}</p>}
+                    {status && <p className="car-theme-status" role="status">{status}</p>}
                     {lines?.length ? (
                         <div className={scrubLine ? 'car-lyrics-shell is-scrubbing' : 'car-lyrics-shell'}>
                             {scrubLine && (
@@ -426,11 +460,6 @@ export const CarPlayer = ({
                     ) : null}
                 </div>
             </section>
-            <TvControlDock player={player} like={like} constrained car blocked={inert}
-                photonWave={look.dock === 'violetLyrics'}
-                capsuleTransport={isCinemaFull}
-                onOpenQueue={onOpenQueue} onOpenEffects={onOpenEffects} onPrevious={player.skipPrevious}
-                onSeekingChange={onSeekingChange} />
-        </div>
+        </>
     );
 };

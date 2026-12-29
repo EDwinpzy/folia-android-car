@@ -9,6 +9,7 @@ import {
     focusTvElement,
     focusTvElementByKey,
     getActiveTvFocusElement,
+    getTvFocusLayerRoot,
     getTvFocusableElements,
     type TvLayerId,
 } from '../input/focusDom';
@@ -38,7 +39,7 @@ const toRect = (element: HTMLElement): TvFocusRect | null => {
 };
 
 const isElementInLayer = (element: HTMLElement | null, layer: TvLayerId): boolean => (
-    Boolean(element?.closest(`#tv-layer-${layer}`))
+    Boolean(element && getTvFocusLayerRoot(layer)?.contains(element))
 );
 
 export const useTvFocus = (
@@ -161,24 +162,27 @@ export const useTvFocus = (
 
         const observeLayer = (root: HTMLElement) => {
             if (stopped) return;
+            const attributeFilter = ['aria-disabled', 'disabled', 'hidden', 'inert'];
+            // Car lyrics and seek indicators update inline styles while audio is playing.
+            if (!root.hasAttribute('data-tv-car-controls')) attributeFilter.push('style');
             layerObserver = new MutationObserver(scheduleFocus);
             layerObserver.observe(root, {
                 childList: true,
                 subtree: true,
                 attributes: true,
-                attributeFilter: ['aria-disabled', 'disabled', 'hidden', 'style'],
+                attributeFilter,
             });
             scheduleFocus();
         };
 
-        const root = document.getElementById(`tv-layer-${activeLayer}`);
+        const root = getTvFocusLayerRoot(activeLayer);
         if (root) {
             observeLayer(root);
         } else {
             // Lazy surfaces can suspend for a frame after the route changes. Keep watching until
             // their layer root exists instead of leaving focus on BODY until the first D-pad press.
             rootObserver = new MutationObserver(() => {
-                const mountedRoot = document.getElementById(`tv-layer-${activeLayer}`);
+                const mountedRoot = getTvFocusLayerRoot(activeLayer);
                 if (!mountedRoot) return;
                 rootObserver?.disconnect();
                 rootObserver = null;

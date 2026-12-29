@@ -228,6 +228,8 @@ export default {
     },
     "car": {
       "brand": "Folia",
+      "drivingMode": "驾驶模式",
+      "drivingLyrics": "显示当前歌词",
       "title": "车载音乐",
       "subtitle": "方向盘、触控与大屏",
       "nowPlaying": "当前播放",

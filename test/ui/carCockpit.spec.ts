@@ -1,7 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // Exercise the actual car entry with isolated history and silent audio and no credentials.
-test.use({ hasTouch: true, locale: 'zh-CN' });
+test.use({ hasTouch: true, locale: 'zh-CN', serviceWorkers: 'block' });
+
+test.beforeEach(async ({ page }) => {
+    await page.route(url => /^https?:$/.test(url.protocol) && url.hostname !== '127.0.0.1', route => route.abort());
+});
 
 test('car library and transport stay reachable across head unit sizes', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('folia_app_language', 'en'));
@@ -347,6 +351,10 @@ test('recent songs open the full player and return to the library', async ({ pag
     ]);
     expect(nextBox && likeBox && likeBox.x > nextBox.x && likeBox.x < 640).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('cinema-full.png') });
+    await keyTap('car-driving-toggle');
+    await expect(player).toHaveAttribute('data-car-driving', 'true');
+    await keyTap('car-driving-toggle');
+    await expect(player).toHaveAttribute('data-car-dock', 'cinemaFull');
     await keyTap('controls-effects');
     await keyTap('car-dock-filmWidescreen');
     await page.keyboard.press('Escape');
@@ -387,8 +395,9 @@ test('recent songs open the full player and return to the library', async ({ pag
     await keyTap('car-player-back');
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(page.locator('[data-tv-focus-key="search-input"]')).toHaveValue('Folia Studio');
-    await page.reload();
+    await page.reload({ waitUntil: 'commit' });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-tv-focus-key="car-open-player"]')).toBeVisible();
     await keyTap('car-open-player');
     await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
     await expect(wave).toHaveCount(0);
@@ -398,6 +407,90 @@ test('recent songs open the full player and return to the library', async ({ pag
     async function keyTap(id: string) {
         await page.locator(`[data-tv-focus-key="${id}"]`).tap({ timeout: 5000 });
     }
+});
+
+test('car driving mode keeps the current track and offers touch and D-pad controls', async ({ page }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedCarAudio(page);
+    await page.route('**/folia-car-fixture*', route => route.abort());
+    await page.goto('/car.html', { waitUntil: 'domcontentloaded' });
+    const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
+    await key('car-play').tap();
+    await key('car-open-player').tap();
+    const player = page.locator('#tv-layer-player');
+    await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
+    await key('controls-effects').focus();
+    await page.keyboard.press('Enter');
+    await expect(key('car-dock-violetLyrics')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(key('controls-effects')).toBeFocused();
+    await key('controls-next').tap();
+    await expect(player.locator('h1')).toHaveText('日落公路');
+    const toggle = key('car-driving-toggle');
+    const play = key('controls-play');
+    await expect(play).toHaveAccessibleName('暂停');
+    await play.tap();
+    const audio = page.locator('audio').first();
+    await expect.poll(() => audio.evaluate(element => (element as HTMLAudioElement).paused)).toBe(true);
+    const position = await audio.evaluate(element => (element as HTMLAudioElement).currentTime);
+    await key('car-player-back').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toBeFocused();
+    await expect(player.locator('h1')).toHaveText('日落公路');
+    expect(await audio.evaluate(element => (element as HTMLAudioElement).currentTime)).toBe(position);
+    await expect(page.locator('.car-driving-line')).toHaveText('天色慢慢亮起来');
+    await expect(page.locator('.car-theme-lyrics, .car-photon-wave-canvas')).toHaveCount(0);
+    await key('car-driving-lyrics').tap();
+    await expect(page.locator('.car-driving-line')).toHaveCount(0);
+    await key('car-driving-lyrics').tap();
+    await expect(page.locator('.car-driving-line')).toBeVisible();
+
+    for (const [width, height] of [[800, 480], [1280, 720]]) {
+        await page.setViewportSize({ width, height });
+        for (const id of ['controls-prev', 'controls-play', 'controls-next', 'controls-queue', 'car-driving-toggle']) {
+            await expect(key(id)).toBeInViewport({ ratio: 1 });
+            const bounds = await key(id).boundingBox();
+            if (!bounds) throw new Error(`Missing driving control: ${id}`);
+            expect(Math.min(bounds.width, bounds.height), id).toBeGreaterThanOrEqual(48);
+        }
+        await page.screenshot({ path: testInfo.outputPath(`driving-${width}.png`) });
+    }
+
+    await key('controls-queue').tap();
+    await expect(page.locator('#tv-layer-queue')).toBeVisible();
+    await key('queue-current').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#tv-layer-queue')).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await play.focus();
+    for (let step = 0; step < 3; step += 1) {
+        const focused = await page.locator(':focus').getAttribute('data-tv-focus-key');
+        if (focused === 'car-driving-toggle') break;
+        await page.keyboard.press(focused === 'car-player-back' ? 'ArrowRight' : 'ArrowUp');
+    }
+    if (await key('car-player-back').evaluate(el => el === document.activeElement)) {
+        await page.keyboard.press('ArrowRight');
+    }
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
+    await expect(player.locator('h1')).toHaveText('日落公路');
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    const stage = await page.locator('.car-driving-copy').boundingBox();
+    if (!stage) throw new Error('Missing driving stage');
+    const touch = await page.context().newCDPSession(page);
+    const x = stage.x + stage.width / 2;
+    const y = stage.y + stage.height / 2;
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 110, y }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+    await expect(player.locator('h1')).toHaveText('遥远的海岸线'.repeat(10));
 });
 
 async function seedCarAudio(page: Page, online = false) {
@@ -463,7 +556,7 @@ async function seedCarAudio(page: Page, online = false) {
 test('car restores paused audio at the saved queue position only', async ({ page }) => {
     await seedCarAudio(page);
     await page.route('https://p1.music.126.net/folia-car-fixture*', route => route.abort());
-    await page.goto('/car.html');
+    await page.goto('/car.html', { waitUntil: 'commit' });
     const tap = (key: string) => page.locator(`[data-tv-focus-key="${key}"]`).tap();
     const audio = page.locator('audio').first();
     const position = () => audio.evaluate((el: HTMLAudioElement) => el.currentTime);
@@ -475,7 +568,7 @@ test('car restores paused audio at the saved queue position only', async ({ page
     await tap('car-play');
     await audio.evaluate((el: HTMLAudioElement) => { el.currentTime = 16.5; });
     await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('folia_car_playback_position') || '{}') as { seconds?: number }).seconds)).toBe(16.5);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'commit' });
     await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
     await expect(audio).toHaveJSProperty('paused', true);
     const slider = page.locator('.tv-car-console input');
@@ -484,7 +577,7 @@ test('car restores paused audio at the saved queue position only', async ({ page
         el.value = '10';
         el.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'commit' });
     await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
     await expect.poll(async () => Number(await slider.inputValue())).toBeCloseTo(10, 1);
     await tap('car-play');

@@ -228,6 +228,8 @@ export default {
     },
     "car": {
       "brand": "Folia",
+      "drivingMode": "Driving mode",
+      "drivingLyrics": "Show current lyric",
       "title": "Car mode",
       "subtitle": "Steering wheel, touch and large screens",
       "nowPlaying": "Now playing",

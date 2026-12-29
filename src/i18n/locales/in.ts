@@ -22,6 +22,8 @@ export default {
     },
     "car": {
       "brand": "Folia",
+      "drivingMode": "Mode berkendara",
+      "drivingLyrics": "Tampilkan lirik saat ini",
       "title": "Mode mobil",
       "noSong": "Belum ada lagu diputar",
       "import": "Impor musik",

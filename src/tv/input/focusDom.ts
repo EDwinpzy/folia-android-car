@@ -19,11 +19,18 @@ const FOCUSABLE_SELECTOR = '[data-tv-focusable="true"]:not(:disabled):not([aria-
 
 export const getActiveTvFocusElement = (): HTMLElement | null => {
     const active = document.activeElement;
-    return active instanceof HTMLElement && active.matches(FOCUSABLE_SELECTOR) ? active : null;
+    return active instanceof HTMLElement && active.matches(FOCUSABLE_SELECTOR) && !active.closest('[inert]')
+        ? active
+        : null;
+};
+
+export const getTvFocusLayerRoot = (layer: TvLayerId): HTMLElement | null => {
+    const root = document.getElementById(`tv-layer-${layer}`);
+    return layer === 'controls' ? root?.closest<HTMLElement>('[data-tv-car-controls]') ?? root : root;
 };
 
 export const getTvFocusableElements = (layer: TvLayerId): HTMLElement[] => {
-    const root = document.getElementById(`tv-layer-${layer}`);
+    const root = getTvFocusLayerRoot(layer);
     if (!root) return [];
     return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(element => (
         !element.closest('[inert]') && element.getClientRects().length > 0
