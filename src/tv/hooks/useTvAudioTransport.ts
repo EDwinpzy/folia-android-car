@@ -75,7 +75,7 @@ export const useTvAudioTransport = ({
             return;
         }
         void audio.play().catch(() => {
-            setStatus('paused');
+            if (audio.src === audioSrc) setStatus(current => current === 'error' || audio.error ? 'error' : 'paused');
         });
     }, [currentTime]);
 
@@ -91,7 +91,7 @@ export const useTvAudioTransport = ({
             await audio.play();
             return true;
         } catch {
-            setStatus('paused');
+            setStatus(current => current === 'error' || audio.error ? 'error' : 'paused');
             return false;
         }
     }, []);
@@ -125,7 +125,7 @@ export const useTvAudioTransport = ({
         };
         const handlePlaying = () => setStatus('playing');
         const handlePause = () => {
-            if (!audio.ended) setStatus(current => (current === 'loading' ? current : 'paused'));
+            if (!audio.ended) setStatus(current => (current === 'loading' || current === 'error' ? current : 'paused'));
         };
         const handleEnded = () => {
             setStatus('paused');

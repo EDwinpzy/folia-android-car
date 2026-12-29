@@ -1,5 +1,6 @@
 // src/tv/services/tvPlaybackSource.ts
 
+import type { OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 import { getLocalSong } from '../../services/db';
 import { getAudioFromLocalSong } from '../../services/localMusicService';
 import {
@@ -30,10 +31,13 @@ export type TvResolvedAudioSource = {
 export class TvPlaybackSourceError extends Error {
     readonly reason: string;
 
-    constructor(reason: string) {
+    readonly failure?: OnlineFailure;
+
+    constructor(reason: string, failure?: OnlineFailure) {
         super(reason);
         this.name = 'TvPlaybackSourceError';
         this.reason = reason;
+        this.failure = failure;
     }
 }
 
@@ -67,7 +71,7 @@ export const loadTvSongAudio = async (
         bypassMediaCache: carAttempt !== undefined && carAttempt > 0,
     });
     if (!isCurrent()) throw new DOMException('Playback request superseded', 'AbortError');
-    if (result.kind !== 'ok') throw new TvPlaybackSourceError(result.failure.case);
+    if (result.kind !== 'ok') throw new TvPlaybackSourceError(result.failure.case, result.failure);
 
     return {
         audioSrc: result.audioSrc,

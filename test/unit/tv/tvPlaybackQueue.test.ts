@@ -44,6 +44,8 @@ import {
     type TvPlaybackQueueModel,
 } from '@/tv/hooks/useTvPlaybackQueue';
 import type { TvAudioTransport } from '@/tv/hooks/useTvAudioTransport';
+import { TvPlaybackSourceError } from '@/tv/services/tvPlaybackSource';
+import { useAudioSettingsStore } from '@/stores/useAudioSettingsStore';
 import { useOnlineProviderAccountStore } from '@/stores/useOnlineProviderAccountStore';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -369,4 +371,33 @@ describe('TV Personal FM queue', () => {
         expect(mocks.getPersonalFm).not.toHaveBeenCalled();
         expect(queue.currentSong?.id).toBe('a');
     });
+});
+
+it('system play advances a pending car skip and keeps its failure budget', async () => {
+    const transport = createTransport();
+    transport.audioRef.current = document.createElement('audio');
+    const enabled = useAudioSettingsStore.getState().autoSkipUnplayable;
+    useAudioSettingsStore.setState({ autoSkipUnplayable: true });
+    try {
+        mocks.loadTvSongAudio.mockRejectedValue(Object.assign(new TvPlaybackSourceError('taken-down'), {
+            reason: 'taken-down', failure: { case: 'taken-down', operation: 'audio', facts: {} },
+        }));
+        await renderQueue(transport, true);
+        await act(async () => {
+            queue.playQueue(seed, 0);
+            await settleQueue();
+        });
+        for (const index of [1, 2]) {
+            expect(queue.skipSeconds).toBe(3);
+            await act(async () => {
+                queue.resumeCurrent();
+                await settleQueue();
+            });
+            expect(queue.currentIndex).toBe(index);
+        }
+        expect(queue.skipSeconds).toBe(0);
+        expect(mocks.loadTvSongAudio).toHaveBeenCalledTimes(3);
+    } finally {
+        act(() => useAudioSettingsStore.setState({ autoSkipUnplayable: enabled }));
+    }
 });

@@ -334,6 +334,7 @@ export default {
       "loading": "Loading track",
       "lyricsLoading": "Loading lyrics…",
       "noLyrics": "No lyrics for this track",
+      "localFileUnavailable": "Local file unavailable",
       "playbackFailed": "Playback failed",
       "previous": "Previous",
       "pause": "Pause",

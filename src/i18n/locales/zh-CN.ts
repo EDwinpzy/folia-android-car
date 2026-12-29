@@ -334,6 +334,7 @@ export default {
       "loading": "正在载入歌曲",
       "lyricsLoading": "正在载入歌词…",
       "noLyrics": "这首歌没有歌词",
+      "localFileUnavailable": "本地文件不可用",
       "playbackFailed": "播放失败",
       "previous": "上一首",
       "pause": "暂停",

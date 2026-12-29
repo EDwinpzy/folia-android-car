@@ -405,6 +405,12 @@ async function seedCarAudio(page: Page, online = false) {
             export const loadTvSongAudio = async song => {
                 const attempts = Number(sessionStorage.getItem('loads') || 0) + 1;
                 sessionStorage.setItem('loads', String(attempts));
+                const reason = sessionStorage.getItem('failure');
+                if (reason === 'broken') return { song, localSong: null, audioSrc: 'data:audio/wav;base64,YnJva2Vu' };
+                if (reason === 'local-file-unavailable') throw new TvPlaybackSourceError(reason);
+                if (reason) throw new TvPlaybackSourceError(reason, {
+                    case: reason, providerId: 'netease', operation: 'audio', facts: { signedOut: true },
+                });
                 if (sessionStorage.getItem('offline')) throw new TvPlaybackSourceError('unreachable');
                 return { song, localSong: null, audioSrc: 'data:audio/wav;base64,${clip}' };
             };
@@ -516,5 +522,103 @@ test('car pause cancels offline recovery until the driver presses play', async (
     await expect(page.locator('audio').first()).toHaveJSProperty('paused', true);
     await play.tap();
     await expect.poll(loads).toBe(2);
+    await expect(page.locator('audio').first()).toHaveJSProperty('paused', false);
+});
+
+test('car identifies playback failures in the toolbar and full player', async ({ page }, testInfo) => {
+    await seedCarAudio(page, true);
+    await page.addInitScript(() => localStorage.setItem('folia_tv_play_mode', 'single'));
+    await page.goto('/car.html');
+    const detail = page.locator('.car-song-copy small');
+    await page.route('https://p1.music.126.net/folia-car-fixture*', route => route.abort());
+    for (const [reason, message] of [
+        ['sign-in-needed', '登录后才能播放'],
+        ['subscription-required', '需要会员'],
+        ['taken-down', '歌曲已下架'],
+        ['no-audio', '未返回音频'],
+        ['unreachable', '无法连接'],
+    ]) {
+        await page.evaluate(value => sessionStorage.setItem('failure', value), reason);
+        await page.locator('[data-tv-focus-key="car-play"]').tap();
+        if (reason === 'unreachable') await expect(detail).toContainText('正在重试');
+        await expect(detail).toContainText(message);
+    }
+    await page.locator('[data-tv-focus-key="car-open-player"]').tap();
+    await expect(page.locator('.car-theme-status')).toContainText('无法连接');
+    await expect(page.locator('.car-cockpit')).toBeHidden();
+    await expect(page.locator('.car-theme-status')).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath('car-failure.png') });
+});
+
+test('car limits automatic skips, preserves login failures and cancels on pause', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await seedCarAudio(page, true);
+    await page.goto('/car.html');
+    const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
+    const toggle = key('settings-skip-unplayable');
+    await key('car-section-settings').tap();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await page.reload();
+    await key('car-section-settings').tap();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await page.screenshot({ path: testInfo.outputPath('skip-setting.png') });
+    const fail = (reason: string) => page.evaluate(value => sessionStorage.setItem('failure', value), reason);
+    const detail = page.locator('.car-song-copy small');
+    const loads = () => page.evaluate(() => Number(sessionStorage.getItem('loads')));
+    await fail('sign-in-needed');
+    await key('car-play').tap();
+    await expect(detail).toContainText('登录后才能播放');
+    await fail('taken-down');
+    await key('car-play').tap();
+    await expect(detail).toContainText('歌曲已下架 · 3 秒后跳到下一首');
+    await key('car-play').tap();
+    await expect(detail).toHaveText('歌曲已下架');
+    expect(await loads()).toBe(2);
+    await key('car-play').tap();
+    await expect.poll(loads, { timeout: 10000 }).toBe(5);
+    await expect(detail).toHaveText('歌曲已下架');
+    await expect(page.locator('.car-song-copy strong')).toHaveText('遥远的海岸线'.repeat(10));
+    await page.evaluate(() => sessionStorage.removeItem('failure'));
+    await key('car-play').tap();
+    await expect(page.locator('audio').first()).toHaveJSProperty('paused', false);
+});
+
+test('car skips missing local tracks and allows cancelling decoder errors', async ({ page }) => {
+    await seedCarAudio(page);
+    await page.addInitScript(() => localStorage.setItem('folia_auto_skip_unplayable', 'true'));
+    await page.goto('/car.html');
+    const play = page.locator('[data-tv-focus-key="car-play"]');
+    const detail = page.locator('.car-song-copy small');
+    await page.evaluate(() => sessionStorage.setItem('failure', 'local-file-unavailable'));
+    await play.tap();
+    await expect(detail).toContainText('本地文件不可用 ·');
+    await page.evaluate(() => sessionStorage.removeItem('failure'));
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    const audio = page.locator('audio').first();
+    await expect(audio).toHaveJSProperty('paused', false);
+    await audio.evaluate((el: HTMLAudioElement) => {
+        el.pause();
+        Object.defineProperty(el, 'error', { configurable: true, value: { code: 3 } });
+        el.dispatchEvent(new Event('error'));
+    });
+    await expect(detail).toContainText('秒后跳到下一首');
+    await play.tap();
+    await expect(detail).not.toContainText('秒后跳到下一首');
+    await expect(audio).toHaveJSProperty('paused', true);
+});
+
+test('car rejects invalid audio, exhausts the online retry budget and skips once', async ({ page }) => {
+    await seedCarAudio(page, true);
+    await page.addInitScript(() => localStorage.setItem('folia_auto_skip_unplayable', 'true'));
+    await page.goto('/car.html');
+    await page.evaluate(() => sessionStorage.setItem('failure', 'broken'));
+    await page.locator('[data-tv-focus-key="car-play"]').tap();
+    const detail = page.locator('.car-song-copy small');
+    await expect(detail).toContainText('音频无法播放 ·');
+    expect(await page.evaluate(() => sessionStorage.getItem('loads'))).toBe('4');
+    await page.evaluate(() => sessionStorage.removeItem('failure'));
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
     await expect(page.locator('audio').first()).toHaveJSProperty('paused', false);
 });

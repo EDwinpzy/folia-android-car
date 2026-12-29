@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, FolderSearch, Music2, Plus, Sparkles, UserRound, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, FolderSearch, Music2, Plus, SkipForward, Sparkles, UserRound, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAudioSettingsStore } from '../stores/useAudioSettingsStore';
 import { normalizeCarLocalDirPath, useCarLibrarySettingsStore } from '../stores/useCarLibrarySettingsStore';
 import type { TvAccountModel } from '../tv/hooks/useTvAccount';
 import { openDefaultMusicPlayerSettings } from './androidCarSettings';
@@ -17,6 +18,8 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
     onOpenEffects: () => void;
 }) => {
     const { t } = useTranslation();
+    const skip = useAudioSettingsStore(state => state.autoSkipUnplayable);
+    const setSkip = useAudioSettingsStore(state => state.handleToggleAutoSkipUnplayable);
     const [notice, setNotice] = useState('');
     const [dirsOpen, setDirsOpen] = useState(false);
     const selectedDirs = useCarLibrarySettingsStore(state => state.directories);
@@ -177,6 +180,12 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                     <span className="car-settings-icon is-green"><Music2 size={17} /></span>
                     <span className="car-settings-label">{t('tv.car.defaultPlayer')}</span>
                     <ChevronRight className="car-settings-chevron" size={18} />
+                </button>
+                <button type="button" data-tv-focusable="true" data-tv-focus-key="settings-skip-unplayable"
+                    role="switch" aria-checked={skip} onClick={() => setSkip(!skip)}>
+                    <span className="car-settings-icon is-green"><SkipForward size={17} /></span>
+                    <span className="car-settings-label">{t('options.autoSkipUnplayable')}</span>
+                    <span className={`car-update-switch${skip ? ' is-on' : ''}`} aria-hidden="true"><span /></span>
                 </button>
                 <CarOnlineUpdate />
             </div>

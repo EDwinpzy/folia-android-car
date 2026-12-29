@@ -72,6 +72,7 @@ export const watchCarNetwork = (
     return {
         pause,
         resume: () => { paused = false; },
+        exhausted: () => count >= 3,
         sourceFailed: () => schedule(true),
         dispose: () => {
             disposed = true;

@@ -74,6 +74,7 @@ export default {
       "playModeShuffle": "Acak",
       "queue": "Antrean",
       "queueEmpty": "Antrean kosong",
+      "localFileUnavailable": "Berkas lokal tidak tersedia",
       "playbackFailed": "Pemutaran gagal"
     },
     "search": {

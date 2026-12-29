@@ -334,6 +334,7 @@ export default {
       "loading": "Đang tải bài hát",
       "lyricsLoading": "Đang tải lời bài hát…",
       "noLyrics": "Bài hát này không có lời",
+      "localFileUnavailable": "Tệp cục bộ không khả dụng",
       "playbackFailed": "Phát thất bại",
       "previous": "Bài trước",
       "pause": "Tạm dừng",

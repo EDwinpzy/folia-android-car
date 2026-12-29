@@ -152,9 +152,9 @@ export const TvControlDock = ({
                             data-tv-focus-key="controls-play"
                             disabled={blocked}
                             onClick={player.togglePlayback}
-                            aria-label={(player.status === 'playing' || player.recovering) ? t('tv.player.pause') : t('tv.player.play')}
+                            aria-label={(player.status === 'playing' || player.recovering || Boolean(player.skipSeconds)) ? t('tv.player.pause') : t('tv.player.play')}
                         >
-                            {(player.status === 'playing' || player.recovering)
+                            {(player.status === 'playing' || player.recovering || Boolean(player.skipSeconds))
                                 ? <Pause size={28} fill="currentColor" />
                                 : <Play size={28} fill="currentColor" />}
                         </button>

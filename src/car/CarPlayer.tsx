@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
 import { ChevronLeft, Play } from 'lucide-react';
+import { carPlaybackNotice } from './carPlaybackNotice';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
@@ -273,9 +274,8 @@ export const CarPlayer = ({
 
     const songName = song?.name || t('tv.player.noSong');
     const artist = song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong');
-    const status = player.status === 'error' ? t('tv.player.playbackFailed')
-        : player.status === 'loading' ? t('tv.player.loading')
-            : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '';
+    const status = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.player.loading')
+        : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '');
     const gestureStart = useRef<{ id: number; x: number; y: number } | null>(null);
     const startGesture = (event: PointerEvent<HTMLElement>) => {
         if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
