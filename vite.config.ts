@@ -236,6 +236,8 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
     .update(fs.readFileSync(path.resolve(__dirname, 'public/folia-cover-sw.js')))
     .digest('hex')
     .slice(0, 12)}`;
+  const isCarCapacitorBuild = process.env.FOLIA_BUILD_TARGET === 'capacitor'
+    && process.env.FOLIA_FLATTEN_CASCADE_LAYERS === '1';
 
   return {
     base: process.env.ELECTRON === 'true' ? './' : '/',
@@ -321,6 +323,7 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
       nebbiaStrokesPlugin(),
       react(),
       VitePWA({
+        disable: isCarCapacitorBuild,
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg'],
         devOptions: {
