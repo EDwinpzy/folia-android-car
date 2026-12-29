@@ -77,23 +77,25 @@ export const TvLyricStage = ({
     status,
     isLyricsLoading,
     currentTime,
+    emptyText,
 }: {
     song: SongResult | null;
     lyrics: LyricData | null;
     status: TvPlaybackStatus;
     isLyricsLoading: boolean;
     currentTime: MotionValue<number>;
+    emptyText?: string;
 }) => {
     const { t } = useTranslation();
     const activeIndex = useTvActiveLine(lyrics, currentTime);
     const activeLine = activeIndex >= 0 ? lyrics?.lines[activeIndex] ?? null : null;
-    const emptyTitle = !song
+    const emptyTitle = emptyText ?? (!song
         ? t('tv.player.noSong')
         : status === 'error'
             ? t('tv.player.playbackFailed')
             : isLyricsLoading
                 ? t('tv.player.lyricsLoading')
-                : t('tv.player.noLyrics');
+                : t('tv.player.noLyrics'));
 
     return (
         <section className={`tv-lyric-stage${activeLine?.isChorus ? ' is-chorus' : ''}`}>

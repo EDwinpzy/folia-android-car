@@ -3,7 +3,7 @@
 import { Check, Loader2, QrCode, RefreshCw, ServerCog, UserRound } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ProviderAccountSummary } from '../../types/onlineMusic';
+import type { OnlineProviderId, ProviderAccountSummary } from '../../types/onlineMusic';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { canRetryLogin } from '../../library/core/account/accountRules';
 import { LOGIN_CASE_TEXTS } from '../../components/login/window/loginCaseTexts';
@@ -23,6 +23,7 @@ export const TvLoginOverlay = ({
     onClose,
     showCloseButton = true,
     car = false,
+    loginProviderId,
 }: {
     account: TvAccountModel;
     startError: string | null;
@@ -30,6 +31,7 @@ export const TvLoginOverlay = ({
     onClose?: () => void;
     showCloseButton?: boolean;
     car?: boolean;
+    loginProviderId?: OnlineProviderId | null;
 }) => {
     const { t } = useTranslation();
     const panelRef = useRef<HTMLDivElement>(null);
@@ -37,6 +39,11 @@ export const TvLoginOverlay = ({
     const compactProviderStrip = useMediaQuery('(max-width: 600px)');
     const [actionError, setActionError] = useState<string | null>(null);
     const session = account.login;
+    const loginProvider = (loginProviderId ?? session?.providerId)
+        ? account.providers.find(item => item.providerId === (loginProviderId ?? session?.providerId))
+        : undefined;
+    const targetProvider = loginProvider ?? account.activeProvider;
+    const loginProviderLabel = loginProvider?.shortName || loginProvider?.displayName || account.providerLabel;
     const pendingSwitch = account.pendingSwitch;
     const choosingMethod = session?.phase === 'choosing-method' && session.methods.length > 0;
     const localService = session?.localService ?? null;
@@ -290,14 +297,21 @@ export const TvLoginOverlay = ({
                         ) : (
                             <div className="tv-account-intro">
                                 <span className="tv-overlay-icon"><UserRound size={24} /></span>
-                                <strong>{account.providerLabel}</strong>
-                                {!account.isAuthenticated && account.activeProvider?.availability.configured && (
+                                <strong>{loginProviderLabel}</strong>
+                                {targetProvider && targetProvider.availability.configured && (targetProvider.status !== 'authenticated' || Boolean(loginProvider)) && (
                                     <button
                                         type="button"
                                         data-tv-focusable="true"
                                         data-tv-focus-key="login-start-current"
                                         onClick={() => {
-                                            if (account.activeProvider) void selectProvider(account.activeProvider);
+                                            if (loginProvider) {
+                                                setActionError(null);
+                                                void account.startLoginFor(loginProvider.providerId).catch((error: unknown) => {
+                                                    setActionError(errorMessage(error));
+                                                });
+                                                return;
+                                            }
+                                            void selectProvider(targetProvider);
                                         }}
                                     >
                                         <QrCode size={18} />

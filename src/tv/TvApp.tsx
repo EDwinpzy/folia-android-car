@@ -18,7 +18,7 @@ import {
     PERSONAL_FM_CARD_ID,
 } from '../library/core/home/homeCards';
 import type { SongResult } from '../types';
-import type { ProviderCollection } from '../types/onlineMusic';
+import type { OnlineProviderId, ProviderCollection } from '../types/onlineMusic';
 import type { PersonalFmLaunch } from '../types/personalFm';
 import { TvChunkFailureOverlay } from './components/TvChunkFailureOverlay';
 import { TvChunkLoadBoundary } from './components/TvChunkLoadBoundary';
@@ -117,6 +117,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const [route, setRoute] = useState<TvRoute>(TV_HOME_ROUTE);
     const [collection, setCollection] = useState<ProviderCollection | null>(null);
     const [loginError, setLoginError] = useState<string | null>(null);
+    const [loginTargetProviderId, setLoginTargetProviderId] = useState<OnlineProviderId | null>(null);
     const [chunkFailure, setChunkFailure] = useState(false);
     const [carBoundaryRevision, setCarBoundaryRevision] = useState(0);
     const loginCompletionBaselineRef = useRef<number | null>(null);
@@ -184,6 +185,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         account.closeLogin();
         setRoute(current => ({ ...current, overlay: null }));
         setLoginError(null);
+        setLoginTargetProviderId(null);
         loginCompletionBaselineRef.current = null;
     }, [account.cancelSwitch, account.closeLogin, account.pendingSwitch]);
 
@@ -409,6 +411,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         loginCompletionBaselineRef.current = completion.sessionId;
         setRoute(current => ({ ...current, overlay: null }));
         setLoginError(null);
+        setLoginTargetProviderId(null);
     }, [account.lastLoginCompletion, account.pendingSwitch, route.overlay]);
 
     useEffect(() => {
@@ -420,9 +423,20 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const openAccount = useCallback(() => {
         cancelRadioPlayback();
         setLoginError(null);
+        setLoginTargetProviderId(null);
         loginCompletionBaselineRef.current = account.lastLoginCompletion?.sessionId ?? null;
         setRoute(current => ({ ...current, overlay: 'login' }));
     }, [account.lastLoginCompletion, cancelRadioPlayback]);
+
+    // 播放失败「去登录」：打开账号面板并直接发起对应平台的登录（与面板里点该平台一行一致）。
+    const openLoginFor = useCallback((providerId?: OnlineProviderId) => {
+        openAccount();
+        if (!providerId) return;
+        setLoginTargetProviderId(providerId);
+        void account.startLoginFor(providerId).catch((error: unknown) => {
+            setLoginError(error instanceof Error ? error.message : String(error));
+        });
+    }, [account, openAccount]);
 
     const openSearch = useCallback(() => {
         cancelRadioPlayback();
@@ -737,8 +751,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         onBack={() => setRoute(carHomeReturn.current)}
                         onSeekingChange={setCarSeeking}
                         onOpenQueue={() => setRoute(current => ({ ...current, overlay: carQueueOpen ? 'controls' : 'queue' }))}
-                        onOpenEffects={openEffects}
                         onSongLikeChanged={library.applyLikedSongChange}
+                        onOpenAccount={openLoginFor}
                     />
                 ) : (
                     <Suspense fallback={<div className="tv-page tv-player-page" aria-busy="true" />}>
@@ -793,6 +807,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     <TvLoginOverlay
                         car={isCar}
                         account={account}
+                        loginProviderId={account.login?.providerId ?? loginTargetProviderId}
                         startError={loginError}
                         onSwitchConfirmed={closeAccount}
                         onClose={isCar ? goBack : undefined}

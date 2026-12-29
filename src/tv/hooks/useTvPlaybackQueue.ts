@@ -12,7 +12,8 @@ import type { LyricData, SongResult } from '../../types';
 import type { VisualizerBackgroundMode, VisualizerMode } from '../../types';
 import type { PersonalFmLaunch } from '../../types/personalFm';
 import type { TvAudioTransport } from './useTvAudioTransport';
-import { isLocalPlaybackSong } from '../../utils/appPlaybackGuards';
+import { getOnlineProviderIdForSong, isLocalPlaybackSong } from '../../utils/appPlaybackGuards';
+import { mediaFailureOf, onlineFailureOf, type OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 import {
     DEFAULT_VISUALIZER_BACKGROUND_MODE,
     DEFAULT_VISUALIZER_MODE,
@@ -66,6 +67,8 @@ export type TvPlaybackQueueModel = {
     lyrics: LyricData | null;
     status: TvPlaybackStatus;
     error: string | null;
+    sourceFailure?: OnlineFailure;
+    handleMediaError: (media: { code?: number; message?: string } | null) => void;
     duration: number;
     isLyricsLoading: boolean;
     visualizerMode: VisualizerMode;
@@ -104,6 +107,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
     const [tvSong, setTvSong] = useState<SongResult | null>(null);
     const [lyrics, setLyrics] = useState<LyricData | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [sourceFailure, setSourceFailure] = useState<OnlineFailure | undefined>();
     const [isLyricsLoading, setIsLyricsLoading] = useState(false);
     const [visualizerMode, setVisualizerModeState] = useState<VisualizerMode>(readVisualizerMode);
     const [backgroundMode, setBackgroundModeState] = useState<VisualizerBackgroundMode>(
@@ -167,6 +171,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         setTvSong(song);
         setLyrics(null);
         setError(null);
+        setSourceFailure(undefined);
         setIsLyricsLoading(false);
         reset();
         void Promise.all([
@@ -202,6 +207,14 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                     : loadError instanceof Error
                         ? loadError.message
                         : 'unknown';
+                setSourceFailure(loadError instanceof TvPlaybackSourceError
+                    ? loadError.failure
+                    : isLocalPlaybackSong(song)
+                        ? undefined
+                        : onlineFailureOf(
+                            { operation: 'audio', providerId: getOnlineProviderIdForSong(song) ?? undefined },
+                            { error: loadError },
+                        ));
                 setError(reason);
                 setIsLyricsLoading(false);
                 fail();
@@ -285,27 +298,32 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         pauseTransport();
     }, [pauseTransport]);
 
+    const handleMediaError = useCallback((media: { code?: number; message?: string } | null) => {
+        setSourceFailure(mediaFailureOf(media, getOnlineProviderIdForSong(tvSongRef.current) ?? undefined));
+        setError('media-error');
+    }, []);
+
     const resumeCurrent = useCallback(() => {
         if (!tvSongRef.current) return;
         fmWaitingIndexRef.current = null;
-        if (hasSource && queueRef.current.length > 0) {
+        if (hasSource && transport.status !== 'error' && queueRef.current.length > 0) {
             void resume();
             return;
         }
         startPlayback(queueRef.current, indexRef.current);
-    }, [hasSource, resume, startPlayback]);
+    }, [hasSource, resume, startPlayback, transport.status]);
 
     const togglePlayback = useCallback(() => {
         if (transport.status === 'playing') {
             pause();
             return;
         }
-        if (transport.status === 'paused' && hasSource) {
+        if (transport.status === 'paused' && hasSource && !sourceFailure) {
             void resume();
             return;
         }
         resumeCurrent();
-    }, [hasSource, pause, resume, resumeCurrent, transport.status]);
+    }, [hasSource, pause, resume, resumeCurrent, sourceFailure, transport.status]);
 
     const next = useCallback(() => {
         const songs = queueRef.current;
@@ -488,6 +506,8 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         lyrics,
         status: transport.status,
         error,
+        sourceFailure,
+        handleMediaError,
         duration: transport.duration,
         isLyricsLoading,
         visualizerMode,
