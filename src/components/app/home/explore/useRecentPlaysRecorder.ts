@@ -29,6 +29,7 @@ const MAX_STEP_SECONDS = 2;
 type UseRecentPlaysRecorderParams = {
     audioRef: RefObject<HTMLAudioElement | null>;
     currentSong: SongResult | null;
+    observedMedia?: ObservedMedia | null;
     /** Changes when automix hands playback to the other deck, so the listener follows it. */
     activeDeck: string;
 };
@@ -67,7 +68,7 @@ const lengthOf = (audio: ObservedMedia, song: SongResult | null): number => {
     return Math.max(length, 2 * RECENT_PLAY_SECONDS);
 };
 
-export const useRecentPlaysRecorder = ({ audioRef, currentSong, activeDeck }: UseRecentPlaysRecorderParams): void => {
+export const useRecentPlaysRecorder = ({ audioRef, currentSong, activeDeck, observedMedia }: UseRecentPlaysRecorderParams): void => {
     // The song as it is when it has been heard: its details may be filled in while it plays, and
     // each time the app holds another object for the same song.
     const song = useRef(currentSong);
@@ -77,7 +78,7 @@ export const useRecentPlaysRecorder = ({ audioRef, currentSong, activeDeck }: Us
     const playbackRoute = usePlaybackStore(state => state.playbackRoute);
 
     useEffect(() => {
-        const audio = getObservedMedia(audioRef.current);
+        const audio = observedMedia ?? getObservedMedia(audioRef.current);
         if (!audio || !songKey) return undefined;
         // The first report is that the song was played, each one after it a listening. The length
         // is asked for each time: it may not be known yet when the song begins.
@@ -100,5 +101,5 @@ export const useRecentPlaysRecorder = ({ audioRef, currentSong, activeDeck }: Us
         });
         // `activeDeck`: `audioRef` names another element after an automix swap; `playbackRoute`: the
         // HiFi media shim stands in for the deck.
-    }, [audioRef, activeDeck, playbackRoute, songKey]);
+    }, [audioRef, activeDeck, playbackRoute, songKey, observedMedia]);
 };

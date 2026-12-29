@@ -281,7 +281,21 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                         audio.removeEventListener('error', onDecodeError);
                     };
                 }
-                loadSource(resolved.audioSrc, !isCar || wantsPlayback.current, isCar ? currentTime.get() : 0);
+                let savedPosition = startSeconds;
+                const carNative = isCar && isLocalPlaybackSong(song) ? {
+                    songKey: getPlaybackSongKey(song),
+                    onPosition: (seconds: number) => {
+                        pendingPosition.current = seconds;
+                        if (seconds !== 0 && Math.abs(seconds - savedPosition) < 1) return;
+                        if (seconds === savedPosition) return;
+                        savedPosition = seconds;
+                        saveCarPosition(getPlaybackSongKey(song), boundedIndex, seconds);
+                    },
+                } : undefined;
+                const autoPlay = !isCar || wantsPlayback.current;
+                const position = isCar ? currentTime.get() : 0;
+                if (carNative) loadSource(resolved.audioSrc, autoPlay, position, carNative);
+                else loadSource(resolved.audioSrc, autoPlay, position);
 
                 await loadTvSongLyrics({
                     song: resolved.song,
@@ -427,12 +441,12 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     }, [audioRef, currentTime, hasSource, isCar, resume, startPlayback]);
 
     const togglePlayback = useCallback(() => {
-        if (transport.status === 'playing' || recovering || skipSeconds > 0) {
+        if (transport.status === 'playing' || transport.nativePlayPending || recovering || skipSeconds > 0) {
             pause();
             return;
         }
         resumeCurrent();
-    }, [pause, recovering, resumeCurrent, skipSeconds, transport.status]);
+    }, [pause, recovering, resumeCurrent, skipSeconds, transport.nativePlayPending, transport.status]);
 
     const next = useCallback(() => {
         const songs = queueRef.current;

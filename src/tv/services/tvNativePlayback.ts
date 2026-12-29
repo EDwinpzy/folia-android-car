@@ -46,6 +46,20 @@ export type TvNativePlaybackPayload = {
 };
 
 export type TvNativePlaybackPlugin = {
+    carAudio?: (command: {
+        action: string;
+        request: string;
+        url?: string;
+        songKey?: string;
+        play?: boolean;
+        position?: number;
+    }) => Promise<{
+        accepted: boolean;
+        state?: 'loading' | 'playing' | 'paused' | 'ended' | 'error';
+        playWhenReady?: boolean;
+        position?: number;
+        duration?: number;
+    }>;
     updatePlaybackState: (payload: TvNativePlaybackPayload) => Promise<unknown>;
     clearPlaybackState: () => Promise<unknown>;
     consumeQueuePlayRequest?: () => Promise<{ index?: number } | undefined>;

@@ -1,6 +1,7 @@
 // src/tv/model/tvTypes.ts
 
 import type { OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
+import type { ObservedMedia } from '../../services/mediaShim';
 import type { MotionValue } from 'framer-motion';
 import type { RefObject } from 'react';
 import type {
@@ -33,6 +34,8 @@ export type TvPlayerModel = {
     queue: SongResult[];
     lyrics: LyricData | null;
     status: TvPlaybackStatus;
+    nativeMedia?: ObservedMedia | null;
+    nativePlayPending?: boolean;
     recovering?: boolean;
     skipSeconds?: number;
     sourceFailure?: OnlineFailure;

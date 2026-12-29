@@ -661,6 +661,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             />
             {isCar && (
                 <TvCarRecentPlaysRecorder
+                    nativeMedia={player.nativeMedia}
                     audioRef={player.audioRef}
                     currentSong={player.currentSong}
                 />

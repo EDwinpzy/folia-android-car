@@ -439,6 +439,7 @@ async function seedCarAudio(page: Page, online = false) {
 
 test('car restores paused audio at the saved queue position only', async ({ page }) => {
     await seedCarAudio(page);
+    await page.route('https://p1.music.126.net/folia-car-fixture*', route => route.abort());
     await page.goto('/car.html');
     const tap = (key: string) => page.locator(`[data-tv-focus-key="${key}"]`).tap();
     const audio = page.locator('audio').first();
@@ -451,7 +452,7 @@ test('car restores paused audio at the saved queue position only', async ({ page
     await tap('car-play');
     await audio.evaluate((el: HTMLAudioElement) => { el.currentTime = 16.5; });
     await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('folia_car_playback_position') || '{}') as { seconds?: number }).seconds)).toBe(16.5);
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
     await expect(audio).toHaveJSProperty('paused', true);
     const slider = page.locator('.tv-car-console input');
@@ -460,7 +461,7 @@ test('car restores paused audio at the saved queue position only', async ({ page
         el.value = '10';
         el.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    await page.reload();
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
     await expect.poll(async () => Number(await slider.inputValue())).toBeCloseTo(10, 1);
     await tap('car-play');
