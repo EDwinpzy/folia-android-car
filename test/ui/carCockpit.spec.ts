@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // Exercise the actual car entry with isolated history and silent audio and no credentials.
 test.use({ hasTouch: true, locale: 'zh-CN' });
@@ -93,48 +93,7 @@ test('recent songs open the full player and return to the library', async ({ pag
             body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="mediumpurple"/></svg>',
         });
     });
-    // Supply a silent PCM clip at the media boundary, preserving the actual player and queue.
-    const clip = Buffer.alloc(44 + 8000 * 30, 128);
-    clip.write('RIFF');
-    clip.writeUInt32LE(clip.length - 8, 4);
-    clip.write('WAVEfmt ', 8);
-    clip.writeUInt32LE(16, 16);
-    clip.writeUInt16LE(1, 20);
-    clip.writeUInt16LE(1, 22);
-    clip.writeUInt32LE(8000, 24);
-    clip.writeUInt32LE(8000, 28);
-    clip.writeUInt16LE(1, 32);
-    clip.writeUInt16LE(8, 34);
-    clip.write('data', 36);
-    clip.writeUInt32LE(clip.length - 44, 40);
-    await page.route('**/tvPlaybackSource.ts*', async route => {
-        const url = new URL(route.request().url());
-        if (url.searchParams.has('original')) return route.continue();
-        url.searchParams.set('original', '1');
-        await route.fulfill({ contentType: 'application/javascript', body: `
-            export * from '${url.pathname}${url.search}';
-            export const loadTvSongAudio = async song => ({
-                song, localSong: null, audioSrc: 'data:audio/wav;base64,${clip.toString('base64')}',
-            });
-            export const loadTvSongLyrics = async ({ song, onLyrics }) => onLyrics(song?.name === '日落公路'
-                ? { lines: [
-                    { startTime: 0, endTime: 5, fullText: '天色慢慢亮起来', words: [] },
-                    { startTime: 5, endTime: 30, fullText: '风把夏天吹向了海', words: [] },
-                ] } : null);
-        ` });
-    });
-    await page.addInitScript(() => {
-        if (!localStorage.getItem('folia_car_player_look')) {
-            localStorage.setItem('folia_car_player_look', JSON.stringify({ dock: 'violetLyrics' }));
-        }
-        localStorage.setItem('folia_recent_plays', JSON.stringify({
-            '#local:': ['山间晚风', '日落公路', '遥远的海岸线'.repeat(10), '夜色渐浓', '星河', '城市漫游', '晴日', '晨光'].map((name, id) => ({
-                name, id: id + 1, artists: [{ id, name: 'Folia Studio' }],
-                album: { id, name, coverUrl: id === 0 ? 'https://p1.music.126.net/folia-car-fixture' : undefined },
-                durationMs: 183000 + id * 7200, sourceRef: { kind: 'local', mediaId: String(id + 1) },
-            })),
-        }));
-    });
+    await seedCarAudio(page);
     await page.clock.install();
     await page.goto('/car.html');
     await keyTap('car-play');
@@ -416,4 +375,84 @@ test('recent songs open the full player and return to the library', async ({ pag
     async function keyTap(id: string) {
         await page.locator(`[data-tv-focus-key="${id}"]`).tap({ timeout: 5000 });
     }
+});
+
+async function seedCarAudio(page: Page) {
+    // Supply a silent PCM clip at the media boundary, preserving the actual player and queue.
+    const clip = Buffer.alloc(44 + 8000 * 30, 128);
+    clip.write('RIFF');
+    clip.writeUInt32LE(clip.length - 8, 4);
+    clip.write('WAVEfmt ', 8);
+    clip.writeUInt32LE(16, 16);
+    clip.writeUInt16LE(1, 20);
+    clip.writeUInt16LE(1, 22);
+    clip.writeUInt32LE(8000, 24);
+    clip.writeUInt32LE(8000, 28);
+    clip.writeUInt16LE(1, 32);
+    clip.writeUInt16LE(8, 34);
+    clip.write('data', 36);
+    clip.writeUInt32LE(clip.length - 44, 40);
+    await page.route('**/tvPlaybackSource.ts*', async route => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.has('original')) return route.continue();
+        url.searchParams.set('original', '1');
+        await route.fulfill({ contentType: 'application/javascript', body: `
+            export * from '${url.pathname}${url.search}';
+            export const loadTvSongAudio = async song => ({
+                song, localSong: null, audioSrc: 'data:audio/wav;base64,${clip.toString('base64')}',
+            });
+            export const loadTvSongLyrics = async ({ song, onLyrics }) => onLyrics(song?.name === '日落公路'
+                ? { lines: [
+                    { startTime: 0, endTime: 5, fullText: '天色慢慢亮起来', words: [] },
+                    { startTime: 5, endTime: 30, fullText: '风把夏天吹向了海', words: [] },
+                ] } : null);
+        ` });
+    });
+    await page.addInitScript(() => {
+        if (!localStorage.getItem('folia_car_player_look')) {
+            localStorage.setItem('folia_car_player_look', JSON.stringify({ dock: 'violetLyrics' }));
+        }
+        localStorage.setItem('folia_recent_plays', JSON.stringify({
+            '#local:': ['山间晚风', '日落公路', '遥远的海岸线'.repeat(10), '夜色渐浓', '星河', '城市漫游', '晴日', '晨光'].map((name, id) => ({
+                name, id: id + 1, artists: [{ id, name: 'Folia Studio' }],
+                album: { id, name, coverUrl: id === 0 ? 'https://p1.music.126.net/folia-car-fixture' : undefined },
+                durationMs: 183000 + id * 7200, sourceRef: { kind: 'local', mediaId: String(id + 1) },
+            })),
+        }));
+    });
+}
+
+test('car restores paused audio at the saved queue position only', async ({ page }) => {
+    await seedCarAudio(page);
+    await page.goto('/car.html');
+    const tap = (key: string) => page.locator(`[data-tv-focus-key="${key}"]`).tap();
+    const audio = page.locator('audio').first();
+    const position = () => audio.evaluate((el: HTMLAudioElement) => el.currentTime);
+    await tap('car-play');
+    await expect.poll(position).toBeGreaterThan(0);
+    await tap('car-next');
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    await expect.poll(position).toBeGreaterThan(0);
+    await tap('car-play');
+    await audio.evaluate((el: HTMLAudioElement) => { el.currentTime = 16.5; });
+    await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('folia_car_playback_position') || '{}') as { seconds?: number }).seconds)).toBe(16.5);
+    await page.reload();
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    await expect(audio).toHaveJSProperty('paused', true);
+    const slider = page.locator('.tv-car-console input');
+    await expect.poll(async () => Number(await slider.inputValue())).toBeCloseTo(16.5, 1);
+    await slider.evaluate((el: HTMLInputElement) => {
+        el.value = '10';
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.reload();
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    await expect.poll(async () => Number(await slider.inputValue())).toBeCloseTo(10, 1);
+    await tap('car-play');
+    await expect.poll(position).toBeGreaterThan(10);
+    expect(await position()).toBeLessThan(12);
+    await tap('car-next');
+    await expect(page.locator('.car-song-copy strong')).toHaveText('遥远的海岸线'.repeat(10));
+    await expect.poll(position).toBeLessThan(2);
+    await expect(audio).toHaveJSProperty('paused', false);
 });

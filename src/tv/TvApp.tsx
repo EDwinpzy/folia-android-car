@@ -91,7 +91,7 @@ const RESET_FOCUS_MEMORY_LAYERS = [
 
 export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const isCar = variant === 'car';
-    const player = useTvPlayer();
+    const player = useTvPlayer(isCar);
     const carLook = useCarPlayerSettingsStore(state => state.carPlayerLook);
     const carDock = carLook.dock;
     const nativePlayback = useTvNativePlayback(player, isCar ? 'car' : 'tv');

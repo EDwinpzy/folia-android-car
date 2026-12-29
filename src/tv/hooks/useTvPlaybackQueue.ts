@@ -1,5 +1,7 @@
 // src/tv/hooks/useTvPlaybackQueue.ts
 
+import { matchCarQueue, readCarPosition, saveCarPosition, trackCarPosition } from '../../car/carPlaybackPosition';
+import { getPlaybackSongKey } from '../../utils/appPlaybackGuards';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getFromCache, getLocalSong, saveToCache } from '../../services/db';
 import { retireBlobUrl } from '../../services/playbackBlobUrls';
@@ -92,7 +94,7 @@ export type TvPlaybackQueueModel = {
  * TV's single-deck queue. Source resolution and lyric matching are shared with the phone app, but
  * TV keeps its own current/queue state instead of mounting App's large controller graph.
  */
-export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueueModel => {
+export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): TvPlaybackQueueModel => {
     const audioQuality = useAudioSettingsStore(state => state.audioQuality);
     const activeProviderId = useOnlineProviderAccountStore(state => state.activeProviderId);
     const userId = useOnlineProviderAccountStore(state => {
@@ -123,6 +125,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
     const fmWaitingIndexRef = useRef<number | null>(null);
     const requestIdRef = useRef(0);
     const restoredRef = useRef(false);
+    const pendingPosition = useRef(0);
+    const stopTracking = useRef<(() => void) | null>(null);
+    const { audioRef, currentTime } = transport;
+    useEffect(() => () => stopTracking.current?.(), []);
     const mountedRef = useRef(true);
     const {
         reset,
@@ -153,6 +159,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
     const startPlayback = useCallback((
         songs: SongResult[],
         startIndex: number,
+        startSeconds = 0,
     ) => {
         if (songs.length === 0) return;
         const boundedIndex = Math.max(0, Math.min(songs.length - 1, startIndex));
@@ -168,7 +175,12 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         setLyrics(null);
         setError(null);
         setIsLyricsLoading(false);
+        stopTracking.current?.();
+        stopTracking.current = null;
+        pendingPosition.current = startSeconds;
+        if (isCar) saveCarPosition(getPlaybackSongKey(song), boundedIndex, startSeconds);
         reset();
+        if (startSeconds > 0) currentTime.set(startSeconds);
         void Promise.all([
             saveToCache('last_song', song),
             saveToCache('last_queue', songs),
@@ -181,7 +193,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                 tvSongRef.current = resolved.song;
                 setTvSong(resolved.song);
                 retireBlobUrl(resolved.audioSrc);
-                loadSource(resolved.audioSrc, true);
+                if (isCar && audioRef.current) {
+                    stopTracking.current = trackCarPosition(audioRef.current, getPlaybackSongKey(song), boundedIndex, () => pendingPosition.current);
+                }
+                loadSource(resolved.audioSrc, true, isCar ? currentTime.get() : 0);
 
                 await loadTvSongLyrics({
                     song: resolved.song,
@@ -207,7 +222,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                 fail();
             }
         })();
-    }, [audioQuality, commitQueue, fail, loadSource, reset, userId]);
+    }, [audioQuality, audioRef, currentTime, isCar, commitQueue, fail, loadSource, reset, userId]);
 
     const playQueue = useCallback((songs: SongResult[], startIndex = 0) => {
         if (songs.length === 0) return;
@@ -292,8 +307,8 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
             void resume();
             return;
         }
-        startPlayback(queueRef.current, indexRef.current);
-    }, [hasSource, resume, startPlayback]);
+        startPlayback(queueRef.current, indexRef.current, isCar ? currentTime.get() : 0);
+    }, [currentTime, hasSource, isCar, resume, startPlayback]);
 
     const togglePlayback = useCallback(() => {
         if (transport.status === 'playing') {
@@ -336,11 +351,27 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         next();
     }, [hasSource, next, resume, seekTransportTo, startPlayback]);
 
+    const seekTo = useCallback((seconds: number) => {
+        fmWaitingIndexRef.current = null;
+        seekTransportTo(seconds);
+        const song = indexRef.current >= 0 ? queueRef.current[indexRef.current] : undefined;
+        if (isCar && song && Number.isFinite(seconds)) {
+            pendingPosition.current = currentTime.get();
+            saveCarPosition(getPlaybackSongKey(song), indexRef.current, pendingPosition.current);
+        }
+    }, [currentTime, isCar, seekTransportTo]);
+
+    const seekBy = useCallback((deltaSeconds: number) => {
+        fmWaitingIndexRef.current = null;
+        if (isCar && !audioRef.current?.readyState) seekTo(currentTime.get() + deltaSeconds);
+        else seekTransport(deltaSeconds);
+    }, [audioRef, currentTime, isCar, seekTo, seekTransport]);
+
     const previous = useCallback(() => {
         const position = transport.currentTime.get();
         if (position > 3) {
             fmWaitingIndexRef.current = null;
-            seekTransport(-position);
+            seekBy(-position);
             return;
         }
         const songs = queueRef.current;
@@ -354,7 +385,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
             personalFmRef.current !== null,
         );
         if (step.type === 'play') startPlayback(songs, step.index);
-    }, [seekTransport, startPlayback, transport.currentTime]);
+    }, [seekBy, startPlayback, transport.currentTime]);
 
     const skipPrevious = useCallback(() => {
         const songs = queueRef.current;
@@ -379,16 +410,6 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
             localStorage.setItem(TV_PLAY_MODE_STORAGE_KEY, nextMode);
         }
     }, []);
-
-    const seekBy = useCallback((deltaSeconds: number) => {
-        fmWaitingIndexRef.current = null;
-        seekTransport(deltaSeconds);
-    }, [seekTransport]);
-
-    const seekTo = useCallback((seconds: number) => {
-        fmWaitingIndexRef.current = null;
-        seekTransportTo(seconds);
-    }, [seekTransportTo]);
 
     const setVisualizerMode = useCallback((mode: VisualizerMode) => {
         if (!isBuiltinVisualizerMode(mode)) return;
@@ -419,8 +440,12 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                 || tvSongRef.current
                 || queueRef.current.length > 0
             ) return;
-            const restoredQueue = Array.isArray(lastQueue) && lastQueue.length > 0 ? lastQueue : [lastSong];
-            const restoredIndex = Math.max(0, restoredQueue.findIndex(song => (
+            const cachedQueue = Array.isArray(lastQueue) && lastQueue.length > 0 ? lastQueue : [lastSong];
+            const carMatch = isCar ? matchCarQueue(lastSong, cachedQueue) : null;
+            const restoredQueue = carMatch?.queue ?? cachedQueue;
+            const bookmark = isCar ? readCarPosition(lastSong, restoredQueue) : null;
+            if (bookmark) currentTime.set(bookmark.seconds);
+            const restoredIndex = bookmark?.index ?? carMatch?.index ?? Math.max(0, restoredQueue.findIndex(song => (
                 isLocalPlaybackSong(song) && isLocalPlaybackSong(lastSong)
                     ? song.localRef?.songId === lastSong.localRef?.songId
                     : song.id === lastSong.id
@@ -452,7 +477,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                 });
             })().catch(() => undefined);
         }).catch(() => undefined);
-    }, [commitQueue, userId]);
+    }, [commitQueue, currentTime, isCar, userId]);
 
     useEffect(() => {
         mountedRef.current = true;

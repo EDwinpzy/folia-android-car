@@ -12,14 +12,14 @@ import { useTvPlaybackQueue } from './useTvPlaybackQueue';
  * Assembly point for TV playback: one audio deck, one queue, one lyric clock.
  * Browser builds use Web MediaSession; the Android shell owns the native session instead.
  */
-export const useTvPlayer = (): TvPlayerModel => {
+export const useTvPlayer = (isCar = false): TvPlayerModel => {
     const usesNativeMediaSession = readTvNativePlaybackPlugin() !== null;
     const endedRef = useRef<() => void>(() => undefined);
     const transport = useTvAudioTransport({
         onEnded: () => endedRef.current(),
         onError: () => undefined,
     });
-    const playback = useTvPlaybackQueue(transport);
+    const playback = useTvPlaybackQueue(transport, isCar);
     endedRef.current = playback.handleEnded;
 
     useEffect(() => {

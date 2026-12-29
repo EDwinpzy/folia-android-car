@@ -13,7 +13,7 @@ export type TvAudioTransport = {
     status: TvPlaybackStatus;
     duration: number;
     hasSource: boolean;
-    loadSource: (audioSrc: string, autoPlay: boolean) => void;
+    loadSource: (audioSrc: string, autoPlay: boolean, initialTime?: number) => void;
     resume: () => Promise<boolean>;
     pause: () => void;
     seekBy: (deltaSeconds: number) => void;
@@ -62,11 +62,11 @@ export const useTvAudioTransport = ({
         setStatus('error');
     }, []);
 
-    const loadSource = useCallback((audioSrc: string, autoPlay: boolean) => {
+    const loadSource = useCallback((audioSrc: string, autoPlay: boolean, initialTime = 0) => {
         const audio = audioRef.current;
         if (!audio) return;
         setStatus('loading');
-        currentTime.set(0);
+        currentTime.set(initialTime);
         audio.src = audioSrc;
         audio.load();
         setSourceRevision(revision => revision + 1);
@@ -112,6 +112,7 @@ export const useTvAudioTransport = ({
         const nextTime = Math.max(0, Math.min(max || Number.POSITIVE_INFINITY, seconds));
         audio.currentTime = nextTime;
         currentTime.set(nextTime);
+        if (audio.readyState === 0) setPositionRevision(revision => revision + 1);
     }, [currentTime, duration]);
 
     useEffect(() => {
