@@ -106,8 +106,10 @@ android/app/build/outputs/apk/debug/app-debug.apk
 车机「设置 → 在线更新」通过 GitHub Releases 网页 Feed（`EDwinpzy/folia-android-car/releases.atom`）检查正式版本，并读取同 Release 发布的 `.apk.sha256` 校验文件，不依赖匿名 `api.github.com`（避免多车共用公网 IP 触发每小时 60 次限额 403）：
 
 - 默认开启自动检查，启动 15 秒后首次检查、之后每 30 分钟节流检查一次；可在设置中关闭或在命令面板执行「车机自动更新」命令。
+- 元数据（`releases.atom` 和最新版本的 `.sha256`）优先请求 GitHub 直连（2 秒窗口，并附带防缓存时间戳参数与 `Cache-Control: no-cache`），未在窗口内返回即并发启动所有公共镜像竞速，GitHub 请求仍在继续参与；镜像返回的版本若不高于当前已装版本，会先暂存为兜底并等待仍在跑的 GitHub 官方源返回或超时，避免旧缓存镜像抢先误报“已是最新”。Atom 与 `.sha256` 两轮共享 15 秒总截止预算（单请求超时不超过 10 秒）；只取最高版本号对应的一条 Release，不再逐个历史版本串行拉取 `.sha256`。元数据用流式上限（1MB）读取且必须解析出完整非空车机 Feed；镜像/网络全部失败时明确报错并按当前语言本地化提示（DNS / 断网 / HTTP 异常与超时分开展示），不会误报“已是最新版本”。
 - 自动更新只接受 `vA.B.C-android.N` 车机正式标签且附带 `Folia-Car-*.apk` 资产的正式 Release，忽略桌面 `vA.B.C` 标签、nightly 与 prerelease。
-- 安装包下载到应用私有缓存目录，依次校验文件大小、GitHub 资产 `sha256` 摘要、包名 `top.izuna.foliamajor`、更高的 `versionCode` 以及签名证书与当前安装应用一致。
+- 安装包下载按 GitHub 直连 → 镜像列表依次回退（单源总超时 5 分钟、流式体积上限 512MB、校验最终跳转 URL 仍为白名单主机），每个来源下载后都独立校验 SHA-256 摘要、包名 `top.izuna.foliamajor`、更高的 `versionCode` 以及签名证书与当前安装应用一致；镜像只作传输通道，无法伪造签名。签名、包名或版本号不一致属于确定性失败，立即终止并给出本地化原因，不会换镜像重复下载。
+- 车机正式 Release 必须使用项目正式密钥 `folia-release.jks` 执行 `assembleRelease`（临时放入 `android/keystore.properties` 与 `android/app/folia-release.jks`，构建后删除），并在上传前用 `apksigner verify --print-certs` 确认证书 SHA-256 为 `afcd43873b92b72e05d48ca5403b78771d8fb41fd4e320e2cf6e8d21c8adbade`（严禁用 debug 签名的 `app-debug.apk` 发正式版，否则无法被正式签名设备覆盖安装）。
 - Android 出于系统安全不允许普通应用静默安装 APK：下载与校验完成后自动唤起系统安装界面；首次使用需按提示授予「安装未知应用」权限。同一版本取消安装后不会反复自动弹窗，可在设置页手动点击「立即安装」。
 
 ## 验证边界

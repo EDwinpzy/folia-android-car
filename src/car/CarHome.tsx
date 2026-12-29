@@ -1,4 +1,4 @@
-import { AudioLines, FolderOpen, Heart, ListMusic, Play, Radio, RefreshCw, Search, Settings } from 'lucide-react';
+import { AudioLines, FolderOpen, Heart, ListMusic, Radio, RefreshCw, Search, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { SongResult } from '../types';
@@ -86,7 +86,6 @@ export const CarHome = ({
             : tracks.length ? t('tv.common.trackCount', { count: tracks.length }) : emptyLabel;
     const title = sections.find(item => item.id === section) ?? sections[0];
     const SectionIcon = title.icon;
-    const showPlayAll = section === 'liked' && tracks.length > 0;
 
     return (
         <div id="tv-layer-home" data-tv-layer="home" className="tv-page car-cockpit" hidden={hidden} inert={inert || hidden || undefined}>
@@ -133,15 +132,6 @@ export const CarHome = ({
                     />
                 ) : (
                     <>
-                        {showPlayAll && (
-                            <div className="car-inline-actions" data-tv-focus-group="home-header" data-tv-focus-axis="horizontal">
-                                <button type="button" className="car-primary-pill" data-tv-focusable="true"
-                                    aria-label={t('tv.collection.playAll')} data-tv-focus-key="car-play-all"
-                                    onClick={() => onPlayTracks(tracks, 0)}>
-                                    <Play size={18} fill="currentColor" />{t('tv.collection.playAll')}
-                                </button>
-                            </div>
-                        )}
                         {tracks.length === 0 && (
                             <div className="car-empty-state" role="status">
                                 <div className="car-empty-icon"><SectionIcon size={36} /></div>

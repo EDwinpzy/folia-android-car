@@ -104,8 +104,8 @@ it('opens the selected local track beyond the initial window with the complete q
     } as unknown as ComponentProps<typeof CarHome>;
     act(() => root.render(createElement(CarHome, props)));
     expect(container.querySelectorAll('.tv-media-card')).toHaveLength(CAR_HOME_ROW_SIZE);
-    container.querySelector<HTMLButtonElement>('[data-tv-focus-key="car-play-all"]')?.click();
-    expect(onPlayTracks).toHaveBeenCalledWith(tracks, 0);
+    expect(container.querySelector('[data-tv-focus-key="car-play-all"]')).toBeNull();
+    expect(container.querySelector('.car-inline-actions')).toBeNull();
     const more = container.querySelector<HTMLButtonElement>('.car-load-more');
     if (!more) throw new Error('Missing load more action');
     act(() => more.click());
