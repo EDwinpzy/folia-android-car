@@ -68,6 +68,7 @@ export const TvControlDock = ({
     onSeekingChange,
     car = false,
     photonWave = false,
+    capsuleTransport = false,
     blocked = false,
     onPrevious = player.previous,
 }: {
@@ -79,6 +80,7 @@ export const TvControlDock = ({
     onSeekingChange?: (seeking: boolean) => void;
     car?: boolean;
     photonWave?: boolean;
+    capsuleTransport?: boolean;
     blocked?: boolean;
     onPrevious?: () => void;
 }) => {
@@ -133,7 +135,7 @@ export const TvControlDock = ({
                     data-tv-focus-group="controls-actions"
                     data-tv-focus-axis="horizontal"
                 >
-                    {car && likeButton}
+                    {car && !capsuleTransport && likeButton}
                     <span className="tv-control-transport">
                         <button
                             type="button"
@@ -168,6 +170,7 @@ export const TvControlDock = ({
                         >
                             <SkipForward size={24} fill="currentColor" />
                         </button>
+                        {car && capsuleTransport && likeButton}
                     </span>
                     <span className="tv-control-utilities">
                         {!car && likeButton}
