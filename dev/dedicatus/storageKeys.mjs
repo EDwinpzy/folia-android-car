@@ -104,6 +104,7 @@ export const STORAGE_KEYS = [
     'web:enable_now_playing_stage',
     'web:enable_player_page_native_blur',
     'web:enable_playercap_stage',
+    'web:folia.aiClientSettings.v1',
     'web:folia.dailyRecommendations.mode',
     'web:folia.dev.beatFxDebug',
     'web:folia.personalFm.providerSelections',

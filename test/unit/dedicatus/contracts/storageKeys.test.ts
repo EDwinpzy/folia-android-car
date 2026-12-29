@@ -52,6 +52,7 @@ describe('D507 scanner resolves constants per file', () => {
     write('src/keys.ts', "export const SHARED_KEY = 'shared_key';\nexport const PREFIX = 'pre:';\n");
     write('src/use.ts', "import { SHARED_KEY as KEY, PREFIX } from './keys';\nlocalStorage.getItem(KEY);\nstorage()?.setItem(PREFIX + id, '1');\n");
     write('src/other.ts', "const SHARED_KEY = 'other_value';\n");
+    write('src/bookmark.ts', "getStoredJson<Bookmark | null>('last_bookmark', null);\nsetStoredJson('next_bookmark', {});\n");
 
     it('keeps both keys when two files define the same constant name', () => {
         expect(scanStorageKeys(dir)).toEqual(expect.arrayContaining(['main:A_SESSION', 'main:B_SESSION']));
@@ -59,5 +60,9 @@ describe('D507 scanner resolves constants per file', () => {
 
     it('follows a renamed relative import, and a constant plus a variable becomes a prefix', () => {
         expect(scanStorageKeys(dir)).toEqual(expect.arrayContaining(['web:shared_key', 'web:pre:*']));
+    });
+
+    it('detects JSON storage helpers including a type argument on reads', () => {
+        expect(scanStorageKeys(dir)).toEqual(expect.arrayContaining(['web:last_bookmark', 'web:next_bookmark']));
     });
 });

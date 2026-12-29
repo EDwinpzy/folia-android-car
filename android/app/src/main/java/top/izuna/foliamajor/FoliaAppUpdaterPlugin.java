@@ -2,6 +2,7 @@ package top.izuna.foliamajor;
 
 import android.content.Context;
 import android.content.ClipData;
+import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
@@ -67,6 +68,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     private static final String PREFS = "folia_app_updater";
     private static final String KEY_LAST_CHECK = "last_auto_check_at";
     private static final String KEY_SNOOZE_TAG = "snooze_tag";
+    private static final String KEY_LAST_PROMPTED_TAG = "last_prompted_tag";
 
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -124,32 +126,29 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     private volatile String errorCode = "";
     private volatile boolean awaitingInstallPermission = false;
     private volatile boolean destroyed = false;
-    private volatile boolean activityStarted = false;
-    private final AtomicBoolean autoCancelled = new AtomicBoolean(false);
+    private boolean activityResumed;
+    private volatile boolean automaticEnabled;
+    private volatile String pendingAutomaticTag = "";
+    private volatile Call automaticDownloadCall;
 
     @Override
     public void load() {
         super.load();
-        activityStarted = true;
         // Hashing the APK on the main thread can stall cold start; verify asynchronously.
         executor.execute(this::restoreVerifiedFile);
     }
 
     @Override
-    protected void handleOnStart() {
-        super.handleOnStart();
-        activityStarted = true;
-    }
-
-    @Override
-    protected void handleOnStop() {
-        activityStarted = false;
-        super.handleOnStop();
+    protected void handleOnPause() {
+        activityResumed = false;
+        super.handleOnPause();
     }
 
     @Override
     protected void handleOnDestroy() {
         destroyed = true;
+        Call activeDownload = automaticDownloadCall;
+        if (activeDownload != null) activeDownload.cancel();
         cancelActiveMetadataCalls();
         executor.shutdownNow();
         metadataExecutor.shutdownNow();
@@ -168,7 +167,8 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         long intervalMs = manual ? 0L : Math.max(60_000L, requestedInterval);
         SharedPreferences prefs = prefs();
         long now = System.currentTimeMillis();
-        if (!manual && now - prefs.getLong(KEY_LAST_CHECK, 0L) < intervalMs) {
+        if (downloading.get() || "installing".equals(state) || awaitingInstallPermission
+            || (!manual && now - prefs.getLong(KEY_LAST_CHECK, 0L) < intervalMs)) {
             JSObject status = buildStatus();
             status.put("skipped", true);
             call.resolve(status);
@@ -219,7 +219,10 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
         final boolean automatic = call.getBoolean("auto", false);
-        if (!automatic) autoCancelled.set(false);
+        if ((automatic && !automaticEnabled) || awaitingInstallPermission || "installing".equals(state)) {
+            call.resolve(buildStatus());
+            return;
+        }
         Candidate target = candidate;
         if (target == null || !isNewerThanInstalled(target) || target.sha256.isEmpty()) {
             setState(target != null ? "up-to-date" : "idle", 0, "");
@@ -234,27 +237,36 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         final Candidate requested = target;
         executor.execute(() -> {
             try {
+                if (candidate != requested || (automatic && !automaticEnabled)) {
+                    call.resolve(buildStatus());
+                    return;
+                }
                 File existing = restoreVerifiedFileFor(requested) ? verifiedFile : null;
                 if (existing == null) {
                     clearStalePackages(requested.tag);
-                    verifiedFile = downloadVerifiedCandidate(requested);
+                    verifiedFile = downloadVerifiedCandidate(requested, automatic);
                     requested.bytes = verifiedFile.length();
                     persistVerifiedFile(requested);
                 }
                 setState("ready", 100, "");
                 emitStatus();
                 if (automatic) {
-                    if (autoCancelled.get() || destroyed || !activityStarted) {
-                        // Foreground handleOnStart() opens the installer when the user returns with auto enabled.
-                    } else if (!requested.tag.equals(prefs().getString("last_prompted_tag", ""))) {
-                        launchInstallerInternal();
+                    if (!destroyed && automaticEnabled) {
+                        pendingAutomaticTag = requested.tag;
+                        getActivity().runOnUiThread(this::maybeOpenAutomaticInstaller);
                     }
                 } else if (!destroyed) {
-                    launchInstallerInternal();
+                    launchInstallerInternal(verifiedFile, requested, false);
                 }
                 call.resolve(buildStatus());
             } catch (Exception error) {
                 if (destroyed) return;
+                if (automatic && !automaticEnabled) {
+                    setState("available", 0, "");
+                    emitStatus();
+                    call.resolve(buildStatus());
+                    return;
+                }
                 String code = FoliaAppUpdaterPolicy.classifyErrorCode(error.getMessage(), true);
                 Log.w(TAG, "download/install failed", error);
                 setState("error", 0, code);
@@ -270,20 +282,19 @@ public class FoliaAppUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void openInstaller(PluginCall call) {
-        if (verifiedFile == null || !verifiedFile.isFile()) {
-            setState("idle", 0, "");
-            emitStatus();
-            call.resolve(buildStatus());
-            return;
-        }
         executor.execute(() -> {
             try {
                 Candidate expected = candidate;
-                if (expected == null) throw new VerifyException("checksum_mismatch");
+                File file = verifiedFile;
+                if (awaitingInstallPermission || "installing".equals(state)) {
+                    call.resolve(buildStatus());
+                    return;
+                }
+                if (expected == null || file == null) throw new VerifyException("checksum_mismatch");
                 // Re-verify right before opening the installer (TOCTOU guard).
-                verifyApk(verifiedFile, expected);
+                verifyApk(file, expected);
                 if (!isNewerThanInstalled(expected)) throw new VerifyException("version_too_low");
-                launchInstallerInternal();
+                launchInstallerInternal(file, expected, false);
                 call.resolve(buildStatus());
             } catch (Exception error) {
                 Log.w(TAG, "installer verification failed", error);
@@ -297,8 +308,12 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     /** Frontend reports whether auto-update is currently enabled by the user. */
     @PluginMethod
     public void setAutoEnabled(PluginCall call) {
-        boolean enabled = call.getBoolean("enabled", true);
-        autoCancelled.set(!enabled);
+        automaticEnabled = call.getBoolean("enabled", true);
+        if (!automaticEnabled) {
+            pendingAutomaticTag = "";
+            Call activeDownload = automaticDownloadCall;
+            if (activeDownload != null) activeDownload.cancel();
+        }
         call.resolve();
     }
 
@@ -313,10 +328,11 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     @Override
     protected void handleOnResume() {
         super.handleOnResume();
+        activityResumed = true;
         if (awaitingInstallPermission) {
             awaitingInstallPermission = false;
             if (canInstallPackages()) {
-                launchInstallIntent();
+                launchInstallerInternal(verifiedFile, candidate, false);
             } else {
                 setState("permission-required", 100, "");
                 emitStatus();
@@ -333,6 +349,46 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             }
             emitStatus();
         }
+        maybeOpenAutomaticInstaller();
+    }
+
+    // Only automatic downloads verified for the current candidate can open the installer here.
+    private void maybeOpenAutomaticInstaller() {
+        String tag = pendingAutomaticTag;
+        if (destroyed || !activityResumed || !automaticEnabled || tag.isEmpty()) return;
+        pendingAutomaticTag = "";
+        Candidate current = candidate;
+        if (!"ready".equals(state) || current == null || !tag.equals(current.tag)
+            || alreadyPrompted(current)) return;
+        File file = verifiedFile;
+        if (file == null) return;
+        if (!canInstallPackages()) {
+            setState("permission-required", 100, "");
+            emitStatus();
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                verifyApk(file, current);
+                getActivity().runOnUiThread(() -> {
+                    if (destroyed || !automaticEnabled || candidate != current || verifiedFile != file
+                        || !"ready".equals(state) || alreadyPrompted(current)) return;
+                    if (!activityResumed) {
+                        pendingAutomaticTag = tag;
+                    } else if (canInstallPackages()) {
+                        launchInstallerInternal(file, current, true);
+                    } else {
+                        setState("permission-required", 100, "");
+                        emitStatus();
+                    }
+                });
+            } catch (Exception error) {
+                if (destroyed || candidate != current || verifiedFile != file) return;
+                Log.w(TAG, "automatic installer verification failed", error);
+                setState("error", 0, FoliaAppUpdaterPolicy.classifyErrorCode(error.getMessage(), false));
+                emitStatus();
+            }
+        });
     }
 
     private SharedPreferences prefs() {
@@ -643,16 +699,16 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         }
     }
 
-    private File downloadVerifiedCandidate(Candidate target) throws Exception {
+    private File downloadVerifiedCandidate(Candidate target, boolean automatic) throws Exception {
         List<String> urls = new ArrayList<>();
         urls.add(target.downloadUrl);
         urls.addAll(FoliaAppUpdaterPolicy.mirrorUrls(target.downloadUrl));
         Exception lastError = null;
         for (String url : urls) {
-            if (destroyed) throw new VerifyException("download_generic");
+            if (destroyed || (automatic && !automaticEnabled)) throw new VerifyException("download_generic");
             File downloaded = null;
             try {
-                downloaded = downloadCandidateFrom(target, url);
+                downloaded = downloadCandidateFrom(target, url, automatic);
                 verifyApk(downloaded, target);
                 Log.i(TAG, "APK downloaded and verified from " + url);
                 return downloaded;
@@ -684,7 +740,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         }
     }
 
-    private File downloadCandidateFrom(Candidate target, String url) throws IOException {
+    private File downloadCandidateFrom(Candidate target, String url, boolean automatic) throws IOException {
         if (!FoliaAppUpdaterPolicy.isTrustedDownloadUrl(url)) {
             throw new IOException("untrusted_url");
         }
@@ -700,6 +756,10 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         setState("downloading", 0, "");
         emitStatus();
         Call downloadCall = DOWNLOAD_CLIENT.newCall(request);
+        if (automatic) {
+            automaticDownloadCall = downloadCall;
+            if (!automaticEnabled) downloadCall.cancel();
+        }
         try (Response response = downloadCall.execute()) {
             if (!response.isSuccessful()) throw new IOException("下载失败 HTTP " + response.code());
             ResponseBody body = response.body();
@@ -716,7 +776,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 long done = 0L;
                 int read;
                 while ((read = input.read(buffer)) != -1) {
-                    if (Thread.currentThread().isInterrupted() || destroyed) {
+                    if (Thread.currentThread().isInterrupted() || destroyed || (automatic && !automaticEnabled)) {
                         downloadCall.cancel();
                         throw new IOException("下载已取消");
                     }
@@ -735,6 +795,8 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                     }
                 }
             }
+        } finally {
+            if (automatic) automaticDownloadCall = null;
         }
         File destination = new File(updateDirectory(), target.tag + ".apk");
         if (destination.exists() && !destination.delete()) {
@@ -878,49 +940,61 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             || getContext().getPackageManager().canRequestPackageInstalls();
     }
 
-    private void launchInstallerInternal() {
-        if (!canInstallPackages()) {
-            setState("permission-required", 100, "");
-            emitStatus();
-            awaitingInstallPermission = true;
-            getActivity().runOnUiThread(() -> {
+    private boolean alreadyPrompted(Candidate item) {
+        FoliaAppUpdaterPolicy.Version last = FoliaAppUpdaterPolicy.parseTag(
+            prefs().getString(KEY_LAST_PROMPTED_TAG, "")
+        );
+        return last != null && item.version.compareTo(last) <= 0;
+    }
+
+    private void launchInstallerInternal(File file, Candidate expected, boolean automatic) {
+        Activity activity = getActivity();
+        if (destroyed || activity == null || file == null || expected == null) return;
+        activity.runOnUiThread(() -> {
+            if (destroyed || !activityResumed || candidate != expected || verifiedFile != file
+                || !file.isFile() || awaitingInstallPermission || "installing".equals(state)
+                || (automatic && (!automaticEnabled || alreadyPrompted(expected)))) return;
+            if (!canInstallPackages()) {
+                setState("permission-required", 100, "");
+                emitStatus();
+                if (automatic) return;
+                awaitingInstallPermission = true;
                 try {
                     Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + getContext().getPackageName()));
-                    getActivity().startActivity(intent);
+                    activity.startActivity(intent);
                 } catch (Exception error) {
                     awaitingInstallPermission = false;
                     Log.w(TAG, "unable to open install permission settings", error);
                 }
-            });
-            return;
-        }
-        launchInstallIntent();
+                return;
+            }
+            launchInstallIntent(activity, file, expected);
+        });
     }
 
-    private void launchInstallIntent() {
-        File file = verifiedFile;
-        if (file == null || !file.isFile()) return;
+    private void launchInstallIntent(Activity activity, File file, Candidate expected) {
+        final Intent intent;
         try {
             Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
-            Intent intent = new Intent(Intent.ACTION_VIEW)
+            intent = new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             intent.setClipData(ClipData.newRawUri("apk", uri));
-            setState("installing", 100, "");
-            emitStatus();
-            getActivity().runOnUiThread(() -> {
-                try {
-                    getActivity().startActivity(intent);
-                } catch (Exception error) {
-                    Log.w(TAG, "package installer failed to open", error);
-                    setState("error", 0, "installer_unavailable");
-                    emitStatus();
-                }
-            });
         } catch (Exception error) {
             Log.w(TAG, "FileProvider failed", error);
             setState("error", 0, "share_failed");
+            emitStatus();
+            return;
+        }
+        setState("installing", 100, "");
+        emitStatus();
+        try {
+            activity.startActivity(intent);
+            if (!alreadyPrompted(expected)) prefs().edit().putString(KEY_LAST_PROMPTED_TAG, expected.tag).apply();
+        } catch (Exception error) {
+            Log.w(TAG, "package installer failed to open", error);
+            setState("error", 0, "installer_unavailable");
             emitStatus();
         }
     }
@@ -943,6 +1017,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         Candidate current = candidate;
         if (current != null) {
             result.put("tag", current.tag);
+            result.put("alreadyPrompted", alreadyPrompted(current));
             result.put("versionName", current.versionName);
             result.put("notes", current.notes);
             result.put("assetName", current.assetName);
