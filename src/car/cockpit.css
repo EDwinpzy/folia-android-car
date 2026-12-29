@@ -104,15 +104,10 @@
     display: grid;
 }
 
-.car-inline-actions, .car-inline-actions button, .car-primary-pill, .car-load-more {
+.car-primary-pill, .car-load-more {
     display: flex;
     align-items: center;
     gap: .7vw;
-}
-
-.car-inline-actions {
-    padding: 0 0 1.6vh;
-    flex-wrap: wrap;
 }
 
 .car-row > span, .car-song-copy small {
@@ -120,7 +115,7 @@
     font-size: .9em;
 }
 
-.car-inline-actions button, .car-cockpit .car-primary-pill, .is-car .car-load-more {
+.car-cockpit .car-primary-pill, .is-car .car-load-more {
     min-width: var(--hit);
     min-height: var(--hit);
     justify-content: center;
@@ -132,7 +127,6 @@
     white-space: nowrap;
 }
 
-.car-inline-actions button svg { width: 1.3em; height: 1.3em; }
 .car-cockpit .car-primary-pill { background: var(--apple-action); color: #15151b; }
 .car-load-more { margin: 2vh auto; }
 .car-library-body {

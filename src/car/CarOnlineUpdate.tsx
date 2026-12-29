@@ -2,6 +2,7 @@ import { ChevronRight, RefreshCw } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { carAppUpdater, type CarUpdateSnapshot } from '../services/carAppUpdater';
+import { formatCarUpdateError } from '../services/carUpdateErrorText';
 
 const formatUpdateStatus = (
     update: CarUpdateSnapshot,
@@ -25,7 +26,7 @@ const formatUpdateStatus = (
         case 'up-to-date':
             return t('tv.car.updateUpToDate');
         case 'error':
-            return update.error || t('tv.car.updateFailed');
+            return formatCarUpdateError(update, t);
         case 'unsupported':
             return checkedOnce ? t('tv.car.unavailable') : '';
         default:

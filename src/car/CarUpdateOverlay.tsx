@@ -2,6 +2,7 @@ import { Download, RefreshCw } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { carAppUpdater, type CarUpdateSnapshot } from '../services/carAppUpdater';
+import { formatCarUpdateError } from '../services/carUpdateErrorText';
 import { TvOverlayCloseButton } from '../tv/components/TvOverlayCloseButton';
 import { useCarModalPresentation } from './carMotion';
 
@@ -42,7 +43,7 @@ export const CarUpdateOverlay = ({
                 : update.state === 'permission-required'
                     ? t('tv.car.updatePermission')
                     : update.state === 'error'
-                        ? (update.error || t('tv.car.updateFailed'))
+                        ? formatCarUpdateError(update, t)
                         : t('tv.car.updateAvailable', { version });
 
     const primaryLabel = isDownloading
