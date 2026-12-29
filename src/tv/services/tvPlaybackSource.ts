@@ -14,6 +14,7 @@ import { isLocalPlaybackSong } from '../../utils/appPlaybackGuards';
 import { resolveLocalSongLyrics } from '../../utils/lyrics/localSongLyrics';
 import { useLyricSettingsStore } from '../../stores/useLyricSettingsStore';
 import { resolveTvCoverUrl, TV_COVER_SIZE } from './tvCoverUrl';
+import type { OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 
 export { resolveTvCoverUrl, TV_COVER_SIZE } from './tvCoverUrl';
 
@@ -29,11 +30,13 @@ export type TvResolvedAudioSource = {
 
 export class TvPlaybackSourceError extends Error {
     readonly reason: string;
+    readonly failure?: OnlineFailure;
 
-    constructor(reason: string) {
+    constructor(reason: string, failure?: OnlineFailure) {
         super(reason);
         this.name = 'TvPlaybackSourceError';
         this.reason = reason;
+        this.failure = failure;
     }
 }
 
@@ -64,7 +67,7 @@ export const loadTvSongAudio = async (
         retry: { isCurrent },
     });
     if (!isCurrent()) throw new DOMException('Playback request superseded', 'AbortError');
-    if (result.kind !== 'ok') throw new TvPlaybackSourceError(result.failure.case);
+    if (result.kind !== 'ok') throw new TvPlaybackSourceError(result.failure.case, result.failure);
 
     return {
         audioSrc: result.audioSrc,

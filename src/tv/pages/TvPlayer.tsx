@@ -10,6 +10,7 @@ import {
 import { TvBackdrop } from '../components/TvBackdrop';
 import { TvControlDock } from '../components/TvControlDock';
 import { TvLyricStage } from '../components/TvLyricStage';
+import { getTvPlayerStatusText } from '../model/tvPlaybackNotice';
 import { TvVisualizerStage } from '../components/TvVisualizerStage';
 import { useTvAudioAnalyser } from '../hooks/useTvAudioAnalyser';
 import { useTvSongLike } from '../hooks/useTvSongLike';
@@ -43,11 +44,9 @@ export const TvPlayer = ({
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.backdrop);
     const artist = song ? getSongArtistLabel(song) : '';
     const album = song ? getSongAlbumLabel(song) : '';
-    const statusLabel = player.status === 'loading'
-        ? t('tv.player.loading')
-        : player.status === 'error'
-            ? t('tv.player.playbackFailed')
-            : null;
+    const statusLabel = player.status === 'loading' || player.status === 'error'
+        ? getTvPlayerStatusText(player, t) || null
+        : null;
     const theme = useMemo(() => resolveTvVisualTheme(constrained), [constrained]);
     const audio = useTvAudioAnalyser(player.audioRef, player.status);
     const sharedBackgroundConfig = useVisualizerBackgroundConfig();
@@ -125,6 +124,7 @@ export const TvPlayer = ({
                     status={player.status}
                     isLyricsLoading={player.isLyricsLoading}
                     currentTime={player.currentTime}
+                    emptyText={player.status === 'error' ? statusLabel ?? undefined : undefined}
                 />
             )}
             {controlsOpen && (

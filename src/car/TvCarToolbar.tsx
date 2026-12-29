@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
+import { getTvPlayerStatusText } from '../tv/model/tvPlaybackNotice';
 import { useTvSongLike } from '../tv/hooks/useTvSongLike';
 import { CarSeekBar } from './CarSeekBar';
 import { captureCarPlayerOrigin } from './carMotion';
@@ -47,8 +48,8 @@ export const TvCarToolbar = ({
         : player.playMode === 'shuffle'
             ? t('tv.player.playModeShuffle')
             : t('tv.player.playModeList');
-    const detail = player.status === 'loading' ? t('tv.car.preparing')
-        : player.status === 'error' ? t('tv.player.playbackFailed')
+    const detail = player.status === 'error' ? getTvPlayerStatusText(player, t)
+        : player.status === 'loading' ? t('tv.car.preparing')
             : song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong');
 
     const togglePlayback = () => {

@@ -38,9 +38,10 @@ import {
 } from './kugouTransport';
 import { describeKugouLoginFailure } from './kugouLoginFailure';
 import { mapKugouQrLoginState } from './kugouLoginState';
-import { describeKugouFailure, isKugouTimeout, kugouNoUrlError } from './kugouFailure';
+import { describeKugouFailure, isKugouTimeout, kugouBridgeRefusalOf, kugouNoUrlError, type KugouBridgeRefusal } from './kugouFailure';
 import { errorFields } from '../../../utils/errorText';
 import { LISTENING_RANK_RANGES, listeningRankCollection, listeningRankPage, withListenCount } from '../listeningRank';
+import { useOnlineProviderAccountStore, type OnlineProviderAccountState } from '../../../stores/useOnlineProviderAccountStore';
 
 // src/services/onlineMusic/kugou/kugouProvider.ts
 
@@ -846,6 +847,22 @@ const getId = (value: MediaId | ProviderCollection | SongResult) => typeof value
 
 const getKugouUserId = (): string => String(readProviderSessionValue('kugou', 'userid') || '');
 
+// hasKugouAuthenticatedSearchSession() 只说明搜索请求能否走桥，不代表账号已登录（内置桥恒为 true）。
+// 判断“未登录”优先看账号 store 与桥返回的 loggedIn，最后才回退到会话存储提示。
+const isKugouSignedOut = (bridgeLoggedIn?: boolean): boolean => {
+    if (typeof bridgeLoggedIn === 'boolean') return !bridgeLoggedIn;
+    const accounts: Record<string, OnlineProviderAccountState | undefined> = useOnlineProviderAccountStore.getState().accounts;
+    const account = accounts.kugou;
+    if (account !== undefined && account.user !== null && account.user.id) return false;
+    if (account !== undefined && account.status === 'anonymous') return true;
+    if (!hasKugouAuthenticatedSearchSession()) return true;
+    const sessionUserId = readProviderSessionValue('kugou', 'userid');
+    if (sessionUserId) return false;
+    const sessionCookie = readProviderSessionValue('kugou', 'cookie');
+    if (sessionCookie && /(?:^|;\s*)(token|KuGoo|Kugoo)=/i.test(sessionCookie)) return false;
+    return true;
+};
+
 const kugouChorusRangesCache = new Map<string, Promise<ChorusRange[]>>();
 
 // Converts KuGou's millisecond climax payload into the shared second-based range model.
@@ -1326,6 +1343,8 @@ export const kugouProvider: OnlineMusicProvider = {
             // What is said when no URL comes: the last /song/url answer without one (it carries KuGou's error
             // code), else the legacy endpoint's, else the first request that failed.
             let noUrlSeen: { status?: unknown; errorCode?: unknown } | undefined;
+            let bridgeRefusalSeen: KugouBridgeRefusal | null = null;
+            let bridgeLoggedIn: boolean | undefined;
             let firstFailure: unknown;
             // A request that ran out of time stops the remaining /song/url qualities and variants: they would wait
             // as long. The legacy endpoint is still asked once.
@@ -1363,6 +1382,22 @@ export const kugouProvider: OnlineMusicProvider = {
                             valueOf(payload, 'play_url', 'playUrl', 'url')
                             ?? valueOf(data?.[0], 'url', 'play_url'),
                         );
+                        const loggedInRaw = (valueOf(response, 'loggedIn') ?? valueOf(payload, 'loggedIn')) as unknown;
+                        if (typeof loggedInRaw === 'boolean') bridgeLoggedIn = loggedInRaw;
+                        const refusal = sourceRef?.variant !== 'cloud' && requestVariant.operation === 'song_url'
+                            ? kugouBridgeRefusalOf(response)
+                            : null;
+                        if (!url && refusal) {
+                            bridgeRefusalSeen = refusal;
+                            // 不中断音质与 hash-only 降档：高音质（SQ/320）hash 可能限会员，128k standard 或去掉 album_id 后仍可播。
+                            // 只记下拒绝事实，等所有 /song/url 变体都试过仍拿不到 URL 时再按它报错（内置桥内部已试过 legacy playInfo）。
+                            console.warn('[KuGouProvider] playback:refusal-continue', {
+                                hash,
+                                candidateQuality,
+                                requestVariant: requestVariant.name,
+                                kind: refusal.kind,
+                            });
+                        }
                         if (url) {
                             const trackGain = toFiniteNumber(valueOf(payload, 'volume'));
                             const trackPeak = decibelsToLinearPeak(valueOf(payload, 'volume_peak'));
@@ -1424,7 +1459,8 @@ export const kugouProvider: OnlineMusicProvider = {
             // KuGou's current /song/url can mark certain hashes as unavailable (status: 3)
             // even though the same hash is still playable through the old mobile endpoint.
             // Only use this as a last resort after every quality and hash variant above has failed.
-            if (sourceRef?.variant !== 'cloud') {
+            // 内置桥取链策略内部已调过 legacy playInfo；若桥已给出明确权限拒绝且降档后仍无地址，不再重复请求同一匿名接口。
+            if (sourceRef?.variant !== 'cloud' && bridgeRefusalSeen?.kind !== 'subscription') {
                 try {
                     const legacyResponse = await requestKugouLegacyPlayInfo(hash);
                     const legacyUrl = audioUrlOf(valueOf(legacyResponse, 'url') ?? valueOf(dataOf(legacyResponse), 'url'))
@@ -1441,24 +1477,55 @@ export const kugouProvider: OnlineMusicProvider = {
                         };
                     }
                     const legacyStatus = valueOf(legacyResponse, 'status') ?? valueOf(dataOf(legacyResponse), 'status');
-                    noUrlSeen ??= { status: legacyStatus };
+                    const legacyText = String(valueOf(legacyResponse, 'error') ?? valueOf(legacyResponse, 'error_msg') ?? '');
+                    // 酷狗拒发 URL 时 legacy 常回 status=0 + "需要付费"（2026-12-30 实测），这属于权限拒绝而非普通无地址。
+                    const legacyPaidRefusal = legacyStatus === 0 && /需要付费|会员|VIP/i.test(legacyText);
+                    if (!legacyPaidRefusal && !bridgeRefusalSeen) noUrlSeen ??= { status: legacyStatus };
+                    if (legacyPaidRefusal && !bridgeRefusalSeen) {
+                        const signedOut = isKugouSignedOut(bridgeLoggedIn);
+                        bridgeRefusalSeen = {
+                            kind: signedOut ? 'sign-in' : 'subscription',
+                            code: 'PAY_REQUIRED',
+                            message: legacyText,
+                            signedOut,
+                        };
+                    }
                     console.warn('[KuGouProvider] playback:no-url-legacy', {
                         hash,
                         requestedQuality: quality,
                         status: legacyStatus,
+                        ...(legacyPaidRefusal ? { paidRefusal: true } : {}),
                     });
                 } catch (error) {
-                    firstFailure ??= error;
-                    console.warn('[KuGouProvider] playback:legacy-failed', {
-                        hash,
-                        requestedQuality: quality,
-                        ...errorFields(error),
-                    });
+                    if (!bridgeRefusalSeen) {
+                        firstFailure ??= error;
+                        console.warn('[KuGouProvider] playback:legacy-failed', {
+                            hash,
+                            requestedQuality: quality,
+                            ...errorFields(error),
+                        });
+                    }
                 }
             }
 
+            if (bridgeRefusalSeen) {
+                console.warn('[KuGouProvider] playback:refused', {
+                    hash,
+                    requestedQuality: quality,
+                    kind: bridgeRefusalSeen.kind,
+                    code: bridgeRefusalSeen.code,
+                    signedOut: bridgeRefusalSeen.signedOut,
+                });
+                throw new OnlineProviderError(
+                    bridgeRefusalSeen.kind === 'sign-in' ? 'auth-required' : 'subscription-required',
+                    `KuGou refused playback: ${bridgeRefusalSeen.code}`,
+                    'kugou',
+                    bridgeRefusalSeen,
+                );
+            }
+
             console.warn('[KuGouProvider] playback:unavailable', { hash, requestedQuality: quality, attemptedQualities: qualities });
-            if (noUrlSeen || firstFailure === undefined) throw kugouNoUrlError(noUrlSeen, !hasKugouAuthenticatedSearchSession());
+            if (noUrlSeen || firstFailure === undefined) throw kugouNoUrlError(noUrlSeen, isKugouSignedOut(bridgeLoggedIn));
             throw firstFailure;
         },
     },

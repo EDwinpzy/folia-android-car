@@ -38,7 +38,7 @@ const toRect = (element: HTMLElement): TvFocusRect | null => {
 };
 
 const isElementInLayer = (element: HTMLElement | null, layer: TvLayerId): boolean => (
-    Boolean(element?.closest(`#tv-layer-${layer}`))
+    Boolean(element?.closest(`#tv-layer-${layer}, [data-tv-focus-layer="${layer}"]`))
 );
 
 export const useTvFocus = (

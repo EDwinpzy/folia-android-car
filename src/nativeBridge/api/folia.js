@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/indent -- 本桥文件沿用既有 2 空格缩进，避免整文件重排 */
 import { eapiRequest } from './eapi.js';
 import { weapiRequest } from './weapi.js';
 import { noteLibraryStep, describePayload } from './libraryTrace.js';
@@ -1220,6 +1221,10 @@ async function handleFoliaKugouRequest(input, url) {
         url: result?.url || '',
         level: result?.level || 'standard',
         volume: 0,
+        ...(result?.error ? { error: result.error, reason: result.reason, message: result.message } : {}),
+        ...(typeof result?.loggedIn === 'boolean' ? { loggedIn: result.loggedIn } : {}),
+        ...(typeof result?.isVip === 'boolean' ? { isVip: result.isVip } : {}),
+        ...(result?.trackerStatus ? { trackerStatus: result.trackerStatus } : {}),
       },
       ...result,
     };

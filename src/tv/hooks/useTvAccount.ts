@@ -61,6 +61,11 @@ export const useTvAccount = ({ onProviderSwitch }: { onProviderSwitch?: () => vo
         await controller.startLogin(activeProviderId);
     }, [activeProviderId, controller]);
 
+    // 为指定平台直接发起登录会话（不依赖本地缓存的登录状态，也不改动当前浏览平台）。
+    const startLoginFor = useCallback(async (providerId: OnlineProviderId) => {
+        await controller.startLogin(providerId);
+    }, [controller]);
+
     const retryLogin = useCallback(async () => {
         await controller.retryLogin();
     }, [controller]);
@@ -108,6 +113,7 @@ export const useTvAccount = ({ onProviderSwitch }: { onProviderSwitch?: () => vo
         isAuthenticated: Boolean(activeAccount?.user),
         providerLabel: activeProvider?.shortName || activeProvider?.displayName || activeProviderId,
         startLogin,
+        startLoginFor,
         retryLogin,
         selectProvider,
         confirmSwitch,

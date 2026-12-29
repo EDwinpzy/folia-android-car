@@ -64,13 +64,96 @@ export const kugouNoUrlError = (answer: { status?: unknown; errorCode?: unknown 
     new OnlineProviderError('not-playable', 'KuGou gave no URL for this song', 'kugou', { ...answer, signedOut })
 );
 
-const codeOf = (value: unknown): string | undefined => (
+const recordOf = (value: unknown): Record<string, unknown> | undefined => (
+    value && typeof value === 'object' && !Array.isArray(value)
+        ? value as Record<string, unknown>
+        : undefined
+);
+
+const dataOfBridge = (raw: Record<string, unknown>): Record<string, unknown> => {
+    const body = recordOf(raw.body);
+    const data = recordOf(raw.data) ?? recordOf(body?.data);
+    return data ?? body ?? raw;
+};
+
+const pickUnknown = (source: Record<string, unknown>, fallbackSource: Record<string, unknown>, key: string): unknown => (
+    source[key] ?? fallbackSource[key]
+);
+
+const asText = (value: unknown): string => (
+    typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+);
+
+export type KugouBridgeRefusal = {
+    kind: 'sign-in' | 'subscription';
+    code: string;
+    message?: string;
+    signedOut: boolean;
+};
+
+// 内置桥（src/nativeBridge/api/folia.js）的 song_url 在没有 URL 时回 { error, reason, message, loggedIn, trackerStatus }。
+// LOGIN_REQUIRED / VIP_REQUIRED 是桥自己判定的账号/会员拒绝（不是酷狗文档数字码），不能当成普通 no-audio。
+export const kugouBridgeRefusalOf = (value: unknown): KugouBridgeRefusal | null => {
+    const raw = recordOf(value);
+    if (!raw) return null;
+    const data = dataOfBridge(raw);
+    const error = asText(pickUnknown(raw, data, 'error')).trim().toUpperCase();
+    const reason = asText(pickUnknown(raw, data, 'reason')).trim().toLowerCase();
+    const loggedInFlag = pickUnknown(raw, data, 'loggedIn');
+    const signedOut = typeof loggedInFlag === 'boolean' ? !loggedInFlag : true;
+    const messageText = asText(pickUnknown(raw, data, 'message')).trim();
+    const message = messageText || undefined;
+    const trackerStatus = Number(pickUnknown(raw, data, 'trackerStatus')) || 0;
+    const bridgeCode = pickUnknown(raw, data, 'error_code');
+
+    if (error === 'LOGIN_REQUIRED' || reason === 'login_required') {
+        return { kind: 'sign-in', code: 'LOGIN_REQUIRED', ...(message ? { message } : {}), signedOut: true };
+    }
+    if (error === 'VIP_REQUIRED' || reason === 'vip_required' || trackerStatus === 2) {
+        const bridgeCodeText = asText(bridgeCode);
+        const code = error || bridgeCodeText || String(trackerStatus || 2);
+        return signedOut
+            ? { kind: 'sign-in', code, ...(message ? { message } : {}), signedOut: true }
+            : { kind: 'subscription', code, ...(message ? { message } : {}), signedOut: false };
+    }
+    return null;
+};
+
+export const codeOf = (value: unknown): string | undefined => (
     (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value) ? String(value) : undefined
 );
 
 export const describeKugouFailure = (_operation: OnlineFailureOperation, error: unknown): OnlineFailureDetail | null => {
     // Web 端的请求是裸 fetch：连不上时它抛 TypeError（Failed to fetch）。别的 TypeError 是读回答时出的错，不是网络。
     if (error instanceof TypeError) return /fetch/i.test(error.message) ? { case: 'unreachable' } : null;
+    if (error instanceof OnlineProviderError && error.providerId === 'kugou' && error.cause) {
+        const cause = error.cause as { kind?: unknown; code?: unknown; message?: unknown; signedOut?: unknown };
+        let bridgeRefusal: KugouBridgeRefusal | null;
+        if ((cause.kind === 'sign-in' || cause.kind === 'subscription') && typeof cause.code === 'string') {
+            bridgeRefusal = {
+                kind: cause.kind,
+                code: cause.code,
+                ...(typeof cause.message === 'string' ? { message: cause.message } : {}),
+                signedOut: cause.signedOut === true,
+            };
+        } else {
+            bridgeRefusal = kugouBridgeRefusalOf(error.cause);
+        }
+        if (bridgeRefusal) {
+            return bridgeRefusal.kind === 'sign-in'
+                ? {
+                    case: 'sign-in-needed',
+                    code: bridgeRefusal.code,
+                    signedOut: bridgeRefusal.signedOut,
+                    ...(bridgeRefusal.message ? { message: bridgeRefusal.message } : {}),
+                }
+                : {
+                    case: 'subscription-required',
+                    code: bridgeRefusal.code,
+                    ...(bridgeRefusal.message ? { message: bridgeRefusal.message } : {}),
+                };
+        }
+    }
     if (error instanceof OnlineProviderError && error.providerId === 'kugou' && error.code === 'not-playable') {
         const answer = error.cause as { status?: unknown; errorCode?: unknown; signedOut?: unknown } | undefined;
         // errcode 0 是酷狗说没有出错：这时引的是 status。

@@ -9,6 +9,7 @@ import type {
     VisualizerMode,
 } from '../../types';
 import type { PersonalFmLaunch } from '../../types/personalFm';
+import type { OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 
 export type TvPage = 'home' | 'player';
 
@@ -33,6 +34,7 @@ export type TvPlayerModel = {
     lyrics: LyricData | null;
     status: TvPlaybackStatus;
     error: string | null;
+    sourceFailure?: OnlineFailure;
     currentTime: MotionValue<number>;
     positionRevision: number;
     duration: number;

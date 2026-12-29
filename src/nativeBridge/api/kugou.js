@@ -1,3 +1,4 @@
+/* eslint-disable @stylistic/indent -- 本桥文件沿用既有 2 空格缩进，避免整文件重排 */
 import CryptoJS from '../vendor/crypto-es.mjs';
 import { noteLibraryStep } from './libraryTrace.js';
 import { buildQrDataUrl } from './qrImage.js';
@@ -2411,7 +2412,7 @@ function buildKGTrackerFastVipTypes(cookieHeader, loginVipType) {
   return [...new Set([primary, '6', '33', '0'].filter(Boolean))].slice(0, 3);
 }
 
-async function raceKGPlayTasks(taskFns, pickHit) {
+export async function raceKGPlayTasks(taskFns, pickHit) {
   if (!taskFns.length) return null;
   return new Promise((resolve) => {
     let pending = taskFns.length;
@@ -2968,13 +2969,29 @@ async function resolveKGSongPlayUrlUncached(hash, albumId, albumAudioId, cookieH
   );
   if (fastHit && fastHit.url) return fastHit;
 
+  let observedStatus = 0;
+  let observedBlocked = false;
+  const observeStrategy = (value) => {
+    if (!value || typeof value !== 'object') return value;
+    const tracker = value.tracker && typeof value.tracker === 'object' ? value.tracker : null;
+    const status = Number(value.status || (tracker && tracker.status) || 0) || 0;
+    if (status > 0) observedStatus = status;
+    if (value.blocked === true || (tracker && tracker.blocked === true) || status === 2) observedBlocked = true;
+    return value;
+  };
+  const missResult = () => ({ url: '', source: 'none', status: observedStatus, blocked: observedBlocked });
+
   // Keep the cheap v5/playInfo sources ahead of the tracker fan-out. The tracker path can
   // launch a dozen requests; doing that while audio is loading makes playback feel slow.
   const preferredTasks = [
     () => runKGPlayStrategy('v5', () => fetchKGTrackerV5Url(hash, albumId, albumAudioId, cookieHeader, vipType, q)
-      .then((result) => (result.url ? { url: result.url, source: 'v5', tracker: result } : null))),
+      .then((result) => {
+        observeStrategy(result);
+        return result && result.url ? { url: result.url, source: 'v5', tracker: result } : null;
+      })),
     () => runKGPlayStrategy('playInfo', () => fetchKGPlayInfo(hash, albumAudioId, cookieHeader)
       .then((info) => {
+        observeStrategy(info);
         const url = pickPlayInfoUrl(info);
         return url ? { url, source: 'playInfo' } : null;
       })),
@@ -2986,9 +3003,12 @@ async function resolveKGSongPlayUrlUncached(hash, albumId, albumAudioId, cookieH
     () => runKGPlayStrategy('getdata', () => fetchKGPlayGetData(hash, albumId, albumAudioId, cookieHeader, vipType)
       .then((url) => (url ? { url, source: 'getdata' } : null))),
     () => runKGPlayStrategy('tracker', () => fetchKGTrackerUrl(hash, albumId, albumAudioId, cookieHeader, vipType)
-      .then((result) => (result.url ? { url: result.url, source: 'tracker', tracker: result } : null))),
+      .then((result) => {
+        observeStrategy(result);
+        return result && result.url ? { url: result.url, source: 'tracker', tracker: result } : null;
+      })),
   ];
-  return raceKGPlayTasks(fallbackTasks, (result) => result);
+  return (await raceKGPlayTasks(fallbackTasks, (result) => result)) || missResult();
 }
 
 async function resolveKGSongPlayUrl(hash, albumId, albumAudioId, cookieHeader, login, qualityCode) {
@@ -3228,7 +3248,9 @@ export async function handleKGSongUrl(hash, albumId, albumAudioId, quality, cook
       });
       return successPayload(hit.url, hit.source);
     }
-    if (hit && hit.tracker) trackerResult = hit.tracker;
+    if (hit && (hit.tracker || hit.source === 'none')) {
+      trackerResult = hit.tracker || { status: hit.status || 0, blocked: !!hit.blocked };
+    }
     noteLibraryStep('kugou', 'url:miss', {
       ms: Date.now() - resolveStartedAt,
       status: trackerResult.status || 0,
@@ -3275,7 +3297,9 @@ export async function handleKGSongUrl(hash, albumId, albumAudioId, quality, cook
         });
         return successPayload(retry.url, retry.source);
       }
-      if (retry && retry.tracker) trackerResult = retry.tracker;
+      if (retry && (retry.tracker || retry.source === 'none')) {
+        trackerResult = retry.tracker || { status: retry.status || 0, blocked: !!retry.blocked };
+      }
       noteLibraryStep('kugou', 'url:retry-miss', {
         ms: Date.now() - resolveStartedAt,
         status: trackerResult.status || 0,

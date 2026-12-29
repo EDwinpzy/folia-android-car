@@ -17,9 +17,13 @@ export const useTvPlayer = (): TvPlayerModel => {
     const endedRef = useRef<() => void>(() => undefined);
     const transport = useTvAudioTransport({
         onEnded: () => endedRef.current(),
-        onError: () => undefined,
+        onError: error => {
+            mediaErrorRef.current(error ? { code: error.code, message: error.message } : null);
+        },
     });
+    const mediaErrorRef = useRef<(media: { code?: number; message?: string } | null) => void>(() => undefined);
     const playback = useTvPlaybackQueue(transport);
+    mediaErrorRef.current = playback.handleMediaError;
     endedRef.current = playback.handleEnded;
 
     useEffect(() => {
@@ -82,6 +86,7 @@ export const useTvPlayer = (): TvPlayerModel => {
         lyrics: playback.lyrics,
         status: playback.status,
         error: playback.error,
+        sourceFailure: playback.sourceFailure,
         currentTime: transport.currentTime,
         positionRevision: transport.positionRevision,
         duration,

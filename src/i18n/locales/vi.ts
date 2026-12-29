@@ -1941,6 +1941,7 @@ export default {
     "localServiceStopped": "Dịch vụ {{provider}} cục bộ chưa khởi chạy",
     "retryLater": "{{provider}} yêu cầu thử lại sau",
     "signInNeeded": "Phiên đăng nhập {{provider}} đã hết hạn",
+    "signInRequired": "Đăng nhập {{provider}} để phát",
     "noAudio": "{{provider}} không trả về luồng âm thanh",
     "audioUnplayable": "Không thể phát âm thanh",
     "refused": "Yêu cầu bị {{provider}} từ chối",
@@ -1956,6 +1957,7 @@ export default {
     "noteMaybeRegion": "Có thể bị giới hạn theo khu vực địa lý",
     "skipCountdown": "Sẽ chuyển sang bài tiếp theo sau {{seconds}} giây",
     "signIn": "Đăng nhập",
+    "openLogin": "Đăng nhập",
     "openSetup": "Thiết lập phát nhạc"
   },
   "home": {

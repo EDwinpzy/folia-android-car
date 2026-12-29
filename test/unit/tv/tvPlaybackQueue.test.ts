@@ -36,7 +36,15 @@ vi.mock('@/services/onlineMusic/omni', () => ({
 vi.mock('@/tv/services/tvPlaybackSource', () => ({
     loadTvSongAudio: mocks.loadTvSongAudio,
     loadTvSongLyrics: mocks.loadTvSongLyrics,
-    TvPlaybackSourceError: class TvPlaybackSourceError extends Error {},
+    TvPlaybackSourceError: class TvPlaybackSourceError extends Error {
+        readonly reason: string;
+        readonly failure?: unknown;
+        constructor(reason: string, failure?: unknown) {
+            super(reason);
+            this.reason = reason;
+            this.failure = failure;
+        }
+    },
 }));
 
 import {
@@ -345,5 +353,30 @@ describe('TV Personal FM queue', () => {
 
         expect(mocks.getPersonalFm).not.toHaveBeenCalled();
         expect(queue.currentSong?.id).toBe('a');
+    });
+
+    it('keeps sourceFailure undefined for local file source errors', async () => {
+        const { TvPlaybackSourceError } = await import('@/tv/services/tvPlaybackSource');
+        const localSong = {
+            id: 'local_1',
+            name: 'Local Track',
+            artists: [],
+            album: { id: '', name: '' },
+            durationMs: 1000,
+            source: 'local',
+            localSongId: 'local_1',
+        } as unknown as SongResult;
+        mocks.loadTvSongAudio.mockRejectedValueOnce(new TvPlaybackSourceError('local-file-unavailable'));
+
+        const transport = createTransport();
+        await renderQueue(transport);
+
+        await act(async () => {
+            queue.playQueue([localSong], 0);
+            await settleQueue();
+        });
+
+        expect(queue.error).toBe('local-file-unavailable');
+        expect(queue.sourceFailure).toBeUndefined();
     });
 });
