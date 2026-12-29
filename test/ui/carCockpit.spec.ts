@@ -660,6 +660,75 @@ async function seedCarAudio(page: Page, online = false) {
     }, online);
 }
 
+test('system catalog plays just the selected song and yields to a newer car playback action', async ({ page }) => {
+    await seedCarAudio(page, true);
+    await page.addInitScript(() => {
+        let listener: (() => void) | undefined;
+        let pending: Promise<unknown> | undefined;
+        let resolveSelection: (value: unknown) => void = () => undefined;
+        const host = window as unknown as { Capacitor?: unknown; CapacitorCustomPlatform?: { name: string } };
+        host.CapacitorCustomPlatform = { name: 'android' };
+        host.Capacitor = {
+            getPlatform: () => 'android',
+            Plugins: {
+                FoliaNative: {
+                    updatePlaybackState: (payload: { queue: unknown[] }) => {
+                        sessionStorage.setItem('testNativeQueueSize', String(payload.queue.length));
+                        return Promise.resolve();
+                    },
+                    clearPlaybackState: () => Promise.resolve(),
+                    updateCarMediaCatalog: ({ snapshot }: { snapshot: { recent: unknown[] } }) => {
+                        sessionStorage.setItem('testRecentCatalogSize', String(snapshot.recent.length));
+                    },
+                    consumeCarCatalogSelection: () => {
+                        const selection = pending;
+                        pending = undefined;
+                        if (selection) document.documentElement.dataset.testCatalogConsuming = 'true';
+                        return selection ?? Promise.resolve({});
+                    },
+                    addListener: (event: string, handler: () => void) => {
+                        if (event === 'carCatalogSelection') listener = handler;
+                        return { remove: () => Promise.resolve() };
+                    },
+                },
+            },
+        };
+        document.addEventListener('test-catalog-select', () => {
+            pending = new Promise(resolve => { resolveSelection = resolve; });
+            listener?.();
+        });
+        document.addEventListener('test-catalog-resolve', event => {
+            resolveSelection((event as CustomEvent<unknown>).detail);
+        });
+    });
+    await page.goto('/car.html');
+    await expect.poll(() => page.evaluate(() => Number(sessionStorage.getItem('testRecentCatalogSize')))).toBeGreaterThan(1);
+    const select = () => page.evaluate(() => {
+        delete document.documentElement.dataset.testCatalogConsuming;
+        document.dispatchEvent(new Event('test-catalog-select'));
+    });
+    const resolve = (id: number, key: string) => page.evaluate(detail => {
+        document.dispatchEvent(new CustomEvent('test-catalog-resolve', { detail }));
+    }, { id, group: 'recent', key });
+    await select();
+    await expect(page.locator('html')).toHaveAttribute('data-test-catalog-consuming', 'true');
+    await resolve(1, 'online:netease:2');
+    await expect(page.locator('.tv-control-song strong').first()).toHaveText('日落公路');
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('testNativeQueueSize'))).toBe('1');
+    const audio = page.locator('audio').first();
+    await expect(audio).toHaveJSProperty('paused', false);
+
+    await select();
+    await expect(page.locator('html')).toHaveAttribute('data-test-catalog-consuming', 'true');
+    await page.locator('[data-tv-focus-key="controls-play"]').tap();
+    await expect(audio).toHaveJSProperty('paused', true);
+    await resolve(2, 'online:netease:1');
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    await expect(audio).toHaveJSProperty('paused', true);
+    await expect(page.locator('.tv-control-song strong').first()).toHaveText('日落公路');
+    expect(await page.evaluate(() => sessionStorage.getItem('loads'))).toBe('1');
+});
+
 test('car restores paused audio at the saved queue position only', async ({ page }) => {
     await seedCarAudio(page);
     await page.route('https://p1.music.126.net/folia-car-fixture*', route => route.abort());

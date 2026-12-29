@@ -76,6 +76,7 @@ export type TvPlaybackQueueModel = {
     sourceFailure?: OnlineFailure;
     duration: number;
     isLyricsLoading: boolean;
+    readPlaybackRevision: () => number;
     visualizerMode: VisualizerMode;
     backgroundMode: VisualizerBackgroundMode;
     playMode: TvPlayMode;
@@ -131,6 +132,8 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     const [fmRefillRevision, setFmRefillRevision] = useState(0);
     const fmWaitingIndexRef = useRef<number | null>(null);
     const requestIdRef = useRef(0);
+    const playbackRevisionRef = useRef(0);
+    const readPlaybackRevision = useCallback(() => playbackRevisionRef.current, []);
     const restoredRef = useRef(false);
     const network = useRef<ReturnType<typeof watchCarNetwork>>(null);
     const [skipSeconds, setSkipSeconds] = useState(0);
@@ -197,6 +200,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
 
         fmWaitingIndexRef.current = null;
         cancelSkip();
+        playbackRevisionRef.current += 1;
         const requestId = ++requestIdRef.current;
         const isCurrent = () => requestIdRef.current === requestId;
         commitQueue(songs, boundedIndex);
@@ -415,6 +419,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     }, [activeProviderId, cancelSkip, commitQueue, startPlayback, userId]);
 
     const pause = useCallback(() => {
+        playbackRevisionRef.current += 1;
         cancelSkip();
         fmWaitingIndexRef.current = null;
         wantsPlayback.current = false;
@@ -424,6 +429,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     }, [cancelSkip, pauseTransport]);
 
     const resumeCurrent = useCallback(() => {
+        playbackRevisionRef.current += 1;
         // Explicit system Play advances the pending skip without restarting the failed track.
         if (advanceFailed.current) {
             advanceFailed.current();
@@ -644,6 +650,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         sourceFailure,
         duration: transport.duration,
         isLyricsLoading,
+        readPlaybackRevision,
         visualizerMode,
         backgroundMode,
         playMode,

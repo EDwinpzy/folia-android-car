@@ -9,6 +9,7 @@ import { canRetryLogin } from '../library/core/account/accountRules';
 import { useCarInitialFocus } from '../car/useCarInitialFocus';
 import { useCarInputModality } from '../car/useCarInputModality';
 import { useCarLighting } from '../car/useCarLighting';
+import { useCarMediaCatalog } from '../car/useCarMediaCatalog';
 import { CarHome, initialCarView } from '../car/CarHome';
 import { CarPlayer } from '../car/CarPlayer';
 import { CarPlayerThemeOverlay } from '../car/CarPlayerThemeOverlay';
@@ -540,6 +541,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             return false;
         }
     }, [playTracks]);
+
+    useCarMediaCatalog(isCar, library, playTracks, player.readPlaybackRevision);
 
     const playVoiceEntry = useCallback(async (
         entry: string,
