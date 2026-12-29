@@ -1,7 +1,8 @@
 // src/tv/TvApp.tsx
 
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { applyKeepScreenOn, readStoredKeepScreenOn } from '../services/androidKeepScreenOn';
+import { carAppUpdater } from '../services/carAppUpdater';
 import { omni } from '../services/onlineMusic/omni';
 import { useNativeBackButton } from '../hooks/useNativeBackButton';
 import { canRetryLogin } from '../library/core/account/accountRules';
@@ -10,6 +11,7 @@ import { useCarInputModality } from '../car/useCarInputModality';
 import { CarHome, initialCarView } from '../car/CarHome';
 import { CarPlayer } from '../car/CarPlayer';
 import { CarPlayerThemeOverlay } from '../car/CarPlayerThemeOverlay';
+import { CarUpdateOverlay } from '../car/CarUpdateOverlay';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import {
     DAILY_RECOMMENDATIONS_CARD_ID,
@@ -86,12 +88,15 @@ const RESET_FOCUS_MEMORY_LAYERS = [
     'search',
     'queue',
     'effects',
+    'update',
     'failure',
 ] as const;
 
 export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const isCar = variant === 'car';
     const player = useTvPlayer();
+    const carUpdate = useSyncExternalStore(carAppUpdater.subscribe, carAppUpdater.getSnapshot);
+    const carUpdateOpen = isCar && carUpdate.promptOpen;
     const carLook = useCarPlayerSettingsStore(state => state.carPlayerLook);
     const carDock = carLook.dock;
     const nativePlayback = useTvNativePlayback(player, isCar ? 'car' : 'tv');
@@ -125,7 +130,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const carSearch = isCar && homeOverlay === 'search';
     const carDetailOpen = carSearch || Boolean(inlineCollection);
     const carQueueOpen = isCar && route.overlay === 'queue';
-    const activeLayer = chunkFailure ? 'failure' : carQueueOpen ? 'car-player'
+    const activeLayer = chunkFailure ? 'failure' : carUpdateOpen ? 'update' : carQueueOpen ? 'car-player'
         : route.page === 'home' && carDetailOpen ? 'home'
             : isCar && route.page === 'player' && !route.overlay ? 'controls' : resolveTvLayer(route);
 
@@ -238,6 +243,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         collection: 'collection-play-all',
         search: 'search-input',
         exit: 'exit-background',
+        update: 'car-update-action',
         failure: 'failure-home',
         login: account.pendingSwitch
             ? 'login-switch-confirm'
@@ -264,7 +270,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     ]);
     const { moveFocus } = useTvFocus(
         activeLayer,
-        `${route.page}:${route.overlay}:${collection?.id ?? ''}:${player.currentIndex}:${
+        `${route.page}:${route.overlay}:${carUpdateOpen}:${collection?.id ?? ''}:${player.currentIndex}:${
             account.login?.phase ?? ''
         }:${account.pendingSwitch?.request.id ?? ''}`,
         defaultFocus,
@@ -272,6 +278,10 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     );
 
     const goBack = useCallback((): boolean => {
+        if (carUpdateOpen) {
+            carAppUpdater.dismissPrompt();
+            return true;
+        }
         cancelRadioPlayback();
         if (route.overlay === 'login') {
             closeAccount();
@@ -284,7 +294,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         if (route.overlay === 'collection') setCollection(null);
         setRoute(next);
         return true;
-    }, [cancelRadioPlayback, closeAccount, isCar, route]);
+    }, [cancelRadioPlayback, carUpdateOpen, closeAccount, isCar, route]);
 
     const handleAction = useCallback((
         action: TvRemoteAction,
@@ -702,7 +712,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         onOpenAccount={openAccount}
                         onOpenSearch={openSearch}
                         onPlayTracks={(songs, index) => playTracks(songs, index, true)}
-                        inert={route.overlay !== null && !carDetailOpen}
+                        inert={carUpdateOpen || (route.overlay !== null && !carDetailOpen)}
                     />
                 )}
                 {route.page === 'home' && !isCar && (
@@ -723,7 +733,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                 {route.page === 'player' && (isCar ? (
                     <CarPlayer
                         player={player}
-                        inert={!carQueueOpen && route.overlay !== null && route.overlay !== 'controls'}
+                        inert={carUpdateOpen || (!carQueueOpen && route.overlay !== null && route.overlay !== 'controls')}
                         onBack={() => setRoute(carHomeReturn.current)}
                         onSeekingChange={setCarSeeking}
                         onOpenQueue={() => setRoute(current => ({ ...current, overlay: carQueueOpen ? 'controls' : 'queue' }))}
@@ -799,6 +809,12 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     />
                 )}
             </TvChunkLoadBoundary>
+            {carUpdateOpen && (
+                <CarUpdateOverlay
+                    update={carUpdate}
+                    onClose={carAppUpdater.dismissPrompt}
+                />
+            )}
             {chunkFailure && <TvChunkFailureOverlay onBackHome={dismissChunkFailure} />}
         </div>
     );

@@ -71,15 +71,55 @@ test('car library and transport stay reachable across head unit sizes', async ({
         await page.keyboard.press('Escape');
         await expect(page.locator('.tv-overlay-panel')).toBeHidden();
     }
-    // Online update lives in settings with auto-update enabled by default.
+    // Online update lives in settings as a manual check-update text button (no auto-update switch).
     await page.setViewportSize({ width: 1280, height: 720 });
     await key('car-section-settings').tap();
     const updatePanel = page.getByTestId('car-online-update');
     await expect(updatePanel).toBeVisible();
-    await expect(key('settings-auto-update')).toHaveAttribute('aria-checked', 'true');
-    await key('settings-auto-update').tap();
-    await expect(key('settings-auto-update')).toHaveAttribute('aria-checked', 'false');
+    await expect(key('settings-auto-update')).toHaveCount(0);
+    await expect(key('settings-check-update')).toBeVisible();
     await expect(page.locator('.car-settings-footnote')).toHaveCount(0);
+});
+
+test('check-update button opens update dialog when a newer release is found', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/car.html');
+    await page.evaluate(() => {
+        (window as unknown as { Capacitor?: unknown }).Capacitor = {
+            getPlatform: () => 'android',
+            Plugins: {
+                FoliaAppUpdater: {
+                    getStatus: async () => ({ state: 'idle', currentVersion: '0.7.27-android.463' }),
+                    setAutoEnabled: async () => undefined,
+                    checkNow: async () => ({
+                        state: 'available',
+                        currentVersion: '0.7.27-android.463',
+                        versionName: '0.7.27-android.464',
+                        tag: 'v0.7.27-android.464',
+                        notes: '<p>修复若干问题</p>',
+                        percent: 0,
+                    }),
+                    downloadAndInstall: async () => ({
+                        state: 'ready',
+                        currentVersion: '0.7.27-android.463',
+                        versionName: '0.7.27-android.464',
+                        tag: 'v0.7.27-android.464',
+                        percent: 100,
+                    }),
+                    openInstaller: async () => ({ state: 'installing', percent: 100 }),
+                    addListener: async () => ({ remove: () => undefined }),
+                },
+            },
+        };
+    });
+    await page.locator('[data-tv-focus-key="car-section-settings"]').tap();
+    await page.locator('[data-tv-focus-key="settings-check-update"]').tap();
+    const dialog = page.getByTestId('car-update-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('0.7.27-android.464');
+    await expect(dialog).toContainText('修复若干问题');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
 });
 
 test('recent songs open the full player and return to the library', async ({ page }, testInfo) => {
