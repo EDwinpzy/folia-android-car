@@ -42,6 +42,11 @@ export const CarPlayer = ({
     const lines = player.status === 'error' ? undefined : player.lyrics?.lines;
     const isPlaying = player.status === 'playing';
     const isVinyl = look.dock === 'vinyl';
+    const isLiquidMesh = look.dock === 'liquidMesh';
+    const isCinemaFull = look.dock === 'cinemaFull';
+    const isFilmWidescreen = look.dock === 'filmWidescreen';
+    const hasCoverBackdrop = isLiquidMesh || isCinemaFull || isFilmWidescreen;
+    const backdropUrl = cover || coverPreview;
     const [cursor, setCursor] = useState(() => ({
         lines, index: lines ? findTvActiveLineIndex(lines, player.currentTime.get()) : -1,
     }));
@@ -59,6 +64,7 @@ export const CarPlayer = ({
     const lyricDragRef = useRef<{ id: number; startY: number; startScrollTop: number; pointerType: string; moved: boolean } | null>(null);
     const settleTimerRef = useRef<number | null>(null);
     const lastLinesRef = useRef(lines);
+    const lastDockRef = useRef(look.dock);
 
     useCarPlayerEntrance(pageRef, artRef, copyRef);
 
@@ -259,9 +265,12 @@ export const CarPlayer = ({
     useLayoutEffect(() => {
         const viewport = viewportRef.current;
         if (!viewport || userScrubbingRef.current) return;
+        const dockChanged = lastDockRef.current !== look.dock;
+        lastDockRef.current = look.dock;
+        const behavior: ScrollBehavior = dockChanged ? 'auto' : 'smooth';
         const recenter = () => {
             if (userScrubbingRef.current) return;
-            scrollToLine(index >= 0 ? index : 0, 'smooth');
+            scrollToLine(index >= 0 ? index : 0, behavior);
             syncLyricProgress(player.currentTime.get(), index);
         };
         recenter();
@@ -290,12 +299,26 @@ export const CarPlayer = ({
         if (gesture === 'previous') player.skipPrevious();
     };
     const scrubLine = scrubIndex !== null && lines ? lines[scrubIndex] : undefined;
+    const metaBlock = (
+        <div className="car-player-meta">
+            <h1 className="car-player-title">{songName}</h1>
+            {!isCinemaFull && <span className="car-theme-artist">{artist}</span>}
+        </div>
+    );
 
     return (
         <div ref={pageRef} id="tv-layer-player" data-tv-layer="player" data-car-dock={look.dock}
             data-car-playing={isPlaying || undefined}
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
+            {hasCoverBackdrop && (
+                <div className="car-player-backdrop" aria-hidden="true">
+                    {backdropUrl && (
+                        <img className="car-backdrop-img" src={backdropUrl} alt="" decoding="async" />
+                    )}
+                    <div className="car-backdrop-tint" />
+                </div>
+            )}
             <div className="car-player-topbar" data-tv-fixed-focus>
                 <button type="button" className="car-player-back" data-tv-focusable="true"
                     data-tv-focus-key="car-player-back" disabled={inert}
@@ -328,12 +351,10 @@ export const CarPlayer = ({
                     ) : (
                         <CarPlayerCover preview={coverPreview} detail={cover} />
                     )}
+                    {isLiquidMesh && metaBlock}
                 </div>
                 <div ref={copyRef} className="car-theme-copy">
-                    <div className="car-player-meta">
-                        <h1 className="car-player-title">{songName}</h1>
-                        <span className="car-theme-artist">{artist}</span>
-                    </div>
+                    {!isLiquidMesh && metaBlock}
                     {(status || like.notice) && <p className="car-theme-status" role="status">{status || like.notice?.text}</p>}
                     {lines?.length ? (
                         <div className={scrubLine ? 'car-lyrics-shell is-scrubbing' : 'car-lyrics-shell'}>
@@ -407,6 +428,7 @@ export const CarPlayer = ({
             </section>
             <TvControlDock player={player} like={like} constrained car blocked={inert}
                 photonWave={look.dock === 'violetLyrics'}
+                capsuleTransport={isCinemaFull}
                 onOpenQueue={onOpenQueue} onOpenEffects={onOpenEffects} onPrevious={player.skipPrevious}
                 onSeekingChange={onSeekingChange} />
         </div>
