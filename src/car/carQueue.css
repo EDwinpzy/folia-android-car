@@ -95,6 +95,24 @@
 
 .car-queue-sidebar[aria-hidden="true"] { pointer-events: none; }
 
+.car-queue-edit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-inline: var(--queue-gap);
+}
+
+.car-queue-edit-button {
+    min-height: 44px;
+    padding: 0 0.6em;
+    border-radius: 8px;
+    color: var(--apple-primary);
+    background: var(--apple-fill);
+}
+
+.car-queue-edit-button:disabled { opacity: 0.45; }
+.car-queue-sidebar .tv-track-row[aria-pressed="true"] { outline: 2px solid var(--car-accent); outline-offset: -2px; }
+
 .tv-app.is-car .car-queue-sidebar .tv-overlay-header {
     gap: var(--queue-gap);
     padding: var(--queue-gap) var(--queue-gap) var(--queue-gap) calc(2 * var(--queue-gap));
@@ -115,6 +133,30 @@
 .tv-app.is-car .car-queue-sidebar .tv-overlay-list {
     padding: var(--queue-gap);
     overflow-x: hidden;
+}
+
+.car-queue-track { display: contents; }
+
+.car-queue-track.is-windowed {
+    --queue-row-height: max(60px, 8vh, calc(var(--queue-cover) + 18px));
+    --queue-row-gap: 0.4vh;
+    --queue-row-step: calc(var(--queue-row-height) + var(--queue-row-gap));
+    display: block;
+    position: relative;
+    flex: none;
+}
+
+html.legacy-flex-gap .car-queue-track.is-windowed { --queue-row-gap: 0px; }
+
+.tv-app.is-car .car-queue-sidebar .tv-overlay-list.is-windowed {
+    overflow-anchor: none;
+}
+
+.tv-app.is-car .car-queue-sidebar .car-queue-track.is-windowed > .tv-track-row {
+    position: absolute;
+    left: 0;
+    height: var(--queue-row-height);
+    content-visibility: visible;
 }
 
 .tv-app.is-car .car-queue-sidebar .tv-track-row {

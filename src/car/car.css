@@ -490,3 +490,11 @@ html.legacy-flex-gap .is-car .tv-login-status > * + * {
     padding-top: 0;
     padding-bottom: 0;
 }
+:root[data-car-perf="eco"] .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .car-backdrop-img {
+    filter: blur(18px) saturate(1.2) brightness(0.58);
+}
+
+:root[data-car-perf="eco"] .tv-app.is-car .car-queue-sidebar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}

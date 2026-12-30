@@ -16,6 +16,31 @@
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep line numbers for crash diagnostics.
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
+
+# Capacitor runtime, bridge, and plugin annotations/methods.
+-keep class com.getcapacitor.** { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod <methods>;
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Keep Folia Android activities, services, widgets, plugins, and JNI native methods.
+-keep class top.izuna.foliamajor.** { *; }
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
+# Media3 ExoPlayer and AndroidX MediaBrowser/MediaSession.
+-keep class androidx.media3.** { *; }
+-keep class androidx.media.** { *; }
+-dontwarn androidx.media3.**
+
+# OkHttp / Okio optional platform classes.
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

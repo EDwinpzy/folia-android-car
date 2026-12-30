@@ -102,6 +102,7 @@ export const useTvPlayer = (isCar = false): TvPlayerModel => {
         playQueue: playback.playQueue,
         playPersonalFm: playback.playPersonalFm,
         playQueueItem: playback.playQueueItem,
+        editCarQueue: playback.canEditCarQueue ? playback.editCarQueue : undefined,
         togglePlayback: playback.togglePlayback,
         resumeCurrent: playback.resumeCurrent,
         pause: playback.pause,

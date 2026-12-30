@@ -89,6 +89,43 @@ const BRIDGE_RETRY_DELAY_MS = 150;
 const BRIDGE_RETRY_COUNT = 8;
 const NATIVE_QUEUE_LIMIT = 300;
 
+type CachedNativeQueueWindow = {
+    start: number;
+    end: number;
+    items: TvNativePlaybackQueueItem[];
+};
+
+const nativeQueueWindowCache = new WeakMap<SongResult[], CachedNativeQueueWindow>();
+
+const resolveNativeQueueWindow = (
+    queue: SongResult[] | undefined,
+    currentIndex?: number,
+): TvNativePlaybackQueueItem[] => {
+    if (!queue || queue.length === 0) return [];
+    let start = 0;
+    let end = Math.min(queue.length, NATIVE_QUEUE_LIMIT);
+    if (queue.length > NATIVE_QUEUE_LIMIT && typeof currentIndex === 'number' && currentIndex >= 0) {
+        const half = Math.floor(NATIVE_QUEUE_LIMIT / 2);
+        start = Math.max(0, Math.min(queue.length - NATIVE_QUEUE_LIMIT, currentIndex - half));
+        end = start + NATIVE_QUEUE_LIMIT;
+    }
+    const cached = nativeQueueWindowCache.get(queue);
+    if (cached && cached.start === start && cached.end === end) {
+        return cached.items;
+    }
+    const items = queue.slice(start, end).map((queueSong, offset) => ({
+        index: start + offset,
+        title: queueSong.name || 'Folia',
+        artist: getSongArtistLabel(queueSong),
+        album: getSongAlbumLabel(queueSong),
+        coverUrl: resolveTvSongCoverUrl(queueSong) ?? '',
+        songKey: getPlaybackSongKey(queueSong),
+        duration: Math.max(0, Math.round(queueSong.durationMs ?? 0)),
+    }));
+    nativeQueueWindowCache.set(queue, { start, end, items });
+    return items;
+};
+
 const wait = (milliseconds: number): Promise<void> => (
     new Promise(resolve => window.setTimeout(resolve, milliseconds))
 );
@@ -133,6 +170,7 @@ export const loadTvNativePlaybackPlugin = (): Promise<TvNativePlaybackPlugin | n
 export const buildTvNativePlaybackPayload = ({
     song,
     queue,
+    currentIndex,
     status,
     positionSeconds,
     durationSeconds,
@@ -141,6 +179,7 @@ export const buildTvNativePlaybackPayload = ({
 }: {
     song: SongResult | null;
     queue?: SongResult[];
+    currentIndex?: number;
     status: TvPlaybackStatus;
     positionSeconds: number;
     durationSeconds: number;
@@ -160,15 +199,7 @@ export const buildTvNativePlaybackPayload = ({
         position: Math.round(position * 1000),
         duration: Math.round(duration * 1000),
         launchTarget,
-        queue: (queue ?? []).slice(0, NATIVE_QUEUE_LIMIT).map((queueSong, index) => ({
-            index,
-            title: queueSong.name || 'Folia',
-            artist: getSongArtistLabel(queueSong),
-            album: getSongAlbumLabel(queueSong),
-            coverUrl: resolveTvSongCoverUrl(queueSong) ?? '',
-            songKey: getPlaybackSongKey(queueSong),
-            duration: Math.max(0, Math.round(queueSong.durationMs ?? 0)),
-        })),
+        queue: resolveNativeQueueWindow(queue, currentIndex),
         lyricLines: buildWidgetLyricLines(lyrics),
         requestNotificationPermission: false,
     };

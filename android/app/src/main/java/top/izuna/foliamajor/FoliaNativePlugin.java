@@ -1747,62 +1747,7 @@ public class FoliaNativePlugin extends Plugin {
     /** A CarActivity may hand this process's local audio URL to the foreground media service. */
     @PluginMethod
     public void carAudio(PluginCall call) {
-        Activity activity = getActivity();
-        if (!(activity instanceof CarActivity)) {
-            call.reject("Car playback is unavailable");
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            FoliaPlaybackService service = FoliaPlaybackService.foregroundInstance();
-            String request = call.getString("request", "");
-            String action = call.getString("action", "");
-            double seconds = call.getDouble("position", 0.0);
-            if (service == null || request.isEmpty() || request.length() > 80) {
-                call.resolve(new JSObject().put("accepted", false));
-                return;
-            }
-            long position = Double.isFinite(seconds) ? (long) (Math.max(0.0, seconds) * 1000.0) : 0L;
-            if ("load".equals(action)) {
-                Uri uri = Uri.parse(call.getString("url", ""));
-                LocalAudioServer server = localAudioServer;
-                String path = uri.getEncodedPath();
-                boolean local = server != null && "http".equals(uri.getScheme())
-                    && "127.0.0.1".equals(uri.getHost()) && uri.getPort() == server.getPort()
-                    && uri.getPort() > 0 && path != null && path.startsWith("/audio/");
-                boolean accepted = local && service.loadCarAudio(uri, call.getString("songKey", ""),
-                    request, position, Boolean.TRUE.equals(call.getBoolean("play", false)));
-                call.resolve(new JSObject().put("accepted", accepted));
-                return;
-            }
-            androidx.media3.common.Player player = service.carAudioPlayer(request);
-            if (player == null) {
-                call.resolve(new JSObject().put("accepted", false));
-                return;
-            }
-            switch (action) {
-                case "release": service.stopCarAudio(request); break;
-                case "play": service.handleCarAudioAction("play"); break;
-                case "pause": player.pause(); break;
-                case "seek":
-                    long duration = player.getDuration();
-                    player.seekTo(duration < 0L ? position : Math.min(position, duration));
-                    break;
-                case "state":
-                    String state = player.getPlayerError() != null ? "error"
-                        : player.getPlaybackState() == androidx.media3.common.Player.STATE_ENDED ? "ended"
-                        : player.isPlaying() ? "playing"
-                        : player.getPlaybackState() == androidx.media3.common.Player.STATE_BUFFERING ? "loading"
-                        : "paused";
-                    call.resolve(new JSObject().put("accepted", true)
-                        .put("state", state)
-                        .put("playWhenReady", player.getPlayWhenReady())
-                        .put("position", player.getCurrentPosition() / 1000.0)
-                        .put("duration", Math.max(0L, player.getDuration()) / 1000.0));
-                    return;
-                default: call.reject("Unknown car playback action"); return;
-            }
-            call.resolve(new JSObject().put("accepted", true));
-        });
+        CarAudioBridge.dispatch(getActivity(), localAudioServer, call);
     }
 
     @PluginMethod

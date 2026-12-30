@@ -39,6 +39,7 @@ export const useTvNativePlayback = (
     const {
         audioRef,
         currentSong,
+        currentIndex,
         lyrics,
         queue,
         status,
@@ -85,6 +86,7 @@ export const useTvNativePlayback = (
         const payload = buildTvNativePlaybackPayload({
             song: currentSong,
             queue,
+            currentIndex,
             status,
             positionSeconds,
             durationSeconds: duration,
@@ -108,6 +110,7 @@ export const useTvNativePlayback = (
         });
     }, [
         audioRef,
+        currentIndex,
         currentSong,
         currentTime,
         duration,

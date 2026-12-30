@@ -1,0 +1,241 @@
+[data-car-dock="vinyl"] .car-theme-stage {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+}
+
+[data-car-dock="vinyl"] .car-theme-copy { grid-area: 1 / 1; }
+.car-themed-player[data-car-dock-meta] .car-lyrics-shell {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+[data-car-dock="vinyl"] .car-lyric-track {
+    padding: 24% 0;
+    gap: 1.35vh;
+}
+[data-car-dock="vinyl"] .car-lyric-line.is-active {
+    font-size: clamp(28px, min(4.8vw, 7.2vh), 96px);
+    font-size: clamp(28px, min(4.8cqw, 7.2vh), 96px);
+}
+[data-car-dock="vinyl"] .car-lyric-line.is-near {
+    font-size: clamp(18px, min(2.7vw, 3.8vh), 52px);
+    font-size: clamp(18px, min(2.7cqw, 3.8vh), 52px);
+}
+[data-car-dock="vinyl"] .car-lyric-line.is-past,
+[data-car-dock="vinyl"] .car-lyric-line.is-future {
+    font-size: clamp(15px, min(2.2vw, 3vh), 42px);
+    font-size: clamp(15px, min(2.2cqw, 3vh), 42px);
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
+    display: flex !important;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    align-self: center;
+    align-items: center;
+    min-width: 0;
+    max-width: calc(100% - clamp(44px, 5.4cqw, 88px) - 16px);
+    margin-left: clamp(44px, 5.4cqw, 88px);
+    padding: 0;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main,
+.tv-app.is-car.is-queue-open .car-themed-player[data-car-dock-meta] .tv-control-main {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song img {
+    display: none !important;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song > span {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35vh;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song strong {
+    display: block;
+    max-width: 100%;
+    font-size: clamp(18px, min(2cqw, 3.2vh), 32px);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--car-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song small {
+    display: block;
+    max-width: 100%;
+    font-size: clamp(12px, min(1.2cqw, 2vh), 20px);
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--car-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-transport [data-tv-focus-key="controls-like"] {
+    margin-left: 0;
+}
+[data-car-dock="vinyl"] .car-theme-art {
+    grid-area: 1 / 2;
+    justify-self: center;
+    width: min(100%, 56vh);
+    overflow: visible;
+}
+
+.car-vinyl-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+}
+
+.car-vinyl-glow {
+    position: absolute;
+    inset: 4%;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--car-accent) 34%, transparent) 0%, transparent 68%);
+    opacity: .24;
+    transform: scale(.96);
+    transition: opacity 500ms ease, transform 500ms ease;
+    pointer-events: none;
+}
+
+[data-car-playing] .car-vinyl-glow {
+    opacity: .62;
+    animation: car-vinyl-pulse 3.6s ease-in-out infinite;
+}
+
+.car-vinyl-platter {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    background:
+        radial-gradient(circle at center, #0c1016 0 24%, #141b24 25% 100%);
+    box-shadow:
+        0 2.4vh 6vh rgba(0, 0, 0, 0.58),
+        inset 0 0 0 8px rgba(255, 255, 255, 0.04);
+    will-change: transform;
+    animation: car-vinyl-spin 18s linear infinite;
+    animation-play-state: paused;
+}
+
+[data-car-playing] .car-vinyl-platter {
+    animation-play-state: running;
+}
+
+.car-vinyl-grooves {
+    position: absolute;
+    inset: 3%;
+    border-radius: 50%;
+    background:
+        repeating-radial-gradient(
+            circle at center,
+            rgba(255, 255, 255, 0.06) 0 1px,
+            transparent 1px 4.5px,
+            rgba(0, 0, 0, 0.36) 4.5px 6px
+        );
+    pointer-events: none;
+}
+
+.car-vinyl-sheen {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(
+        from 20deg,
+        transparent 0deg 22deg,
+        rgba(255, 255, 255, 0.16) 44deg,
+        transparent 72deg 200deg,
+        rgba(255, 255, 255, 0.13) 226deg,
+        transparent 254deg 360deg
+    );
+    pointer-events: none;
+}
+
+[data-car-dock="vinyl"] .car-theme-cover {
+    position: relative;
+    z-index: 1;
+    width: 46%;
+    height: 46%;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 0 0 5px rgba(8, 12, 18, 0.72);
+}
+
+.car-vinyl-spindle {
+    position: absolute;
+    z-index: 2;
+    width: 7%;
+    height: 7%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffffff, #9aa4b2 55%, #1c222b 100%);
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.55);
+}
+
+.car-vinyl-tonearm {
+    position: absolute;
+    top: -6%;
+    right: -8%;
+    width: 34%;
+    height: 64%;
+    z-index: 3;
+    transform-origin: 73.3% 13.6%;
+    transform: rotate(-28deg);
+    transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+}
+
+[data-car-playing] .car-vinyl-tonearm {
+    transform: rotate(3deg);
+}
+
+.car-vinyl-tonearm svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.car-tonearm-base {
+    fill: rgba(24, 30, 40, 0.92);
+    stroke: rgba(255, 255, 255, 0.24);
+    stroke-width: 3;
+}
+
+.car-tonearm-pivot {
+    fill: var(--car-accent);
+}
+
+.car-tonearm-shaft {
+    stroke: #e2e8f0;
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.car-tonearm-head {
+    fill: #1b2230;
+    stroke: var(--car-accent);
+    stroke-width: 2.5;
+}
+
+@keyframes car-vinyl-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+@keyframes car-vinyl-pulse {
+    0%, 100% { transform: scale(.96); opacity: .48; }
+    50% { transform: scale(1.03); opacity: .72; }
+}

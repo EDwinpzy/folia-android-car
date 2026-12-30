@@ -1,0 +1,163 @@
+/* Poster grid: pure artwork cards, no card box behind them */
+.tv-app.is-car .car-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2vh 1.4vw;
+    padding: 0.8vh 0 2.4vh;
+}
+
+.tv-app.is-car .car-grid button,
+.tv-app.is-car .car-grid .tv-collection-card,
+.tv-app.is-car .car-grid .tv-media-card {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    gap: 1.2vh !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 1.6vh !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.tv-app.is-car .car-grid .tv-media-cover,
+.tv-app.is-car .car-grid .tv-collection-cover {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    border-radius: 1.5vh;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.32),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.tv-app.is-car .car-grid .tv-collection-cover > svg,
+.tv-app.is-car .car-grid .tv-cover-fallback {
+    color: rgba(235, 235, 245, 0.3) !important;
+    background: rgba(255, 255, 255, 0.05);
+    filter: none;
+}
+
+.tv-app.is-car .car-grid .tv-media-copy {
+    padding: 0 0.2vw !important;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3vh;
+    align-items: flex-start;
+    text-align: left;
+}
+
+.tv-app.is-car .car-grid .tv-media-copy strong,
+.tv-app.is-car .car-grid .tv-media-copy small {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.tv-app.is-car .car-grid .tv-media-copy strong {
+    font-size: clamp(14px, 2.05vh, 25px);
+    font-weight: 550;
+    letter-spacing: -0.01em;
+    color: var(--apple-label);
+}
+
+.tv-app.is-car .tv-overflow-text {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.tv-app.is-car .tv-overflow-text-track {
+    display: inline-block;
+    vertical-align: bottom;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tv-app.is-car .tv-overflow-text.is-overflowing {
+    text-overflow: clip;
+    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 14px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 14px), transparent 100%);
+}
+
+.tv-app.is-car .tv-overflow-text.is-overflowing .tv-overflow-text-track {
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+    will-change: transform;
+    animation: car-text-marquee var(--tv-marquee-duration, 8s) ease-in-out infinite;
+}
+
+@keyframes car-text-marquee {
+    0%, 22% {
+        transform: translateX(0);
+    }
+    68%, 82% {
+        transform: translateX(var(--tv-marquee-distance, 0px));
+    }
+    100% {
+        transform: translateX(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tv-app.is-car .tv-overflow-text.is-overflowing {
+        text-overflow: ellipsis;
+        mask-image: none;
+        -webkit-mask-image: none;
+    }
+
+    .tv-app.is-car .tv-overflow-text.is-overflowing .tv-overflow-text-track {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        animation: none;
+    }
+}
+
+.tv-app.is-car .car-grid .tv-media-copy small {
+    font-size: clamp(12px, 1.7vh, 21px);
+    color: var(--apple-secondary);
+}
+
+.tv-app.is-car .car-empty-state {
+    min-height: 52vh;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1.6vh;
+}
+
+.tv-app.is-car .car-empty-icon {
+    width: 7vh;
+    height: 7vh;
+    min-width: 52px;
+    min-height: 52px;
+    display: grid;
+    place-items: center;
+    border-radius: 2vh;
+    background: var(--apple-fill);
+    color: var(--apple-secondary);
+}
+
+.tv-app.is-car .car-empty-state p {
+    margin: 0;
+    color: var(--apple-secondary);
+    font-size: clamp(16px, 2.3vh, 28px);
+    line-height: 1.45;
+}

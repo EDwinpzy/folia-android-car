@@ -1,0 +1,28 @@
+/* Full-bleed cover backdrop shared by liquidMesh and filmWidescreen. */
+.car-player-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.car-backdrop-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.car-backdrop-tint {
+    position: absolute;
+    inset: 0;
+}
+
+.car-themed-player[data-car-dock="liquidMesh"] .car-theme-stage,
+.car-themed-player[data-car-dock="filmWidescreen"] .car-theme-stage,
+.car-themed-player[data-car-dock="liquidMesh"] > .tv-control-dock,
+.car-themed-player[data-car-dock="filmWidescreen"] > .tv-control-dock {
+    position: relative;
+    z-index: 1;
+}

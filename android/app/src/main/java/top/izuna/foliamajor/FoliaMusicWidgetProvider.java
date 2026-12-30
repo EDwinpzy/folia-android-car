@@ -93,7 +93,7 @@ public class FoliaMusicWidgetProvider extends AppWidgetProvider {
         Bundle options = manager.getAppWidgetOptions(appWidgetId);
         int minWidth = options != null ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320) : 320;
         int minHeight = options != null ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140) : 140;
-        boolean compact = minWidth < 260 || minHeight < 115;
+        boolean compact = minWidth < 320 || minHeight < 115;
 
         RemoteViews views = new RemoteViews(
             context.getPackageName(),

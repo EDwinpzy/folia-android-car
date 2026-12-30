@@ -1,0 +1,87 @@
+/*
+ * Apple-inspired dark material design system for the car experience (car.html only).
+ * Scoped to .tv-app.is-car so the TV and phone surfaces keep their own design systems.
+ */
+
+.tv-app.is-car {
+    --apple-accent: #ff526e;
+    --apple-action: #d51d45;
+    --apple-red: #ff375f;
+    --apple-canvas: #101014;
+    --apple-surface: rgba(30, 32, 38, 0.72);
+    --apple-surface-strong: rgba(40, 42, 50, 0.94);
+    --apple-fill: rgba(255, 255, 255, 0.075);
+    --apple-fill-hover: rgba(255, 255, 255, 0.12);
+    --apple-fill-active: rgba(255, 255, 255, 0.16);
+    --apple-hairline: rgba(255, 255, 255, 0.085);
+    --apple-specular: rgba(255, 255, 255, 0.12);
+    --apple-label: #f5f5f7;
+    --apple-secondary: #bcbcc6;
+    --apple-tertiary: #a0a0ad;
+    --tv-accent: var(--apple-accent);
+    --tv-accent-soft: rgba(255, 82, 110, 0.16);
+    --tv-accent-strong: var(--apple-accent);
+    --tv-warm: #5ac8fa;
+    --tv-bg: var(--apple-canvas);
+    --tv-text: var(--apple-label);
+    --tv-text-muted: var(--apple-secondary);
+    --tv-text-faint: var(--apple-tertiary);
+    --tv-line: var(--apple-hairline);
+    --tv-safe-x: 2.2vw;
+    --tv-safe-y: 1.6vh;
+    --car-row-cover: 6vh;
+    --car-art: 6.4vh;
+    --car-icon: 3.2vh;
+    --car-key: 7.2vh;
+    --car-gap: 1.2vw;
+    color: var(--apple-label);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    font-optical-sizing: auto;
+    background: var(--apple-canvas);
+}
+
+.tv-app.is-car *,
+.tv-app.is-car *::before,
+.tv-app.is-car *::after {
+    box-sizing: border-box;
+}
+
+.tv-app.is-car button,
+.tv-app.is-car [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition:
+        transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        background-color 160ms ease,
+        border-color 160ms ease,
+        color 160ms ease,
+        box-shadow 160ms ease,
+        opacity 160ms ease;
+}
+
+/* Instant pointer-down feedback; never blocks subsequent input. */
+.tv-app.is-car button:active:not(:disabled) {
+    transform: scale(0.968);
+    transition-duration: 90ms;
+}
+
+.tv-app.is-car.is-touch-input button:focus,
+.tv-app.is-car.is-touch-input [data-tv-focusable="true"]:focus,
+.tv-app.is-car.is-touch-input .tv-control-buttons button:focus,
+.tv-app.is-car.is-touch-input .tv-media-card:focus,
+.tv-app.is-car.is-touch-input .tv-track-row:focus,
+.tv-app.is-car.is-touch-input .tv-play-all:focus,
+.tv-app.is-car.is-touch-input .tv-play-all:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.tv-app.is-car:not(.is-touch-input) button:focus-visible,
+.tv-app.is-car:not(.is-touch-input) input:focus-visible {
+    outline: 2px solid var(--apple-accent) !important;
+    outline-offset: 2px;
+}
+
+.tv-app.is-car svg {
+    stroke-width: 2;
+}

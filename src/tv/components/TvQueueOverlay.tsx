@@ -1,9 +1,11 @@
 // src/tv/components/TvQueueOverlay.tsx
 
-import { useRef, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import { ListMusic, Music2, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useCarQueueWindow } from '../../car/useCarQueueWindow';
+import type { CarQueueEdit } from '../../car/carQueueEdit';
 import { getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
 import type { SongResult } from '../../types';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
@@ -14,6 +16,7 @@ type QueueProps = {
     queue: SongResult[];
     currentIndex: number;
     onPlay: (index: number) => void;
+    onEdit?: (edit: CarQueueEdit) => void;
     onClose?: () => void;
     showCloseButton?: boolean;
     car?: boolean;
@@ -24,12 +27,82 @@ const QueueContents = ({
     queue,
     currentIndex,
     onPlay,
+    onEdit,
     onClose,
     showCloseButton = true,
     car,
     isPlaying,
 }: QueueProps) => {
     const { t } = useTranslation();
+    const listRef = useRef<HTMLDivElement>(null);
+    const positionedRef = useRef(false);
+    const [editing, setEditing] = useState(false);
+    const [selection, setSelection] = useState<{ queue: SongResult[]; index: number }>();
+    const editMode = Boolean(onEdit) && editing;
+    const selected = selection?.queue === queue && selection.index > currentIndex ? selection.index : undefined;
+    const applyEdit = (action: CarQueueEdit) => {
+        onEdit?.(action);
+        setSelection(undefined);
+    };
+
+    useLayoutEffect(() => {
+        if (!car || positionedRef.current || currentIndex < 0) return;
+        const list = listRef.current;
+        const current = list?.querySelector<HTMLElement>('[aria-current="true"]');
+        if (!list || !current) return;
+        const viewport = list.getBoundingClientRect();
+        const row = current.getBoundingClientRect();
+        if (row.top < viewport.top || row.bottom > viewport.bottom) {
+            list.scrollTop += row.top - viewport.top - (list.clientHeight - row.height) / 2;
+        }
+        positionedRef.current = true;
+    }, [car, currentIndex, queue]);
+
+    const { trackRef, indices, onFocus, onBlur } = useCarQueueWindow(listRef, car ? queue.length : 0, currentIndex);
+    const windowed = indices !== null;
+    const renderRow = (song: SongResult, index: number) => {
+        const current = index === currentIndex;
+        const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.row);
+        const cover = coverUrl
+            ? <img src={coverUrl} alt="" loading="lazy" decoding="async" />
+            : <span className="tv-track-cover-fallback">{car && <Music2 size={20} />}</span>;
+        return (
+            <button
+                key={`${song.id}-${index}`}
+                type="button"
+                className={`tv-track-row${current ? ' is-current' : ''}`}
+                data-tv-focusable="true"
+                data-car-queue-index={car ? index : undefined}
+                style={windowed ? { top: `calc(${index} * var(--queue-row-step))` } : undefined}
+                data-tv-focus-key={current ? 'queue-current' : `queue-${song.id}-${index}`}
+                aria-current={current || undefined}
+                aria-pressed={editMode ? selected === index : undefined}
+                onClick={() => {
+                    if (!editMode) onPlay(index);
+                    else if (index > currentIndex) setSelection({ queue, index });
+                }}
+            >
+                <span className="tv-track-index">
+                    {current && !car ? <ListMusic size={18} /> : index + 1}
+                </span>
+                {car ? (
+                    <span className="car-queue-cover" aria-hidden="true">
+                        {cover}
+                        {current && (
+                            <span className="tv-playing-bars" data-playing={isPlaying}>
+                                <Play size={18} fill="currentColor" />
+                            </span>
+                        )}
+                    </span>
+                ) : cover}
+                <span className="tv-track-copy">
+                    <strong>{song.name}</strong>
+                    <small>{getSongArtistLabel(song) || '—'}</small>
+                </span>
+            </button>
+        );
+    };
+    const rows = indices ? indices.map(index => renderRow(queue[index], index)) : queue.map(renderRow);
 
     return (
         <>
@@ -41,52 +114,53 @@ const QueueContents = ({
                         {car && <small>{t('tv.common.trackCount', { count: queue.length })}</small>}
                     </span>
                 </div>
+                {onEdit && (
+                    <button type="button" className="car-queue-edit-button"
+                        data-tv-focusable="true" data-tv-focus-key="queue-edit" aria-pressed={editMode}
+                        onClick={() => { setEditing(value => !value); setSelection(undefined); }}>
+                        {t(editMode ? 'tv.car.queueEditingDone' : 'tv.car.queueEditing')}
+                    </button>
+                )}
                 {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
             </header>
+            {editMode && (
+                <div className="car-queue-edit-actions" data-tv-focus-group="queue-edits">
+                    {(['next', 'up', 'down', 'remove'] as const).map(type => (
+                        <button type="button" key={type} className="car-queue-edit-button"
+                            data-tv-focusable="true" data-tv-focus-key={`queue-edit-${type}`}
+                            disabled={selected === undefined || (type === 'down' && selected === queue.length - 1)
+                                || ((type === 'up' || type === 'next') && selected === currentIndex + 1)}
+                            onClick={() => { if (selected !== undefined) applyEdit({ type, index: selected }); }}>
+                            {t(`tv.car.queueEditActions.${type}`)}
+                        </button>
+                    ))}
+                    <button type="button" className="car-queue-edit-button"
+                        data-tv-focusable="true" data-tv-focus-key="queue-edit-clear"
+                        onClick={() => applyEdit({ type: 'clear' })}>
+                        {t('tv.car.queueEditActions.clear')}
+                    </button>
+                </div>
+            )}
             <div
-                className="tv-overlay-list"
+                ref={listRef}
+                className={windowed ? 'tv-overlay-list is-windowed' : 'tv-overlay-list'}
+                onFocus={car ? onFocus : undefined}
+                onBlur={car ? onBlur : undefined}
                 data-tv-focus-group="queue-list"
                 data-tv-focus-axis="vertical"
             >
                 {queue.length === 0 && (
                     <div className="tv-overlay-empty">{t('tv.player.queueEmpty')}</div>
                 )}
-                {queue.map((song, index) => {
-                    const current = index === currentIndex;
-                    const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.row);
-                    const cover = coverUrl
-                        ? <img src={coverUrl} alt="" loading="lazy" decoding="async" />
-                        : <span className="tv-track-cover-fallback">{car && <Music2 size={20} />}</span>;
-                    return (
-                        <button
-                            key={`${song.id}-${index}`}
-                            type="button"
-                            className={`tv-track-row${current ? ' is-current' : ''}`}
-                            data-tv-focusable="true"
-                            data-tv-focus-key={current ? 'queue-current' : `queue-${song.id}-${index}`}
-                            aria-current={current || undefined}
-                            onClick={() => onPlay(index)}
-                        >
-                            <span className="tv-track-index">
-                                {current && !car ? <ListMusic size={18} /> : index + 1}
-                            </span>
-                            {car ? (
-                                <span className="car-queue-cover" aria-hidden="true">
-                                    {cover}
-                                    {current && (
-                                        <span className="tv-playing-bars" data-playing={isPlaying}>
-                                            <Play size={18} fill="currentColor" />
-                                        </span>
-                                    )}
-                                </span>
-                            ) : cover}
-                            <span className="tv-track-copy">
-                                <strong>{song.name}</strong>
-                                <small>{getSongArtistLabel(song) || '—'}</small>
-                            </span>
-                        </button>
-                    );
-                })}
+                {car ? (
+                    <div
+                        ref={trackRef}
+                        className={windowed ? 'car-queue-track is-windowed' : 'car-queue-track'}
+                        style={windowed ? { height: `calc(${queue.length} * var(--queue-row-step))` } : undefined}
+                    >
+                        {rows}
+                    </div>
+                ) : rows}
             </div>
         </>
     );

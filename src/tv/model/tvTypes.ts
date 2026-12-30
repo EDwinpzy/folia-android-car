@@ -4,6 +4,7 @@ import type { OnlineFailure } from '../../services/onlineMusic/failure/onlineFai
 import type { ObservedMedia } from '../../services/mediaShim';
 import type { MotionValue } from 'framer-motion';
 import type { RefObject } from 'react';
+import type { CarQueueEdit } from '../../car/carQueueEdit';
 import type {
     LyricData,
     SongResult,
@@ -28,6 +29,7 @@ export type TvPlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'erro
 export type TvPlayMode = 'list' | 'single' | 'shuffle';
 
 export type TvPlayerModel = {
+    editCarQueue?: (edit: CarQueueEdit) => void;
     audioRef: RefObject<HTMLAudioElement | null>;
     currentSong: SongResult | null;
     currentIndex: number;

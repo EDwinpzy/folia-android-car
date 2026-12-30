@@ -1,0 +1,281 @@
+/* Settings: iOS grouped inset lists */
+.tv-app.is-car .car-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2vh;
+    max-width: 74vw;
+    padding-top: 0.6vh;
+}
+
+.tv-app.is-car .car-settings-group {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 2vh;
+    background: rgba(255, 255, 255, 0.065);
+    border: 1px solid rgba(255, 255, 255, 0.045);
+}
+
+.tv-app.is-car .car-settings-group button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 1vw;
+    width: 100%;
+    min-height: 7.4vh;
+    padding: 0.7vh 1.2vw;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--apple-label);
+    font-size: clamp(15px, 2.25vh, 27px);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-align: left;
+}
+
+.tv-app.is-car .car-settings-group button + button {
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.tv-app.is-car .car-settings-group button:hover {
+    background: rgba(255, 255, 255, 0.045);
+}
+
+.tv-app.is-car .car-settings-group button:active {
+    transform: none;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.tv-app.is-car .car-settings-icon {
+    width: 4vh;
+    height: 4vh;
+    min-width: 28px;
+    min-height: 28px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 1vh;
+    color: #fff;
+}
+
+.tv-app.is-car .car-settings-icon.is-blue { background: #0a84ff; }
+.tv-app.is-car .car-settings-icon.is-pink {
+    background: var(--apple-accent);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--apple-accent) 82%, white), var(--apple-action));
+    color: #15151b;
+}
+.tv-app.is-car .car-settings-icon.is-green { background: #30d158; }
+.tv-app.is-car .car-settings-icon.is-amber { background: #ff9f0a; }
+.tv-app.is-car .car-settings-icon.is-purple { background: #bf5af2; }
+
+.tv-app.is-car .car-settings-dirs {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2vh;
+    padding: 1.2vh 1.2vw 1.6vh;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(0, 0, 0, 0.16);
+}
+
+.tv-app.is-car .car-settings-dir-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7vw;
+}
+
+.tv-app.is-car .car-settings-dirs .car-dir-chip {
+    width: auto;
+    min-height: 40px;
+    padding: 0.5vh 1vw;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--apple-secondary);
+    font-size: clamp(13px, 1.85vh, 21px);
+    gap: 0.4vw;
+}
+
+.tv-app.is-car .car-settings-dirs .car-dir-chip.is-selected {
+    border-color: color-mix(in srgb, var(--apple-accent) 65%, transparent);
+    background: color-mix(in srgb, var(--apple-accent) 18%, rgba(255, 255, 255, 0.06));
+    color: var(--apple-accent);
+}
+
+.tv-app.is-car .car-dir-browser-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.8vw;
+}
+
+.tv-app.is-car .car-settings-dirs .car-dir-browse-btn {
+    width: auto;
+    flex: none;
+    min-height: 44px;
+    padding: 0 1.2vw;
+    border-radius: 12px;
+    background: var(--apple-accent);
+    color: #15151b;
+    font-size: clamp(13px, 1.85vh, 20px);
+    font-weight: 600;
+    gap: 0.45vw;
+}
+
+.tv-app.is-car .car-dir-browser {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8vh;
+    padding: 1vh 1vw;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.035);
+}
+
+.tv-app.is-car .car-dir-browser-header {
+    display: flex;
+    align-items: center;
+    gap: 0.7vw;
+}
+
+.tv-app.is-car .car-dir-browser-path {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--apple-secondary);
+    font-size: clamp(12px, 1.7vh, 19px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tv-app.is-car .car-settings-dirs .car-dir-nav-btn,
+.tv-app.is-car .car-settings-dirs .car-dir-select-current {
+    width: auto;
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 0.4vh 0.9vw;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--apple-label);
+    font-size: clamp(12px, 1.7vh, 19px);
+    gap: 0.35vw;
+}
+
+.tv-app.is-car .car-settings-dirs .car-dir-select-current.is-selected {
+    border-color: color-mix(in srgb, var(--apple-accent) 65%, transparent);
+    background: color-mix(in srgb, var(--apple-accent) 20%, rgba(255, 255, 255, 0.06));
+    color: var(--apple-accent);
+}
+
+.tv-app.is-car .car-dir-browser-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 32vh;
+    overflow-y: auto;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tv-app.is-car .car-dir-browser-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5vw;
+}
+
+.tv-app.is-car .car-dir-browser-row + .car-dir-browser-row {
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tv-app.is-car .car-settings-dirs .car-dir-browser-entry {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0.5vh 0.9vw;
+    font-size: clamp(13px, 1.85vh, 20px);
+    gap: 0.6vw;
+}
+
+.tv-app.is-car .car-settings-dirs .car-dir-browser-entry span {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tv-app.is-car .car-settings-dirs .car-dir-browser-pick {
+    width: 44px;
+    min-height: 40px;
+    flex: 0 0 auto;
+    margin-right: 0.5vw;
+    padding: 0;
+    justify-content: center;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--apple-tertiary);
+}
+
+.tv-app.is-car .car-settings-dirs .car-dir-browser-pick.is-selected {
+    border-color: color-mix(in srgb, var(--apple-accent) 70%, transparent);
+    background: var(--apple-accent);
+    color: #15151b;
+}
+
+.tv-app.is-car .car-dir-browser-empty-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1vw;
+}
+
+.tv-app.is-car .car-dir-browser-empty {
+    margin: 0.4vh 0;
+    color: var(--apple-secondary);
+    font-size: clamp(12px, 1.75vh, 19px);
+}
+
+.tv-app.is-car .car-settings-label {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.tv-app.is-car .car-settings-group button small {
+    flex: 0 1 auto;
+    max-width: 46%;
+    color: var(--apple-secondary);
+    font-size: clamp(13px, 1.95vh, 23px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tv-app.is-car .car-settings-chevron {
+    flex: 0 0 auto;
+    color: var(--apple-tertiary);
+    stroke-width: 2.2;
+}
+
+.tv-app.is-car .car-settings-check {
+    flex: 0 0 auto;
+    color: var(--apple-accent);
+    stroke-width: 2.5;
+}
+
+.tv-app.is-car .car-settings-footnote {
+    margin: 0.3vh 0.4vw 1.2vh;
+    color: var(--apple-secondary);
+    font-size: clamp(12px, 1.75vh, 21px);
+    line-height: 1.45;
+}
+
+.tv-app.is-car .car-settings-section-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5vw;
+    margin: 1vh 0.4vw 0;
+    color: var(--apple-secondary);
+    font-size: clamp(12px, 1.75vh, 20px);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}

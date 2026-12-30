@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { useTvAudioAnalyser } from '../tv/hooks/useTvAudioAnalyser';
 import type { TvPlaybackStatus } from '../tv/model/tvTypes';
+import { CAR_PERFORMANCE_CHANGE, getCarTargetFps } from './carPerformance';
 
 // Sound-reactive wavy photon progress visualization for the violetLyrics car preset.
 
@@ -64,6 +65,13 @@ export const CarPhotonWaveCanvas = ({
         let accent = readAccentColor(canvas);
         let frameId = 0;
         let lastFrameAt = performance.now();
+        let lastDrawAt = 0;
+        let minFrameIntervalMs = 0;
+        const updateFrameInterval = () => {
+            const fps = getCarTargetFps();
+            minFrameIntervalMs = fps >= 60 ? 0 : Math.floor(1000 / fps);
+        };
+        updateFrameInterval();
 
         const resize = (): boolean => {
             const rect = canvas.getBoundingClientRect();
@@ -95,6 +103,16 @@ export const CarPhotonWaveCanvas = ({
 
         const draw = (now: number) => {
             frameId = 0;
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                return;
+            }
+            if (minFrameIntervalMs > 0 && lastDrawAt > 0 && now - lastDrawAt < minFrameIntervalMs) {
+                if (!reducedMotion && (status === 'playing' || smoothEnergyRef.current > 0.015)) {
+                    frameId = window.requestAnimationFrame(draw);
+                }
+                return;
+            }
+            lastDrawAt = now;
             const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameAt) / 1000));
             lastFrameAt = now;
 
@@ -264,16 +282,38 @@ export const CarPhotonWaveCanvas = ({
 
         const scheduleFrame = () => {
             if (frameId) return;
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
             frameId = window.requestAnimationFrame(draw);
         };
 
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'hidden') {
+                if (frameId) {
+                    window.cancelAnimationFrame(frameId);
+                    frameId = 0;
+                }
+                return;
+            }
+            lastFrameAt = performance.now();
+            lastDrawAt = 0;
+            scheduleFrame();
+        };
+
         wakeRef.current = scheduleFrame;
+        window.addEventListener(CAR_PERFORMANCE_CHANGE, updateFrameInterval);
         resizeObserver?.observe(canvas);
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+        }
         scheduleFrame();
         return () => {
             wakeRef.current = null;
             if (frameId) window.cancelAnimationFrame(frameId);
             resizeObserver?.disconnect();
+            window.removeEventListener(CAR_PERFORMANCE_CHANGE, updateFrameInterval);
+            if (typeof document !== 'undefined') {
+                document.removeEventListener('visibilitychange', handleVisibilityChange);
+            }
         };
     }, [audioBands, audioPower, audioRef, progressRef, status, wakeRef]);
 

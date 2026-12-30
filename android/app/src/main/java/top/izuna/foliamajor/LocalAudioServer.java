@@ -138,6 +138,14 @@ final class LocalAudioServer {
         return port;
     }
 
+    boolean isRegisteredRemoteAudioPath(String path) {
+        if (!path.startsWith(REMOTE_AUDIO_PATH_PREFIX)) return false;
+        String token = path.substring(REMOTE_AUDIO_PATH_PREFIX.length());
+        synchronized (remoteAudioUrls) {
+            return remoteAudioUrls.containsKey(token);
+        }
+    }
+
     /**
      * 把一个远端音频地址挂到本地服务上，返回 `http://127.0.0.1:<port>/remote-audio/<token>`。
      *

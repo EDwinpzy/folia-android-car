@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { createCarPlayerWaterlight } from './carPlayerWaterlight';
+import { resolveCarPerformanceTier } from './carPerformance';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const ORIGIN_TTL_MS = 1000;
@@ -46,6 +47,7 @@ export const useCarModalPresentation = (enabled: boolean, panelRef: RefObject<HT
 };
 
 const animateCarPlayerRipple = (page: HTMLDivElement, origin: DOMRect) => {
+    if (resolveCarPerformanceTier() === 'eco') return undefined;
     const app = page.closest<HTMLElement>('.tv-app.is-car');
     const home = app?.querySelector<HTMLElement>('.car-cockpit[hidden]');
     if (!app || !home) return undefined;

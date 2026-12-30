@@ -7,6 +7,7 @@ import {
     Folder,
     FolderOpen,
     FolderSearch,
+    Gauge,
     HardDrive,
     Music2,
     Play,
@@ -26,6 +27,11 @@ import {
 import type { TvAccountModel } from '../tv/hooks/useTvAccount';
 import { openDefaultMusicPlayerSettings } from './androidCarSettings';
 import { CarOnlineUpdate } from './CarOnlineUpdate';
+import {
+    CAR_PERFORMANCE_PREFERENCES,
+    readCarPerformancePreference,
+    writeCarPerformancePreference,
+} from './carPerformance';
 import {
     browseNativeLocalDirectories,
     listNativeLocalMusicDirectories,
@@ -52,6 +58,7 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
     const [browseResult, setBrowseResult] = useState<CarLocalDirectoryBrowseResult | null>(null);
     const [browseLoading, setBrowseLoading] = useState(false);
     const [recommendOpen, setRecommendOpen] = useState(false);
+    const [performancePreference, setPerformancePreference] = useState(readCarPerformancePreference);
     const selectedDirs = useCarLibrarySettingsStore(state => state.directories);
     const setSelectedDirs = useCarLibrarySettingsStore(state => state.setDirectories);
     const autoResumeOnLaunch = useCarPlaybackSettingsStore(state => state.autoResumeOnLaunch);
@@ -201,6 +208,21 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                         </div>
                     </div>
                 )}
+                <button
+                    type="button"
+                    data-tv-focusable="true"
+                    data-tv-focus-key="settings-performance"
+                    onClick={() => {
+                        const current = CAR_PERFORMANCE_PREFERENCES.indexOf(performancePreference);
+                        const next = CAR_PERFORMANCE_PREFERENCES[(current + 1) % CAR_PERFORMANCE_PREFERENCES.length];
+                        writeCarPerformancePreference(next);
+                        setPerformancePreference(next);
+                    }}
+                >
+                    <span className="car-settings-icon is-purple"><Gauge size={17} /></span>
+                    <span className="car-settings-label">{t('tv.car.performancePreference')}</span>
+                    <small>{t(`tv.car.performanceMode.${performancePreference}`)}</small>
+                </button>
                 <button
                     type="button"
                     data-tv-focusable="true"

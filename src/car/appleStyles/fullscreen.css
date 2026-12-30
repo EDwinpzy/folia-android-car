@@ -1,0 +1,163 @@
+/* Full-screen player in dark glass style */
+.tv-app.is-car .tv-player-page {
+    background:
+        radial-gradient(90vw 80vh at 25% 30%, var(--tv-accent-soft), transparent 70%),
+        linear-gradient(160deg, #141721 0%, #0a0b10 65%, #08090c 100%);
+}
+
+.tv-app.is-car .tv-player-page > .tv-backdrop {
+    opacity: 0.32;
+    filter: blur(40px) saturate(120%);
+}
+
+.tv-app.is-car .car-player-artwork {
+    position: relative;
+    z-index: 2;
+    background: transparent;
+    grid-template-columns: min(30vw, 46vh) minmax(0, 1fr);
+    padding: 2vh 8vw 20vh;
+    gap: 4.5vw;
+}
+
+.tv-app.is-car .car-player-artwork > div:first-child {
+    height: min(30vw, 46vh);
+    border-radius: 2.8vh;
+    box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.tv-app.is-car .car-player-artwork small {
+    color: var(--apple-accent);
+    font-size: clamp(14px, 2.1vh, 25px);
+    font-weight: 600;
+}
+
+.tv-app.is-car .car-player-artwork strong {
+    color: var(--apple-label);
+    font-size: clamp(26px, 5vh, 64px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+}
+
+.tv-app.is-car .car-player-artwork span {
+    color: var(--apple-secondary);
+    font-size: clamp(16px, 2.5vh, 30px);
+}
+
+.tv-app.is-car .tv-player-header {
+    background: rgba(12, 13, 18, 0.4);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+}
+
+.tv-app.is-car .tv-control-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: auto;
+    min-height: 0;
+    grid-template-rows: 44px auto;
+    padding: 0 3vw max(10px, env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 3vh 3vh 0 0;
+    background: rgba(24, 25, 31, 0.82);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    backdrop-filter: blur(36px) saturate(180%);
+    box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.35);
+    animation: none;
+}
+
+.tv-app.is-car .tv-control-dock > .car-seek-edge {
+    display: grid;
+    align-items: center;
+}
+
+.tv-app.is-car .tv-control-main {
+    padding-top: 0.4vh;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 2vw;
+}
+
+/* In fullscreen artwork mode, keep the bottom bar clean: home button left, transport center, actions right. */
+.tv-app.is-car .tv-control-main > .tv-control-song {
+    display: none !important;
+}
+
+.tv-app.is-car .tv-control-main > .car-home-button {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+    align-self: center;
+    z-index: 2;
+}
+
+.tv-app.is-car .tv-control-buttons {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 2vw;
+}
+
+.tv-app.is-car .tv-control-transport {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: 2.4vw;
+}
+
+.tv-app.is-car .tv-control-utilities {
+    grid-column: 3;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 0.8vw;
+}
+
+.tv-app.is-car .car-home-button {
+    display: grid;
+    place-items: center;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    width: var(--hit) !important;
+    height: var(--hit) !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: var(--apple-label) !important;
+}
+
+.tv-app.is-car .tv-control-buttons button {
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: transparent !important;
+    color: var(--apple-label) !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.tv-app.is-car .tv-control-buttons button:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+}
+
+.tv-app.is-car .tv-control-buttons button.is-primary {
+    width: clamp(62px, 9vh, 96px);
+    min-width: 0;
+    height: clamp(62px, 9vh, 96px);
+    background: rgba(255, 255, 255, 0.15) !important;
+}
+
+.tv-app.is-car .tv-control-buttons .is-utility {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: var(--apple-secondary) !important;
+}
+
+.tv-app.is-car .tv-control-buttons .is-utility.is-liked {
+    color: var(--apple-red) !important;
+}

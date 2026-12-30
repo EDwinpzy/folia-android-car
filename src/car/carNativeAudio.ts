@@ -1,6 +1,6 @@
 import { readTvNativePlaybackPlugin } from '../tv/services/tvNativePlayback';
 
-// Native playback is opt-in per source. Keep the WebView path for blobs and online sources.
+// The service accepts local files and online streams registered with its loopback audio server.
 export type CarNativeAudioOptions = {
     songKey: string;
     onPosition: (seconds: number) => void;
@@ -24,7 +24,7 @@ export const openCarNativeAudio = (
     onState: (snapshot: Snapshot) => void,
     fallback: (position: number, play: boolean) => void,
 ) => {
-    if (!/^http:\/\/127\.0\.0\.1:\d+\/audio\//.test(url)) return null;
+    if (!/^http:\/\/127\.0\.0\.1:\d+\/(?:audio|remote-audio)\//.test(url)) return null;
     const plugin = readTvNativePlaybackPlugin();
     if (!plugin?.carAudio) return null;
     const invoke = plugin.carAudio.bind(plugin);
@@ -55,8 +55,12 @@ export const openCarNativeAudio = (
         const requestedPlay = playing;
         const snapshot = await command('state');
         if (!isActive()) return;
+        if (version !== seekVersion) {
+            timer = window.setTimeout(() => void poll(), document.hidden ? 1000 : 200);
+            return;
+        }
         if (snapshot.accepted) {
-            if (version === seekVersion && snapshot.position !== undefined) current = snapshot.position;
+            if (snapshot.position !== undefined) current = snapshot.position;
             if (requestedPlay === playing && snapshot.playWhenReady !== undefined) playing = snapshot.playWhenReady;
         }
         if (!snapshot.accepted || snapshot.state === 'error') {

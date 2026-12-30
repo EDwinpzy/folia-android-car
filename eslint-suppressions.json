@@ -112,14 +112,6 @@
       "count": 1
     }
   },
-  "benchmark_chorus.js": {
-    "@stylistic/quotes": {
-      "count": 2
-    },
-    "no-useless-assignment": {
-      "count": 1
-    }
-  },
   "build/afterPack.cjs": {
     "@stylistic/indent": {
       "count": 73
@@ -6967,19 +6959,13 @@
   },
   "src/i18n/config.ts": {
     "@stylistic/indent": {
-      "count": 95
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 91
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
-    },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
     },
     "dedicatus/restricted-apis": {
       "count": 3

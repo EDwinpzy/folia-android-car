@@ -17,6 +17,7 @@ declare global {
   const __APP_VERSION_LABEL__: string;
   const __APP_RELEASE_CHANNEL__: string;
   const __DOCKER_STACK_VERSION__: string;
+  const __FOLIA_CAR_ONLY__: boolean;
 
   interface Window {
     __FOLIA_RUNTIME_CONFIG__?: {

@@ -9,6 +9,7 @@ import { flattenLocale } from './flattenLocale';
 import { resolveMissingTranslation } from './missingTranslation';
 
 const ZH_FALLBACKS: Record<string, string> = flattenLocale(zhCN);
+const CAR_BUNDLE = typeof __FOLIA_CAR_ONLY__ !== 'undefined' && __FOLIA_CAR_ONLY__;
 
 export type AppLanguagePreference = 'system' | 'en' | 'zh-CN' | 'zh-TW' | 'in' | 'vi';
 export const APP_LANGUAGE_STORAGE_KEY = 'folia_app_language';
@@ -111,15 +112,11 @@ i18n
       'zh-CN': {
         translation: zhCN
       },
-      'zh-TW': {
-        translation: zhTW
-      },
-      in: {
-        translation: ind
-      },
-      vi: {
-        translation: vi
-      }
+      ...(CAR_BUNDLE ? {} : {
+        'zh-TW': { translation: zhTW },
+        in: { translation: ind },
+        vi: { translation: vi }
+      })
     },
     fallbackLng: 'en',
     parseMissingKeyHandler: (key: string, defaultValue?: string): string => (
@@ -154,6 +151,26 @@ i18n.on('languageChanged', lng => {
 syncDocumentLanguage(i18n.resolvedLanguage ?? i18n.language);
 pushLocaleToMainProcess(i18n.resolvedLanguage ?? i18n.language);
 
+const carLocales = {
+  'zh-TW': () => import('virtual:folia-locale-zh-TW'),
+  in: () => import('./locales/in.ts'),
+  vi: () => import('./locales/vi.ts')
+};
+
+let localeRequest = 0;
+export const changeAppLanguage = async (language: Exclude<AppLanguagePreference, 'system'>): Promise<void> => {
+  const request = ++localeRequest;
+  if (CAR_BUNDLE && language !== 'en' && language !== 'zh-CN' && !i18n.hasResourceBundle(language, 'translation')) {
+    try {
+      const bundle = await carLocales[language]();
+      i18n.addResourceBundle(language, 'translation', bundle.default);
+    } catch (error) {
+      console.warn('[i18n] Could not load car locale', error);
+    }
+  }
+  if (request === localeRequest) await i18n.changeLanguage(language);
+};
+
 export const applyAppLanguagePreference = async (
   preference: AppLanguagePreference
 ): Promise<Exclude<AppLanguagePreference, 'system'>> => {
@@ -162,7 +179,7 @@ export const applyAppLanguagePreference = async (
   }
 
   const nextLanguage = preference === 'system' ? detectSystemLanguage() : preference;
-  await i18n.changeLanguage(nextLanguage);
+  await changeAppLanguage(nextLanguage);
   if (typeof window !== 'undefined') {
     await window.electron?.setAppLocale?.(nextLanguage);
   }

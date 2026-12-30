@@ -499,6 +499,45 @@ test('car gestures switch tracks on home cover and open/dismiss queue from right
     await expect(page.locator('#tv-layer-queue')).toBeHidden();
 });
 
+test('car opens around the current song in a 1000-track queue and plays the original index', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedCarAudio(page);
+    await page.route('**/src/services/db.ts*', async route => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.has('original')) return route.continue();
+        url.searchParams.set('original', '1');
+        const original = JSON.stringify(url.pathname + url.search);
+        await route.fulfill({ contentType: 'application/javascript', body: `
+            export * from ${original};
+            import { getFromCache as read } from ${original};
+            const queue = Array.from({ length: 1000 }, (_, id) => ({
+                id: id + 101, name: 'Queue track ' + (id + 1), artists: [],
+                sourceRef: { kind: 'local', mediaId: String(id + 101) },
+            }));
+            export const getFromCache = key => key === 'last_queue'
+                ? Promise.resolve(queue)
+                : key === 'last_song' ? Promise.resolve(queue[500]) : read(key);
+        ` });
+    });
+    await page.goto('/car.html', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.car-song-copy strong')).toHaveText('Queue track 501');
+    await page.locator('[data-tv-focus-key="car-open-player"]').click();
+    await page.locator('[data-tv-focus-key="controls-queue"]').click();
+    const queue = page.locator('#tv-layer-queue');
+    const current = queue.locator('[data-tv-focus-key="queue-current"]');
+    await expect(current).toContainText('Queue track 501');
+    expect(await queue.locator('[data-car-queue-index]').count()).toBeLessThan(40);
+    await queue.getByRole('button', { name: /Queue track 502/ }).click();
+    await expect(current).toContainText('Queue track 502');
+    await queue.locator('[data-tv-focus-key="queue-edit"]').click();
+    await queue.getByRole('button', { name: /Queue track 504/ }).click();
+    await queue.locator('[data-tv-focus-key="queue-edit-next"]').click();
+    await expect(queue.locator('[data-car-queue-index="502"]')).toContainText('Queue track 504');
+    await queue.locator('[data-tv-focus-key="queue-edit-clear"]').click();
+    await expect(current).toContainText('Queue track 502');
+    await expect(queue.locator('[data-car-queue-index="502"]')).toHaveCount(0);
+});
+
 test('car lighting switches manually, follows the system and restores its schedule', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.clock.install({ time: new Date(2026, 11, 29, 18, 58) });
@@ -901,6 +940,14 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     await key('settings-recommend-daily').tap();
     expect(await page.evaluate(() => localStorage.getItem('folia_car_recommend_target'))).toBe('daily');
 
+    const performance = key('settings-performance');
+    await performance.tap();
+    await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'high');
+    await performance.tap();
+    await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'balanced');
+    await performance.tap();
+    await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'eco');
+
     await key('settings-auto-resume').tap();
     expect(await page.evaluate(() => localStorage.getItem('folia_car_auto_resume'))).toBe('true');
 
@@ -920,6 +967,7 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     });
     await page.evaluate(() => sessionStorage.removeItem('loads'));
     await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'eco');
     await expect(page.locator('.car-song-copy strong')).toHaveText('山间晚风');
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem('loads'))).toBe('1');
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem('autoResumePlayCalled'))).toBe('1');
