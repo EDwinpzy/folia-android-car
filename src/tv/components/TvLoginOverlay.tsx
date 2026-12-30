@@ -1,11 +1,11 @@
 // src/tv/components/TvLoginOverlay.tsx
 
-import { Check, Loader2, QrCode, RefreshCw, ServerCog, UserRound } from 'lucide-react';
+import { Check, Loader2, LogOut, QrCode, RefreshCw, ServerCog, UserRound } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OnlineProviderId, ProviderAccountSummary } from '../../types/onlineMusic';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { canRetryLogin } from '../../library/core/account/accountRules';
+import { canLogoutProvider, canRetryLogin } from '../../library/core/account/accountRules';
 import { LOGIN_CASE_TEXTS } from '../../components/login/window/loginCaseTexts';
 import type { TvAccountModel } from '../hooks/useTvAccount';
 import { TvOverlayCloseButton } from './TvOverlayCloseButton';
@@ -38,6 +38,7 @@ export const TvLoginOverlay = ({
     useCarModalPresentation(car, panelRef);
     const compactProviderStrip = useMediaQuery('(max-width: 600px)');
     const [actionError, setActionError] = useState<string | null>(null);
+    const [logoutNotice, setLogoutNotice] = useState<string | null>(null);
     const session = account.login;
     const loginProvider = (loginProviderId ?? session?.providerId)
         ? account.providers.find(item => item.providerId === (loginProviderId ?? session?.providerId))
@@ -80,8 +81,25 @@ export const TvLoginOverlay = ({
     const selectProvider = async (provider: ProviderAccountSummary) => {
         if (!provider.availability.configured) return;
         setActionError(null);
+        setLogoutNotice(null);
         try {
             await account.selectProvider(provider.providerId);
+        } catch (error) {
+            setActionError(errorMessage(error));
+        }
+    };
+
+    const logoutProvider = async (provider: ProviderAccountSummary) => {
+        if (account.logoutPending || !canLogoutProvider(provider)) return;
+        setActionError(null);
+        setLogoutNotice(null);
+        try {
+            const result = await account.logout(provider.providerId);
+            if (result.status === 'logged-out') {
+                setLogoutNotice(t('status.loggedOut'));
+            } else if (result.status === 'failed') {
+                setActionError(result.message);
+            }
         } catch (error) {
             setActionError(errorMessage(error));
         }
@@ -90,6 +108,7 @@ export const TvLoginOverlay = ({
     const confirmSwitch = async () => {
         if (!pendingSwitch) return;
         setActionError(null);
+        setLogoutNotice(null);
         try {
             const result = await account.confirmSwitch(pendingSwitch.request.id);
             if (result.status === 'confirmed') onSwitchConfirmed();
@@ -101,8 +120,16 @@ export const TvLoginOverlay = ({
     const cancelSwitch = () => {
         if (!pendingSwitch) return;
         setActionError(null);
+        setLogoutNotice(null);
         account.cancelSwitch(pendingSwitch.request.id);
     };
+
+    const canShowLoginAction = Boolean(
+        targetProvider
+        && targetProvider.availability.configured
+        && (targetProvider.status !== 'authenticated' || Boolean(loginProvider)),
+    );
+    const canShowLogoutAction = Boolean(targetProvider && canLogoutProvider(targetProvider));
 
     const providerStatus = (provider: ProviderAccountSummary): string => {
         if (!provider.availability.configured) return t('home.providerNotConfigured');
@@ -298,28 +325,58 @@ export const TvLoginOverlay = ({
                             <div className="tv-account-intro">
                                 <span className="tv-overlay-icon"><UserRound size={24} /></span>
                                 <strong>{loginProviderLabel}</strong>
-                                {targetProvider && targetProvider.availability.configured && (targetProvider.status !== 'authenticated' || Boolean(loginProvider)) && (
-                                    <button
-                                        type="button"
-                                        data-tv-focusable="true"
-                                        data-tv-focus-key="login-start-current"
-                                        onClick={() => {
-                                            if (loginProvider) {
-                                                setActionError(null);
-                                                void account.startLoginFor(loginProvider.providerId).catch((error: unknown) => {
-                                                    setActionError(errorMessage(error));
-                                                });
-                                                return;
-                                            }
-                                            void selectProvider(targetProvider);
-                                        }}
+                                {targetProvider?.user && (
+                                    <p className="tv-account-user">
+                                        {targetProvider.user.nickname || t('tv.account.signedIn')}
+                                    </p>
+                                )}
+                                {(canShowLoginAction || canShowLogoutAction) && (
+                                    <div
+                                        className="tv-account-intro-actions"
+                                        data-tv-focus-group="login-intro-actions"
+                                        data-tv-focus-axis="horizontal"
                                     >
-                                        <QrCode size={18} />
-                                        {t('tv.account.loginAction')}
-                                    </button>
+                                        {canShowLoginAction && targetProvider && (
+                                            <button
+                                                type="button"
+                                                data-tv-focusable="true"
+                                                data-tv-focus-key="login-start-current"
+                                                onClick={() => {
+                                                    setLogoutNotice(null);
+                                                    if (loginProvider) {
+                                                        setActionError(null);
+                                                        void account.startLoginFor(loginProvider.providerId).catch((error: unknown) => {
+                                                            setActionError(errorMessage(error));
+                                                        });
+                                                        return;
+                                                    }
+                                                    void selectProvider(targetProvider);
+                                                }}
+                                            >
+                                                <QrCode size={18} />
+                                                {t('tv.account.loginAction')}
+                                            </button>
+                                        )}
+                                        {canShowLogoutAction && targetProvider && (
+                                            <button
+                                                type="button"
+                                                className="tv-account-logout-btn"
+                                                data-tv-focusable="true"
+                                                data-tv-focus-key="login-logout"
+                                                disabled={account.logoutPending}
+                                                onClick={() => void logoutProvider(targetProvider)}
+                                            >
+                                                {account.logoutPending ? <Loader2 size={18} className="tv-spin" /> : <LogOut size={18} />}
+                                                {t('account.logout')}
+                                            </button>
+                                        )}
+                                    </div>
                                 )}
                                 {(actionError || startError) && (
                                     <small className="tv-account-error">{actionError || startError}</small>
+                                )}
+                                {!actionError && !startError && logoutNotice && (
+                                    <small className="tv-account-status" role="status">{logoutNotice}</small>
                                 )}
                             </div>
                         )}

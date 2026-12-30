@@ -1601,7 +1601,22 @@ img {
     line-height: 1.6;
 }
 
+.tv-account-user {
+    margin: 0;
+    color: var(--tv-text-faint);
+    font-size: clamp(14px, 0.86vw, 17px);
+    line-height: 1.4;
+}
+
+.tv-account-intro-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 6px;
+}
+
 .tv-account-intro > button,
+.tv-account-intro-actions button,
 .tv-account-pending-actions button {
     min-height: clamp(46px, 5.4vh, 54px);
     display: inline-flex;
@@ -1635,6 +1650,11 @@ img {
     line-height: 1.5;
 }
 
+.tv-account-status {
+    color: var(--tv-text-muted);
+    font-size: clamp(12px, 0.68vw, 14px);
+    line-height: 1.5;
+}
 .tv-login-body {
     min-height: 0;
     flex: 1;
@@ -4107,6 +4127,7 @@ img {
 }
 
 .tv-app.is-car .tv-account-intro > button,
+.tv-app.is-car .tv-account-intro-actions button,
 .tv-app.is-car .tv-account-pending-actions button {
     min-height: 64px;
     padding-inline: 26px;
@@ -4115,6 +4136,7 @@ img {
 }
 
 .tv-app.is-car .tv-account-intro > button svg,
+.tv-app.is-car .tv-account-intro-actions button svg,
 .tv-app.is-car .tv-account-pending-actions button svg {
     width: 23px;
     height: 23px;

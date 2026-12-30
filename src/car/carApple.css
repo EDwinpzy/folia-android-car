@@ -733,6 +733,7 @@
 
 .tv-app.is-car .tv-overlay-empty button,
 .tv-app.is-car .tv-account-intro > button,
+.tv-app.is-car .tv-account-intro-actions button,
 .tv-app.is-car .tv-account-pending-actions button {
     min-height: var(--hit);
     padding: 0 1.6vw;
@@ -741,6 +742,12 @@
     background: var(--apple-action);
     color: #15151b;
     font-weight: 600;
+}
+
+.tv-app.is-car .tv-account-intro-actions .tv-account-logout-btn {
+    background: var(--apple-fill);
+    color: var(--apple-label);
+    border: 1px solid var(--apple-hairline);
 }
 
 /* Login sheet */

@@ -74,13 +74,6 @@
     color: var(--car-muted) !important;
 }
 
-.tv-app.is-car[data-car-lighting="day"] .car-driving-toggle {
-    background: var(--apple-surface-strong);
-    color: var(--car-ink);
-    border-color: var(--car-edge);
-}
-
-.tv-app.is-car[data-car-lighting="day"] .car-driving-toggle[aria-pressed="true"],
 .tv-app.is-car[data-car-lighting="day"] .car-themed-player .tv-control-transport button.is-primary {
     background: var(--car-accent) !important;
     color: #fff !important;

@@ -232,6 +232,7 @@ export default {
       "liquidMesh": "01 Ánh sáng lỏng",
       "cinemaFull": "04 Toàn màn hình",
       "filmWidescreen": "08 Màn ảnh rộng 35mm",
+      "driving": "Chế độ lái xe",
       "color": "Màu chủ đề",
       "preset": "Theo bố cục",
       "sand": "Cát",

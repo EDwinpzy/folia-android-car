@@ -1,5 +1,5 @@
 import { useMotionValueEvent } from 'framer-motion';
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import { findTvActiveLineIndex } from '../tv/model/tvLyricTimeline';
@@ -9,7 +9,11 @@ import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackS
 import { CarPlayerCover } from './CarPlayerCover';
 
 // Display one lyric line at a time and reuse the existing car swipe directions.
-export const CarDrivingStage = ({ player, status }: { player: TvPlayerModel; status?: string }) => {
+export const CarDrivingStage = ({ player, status, errorAction }: {
+    player: TvPlayerModel;
+    status?: string;
+    errorAction?: ReactNode;
+}) => {
     const { t } = useTranslation();
     const { currentSong: song, currentTime } = player;
     const lines = player.status === 'error' ? undefined : player.lyrics?.lines;
@@ -63,6 +67,7 @@ export const CarDrivingStage = ({ player, status }: { player: TvPlayerModel; sta
                 <p>{song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong')}</p>
                 {showLyrics && activeLine && <div className="car-driving-line">{activeLine.fullText}</div>}
                 {status && <p className="car-driving-status" role="status">{status}</p>}
+                {errorAction}
             </div>
         </section>
     );

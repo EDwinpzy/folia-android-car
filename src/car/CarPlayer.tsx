@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
-import { CarFront, ChevronLeft, ListMusic, Play } from 'lucide-react';
+import { ChevronLeft, ListMusic, Play } from 'lucide-react';
 import { carPlaybackNotice } from './carPlaybackNotice';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
@@ -50,7 +50,7 @@ export const CarPlayer = ({
     const pageRef = useRef<HTMLDivElement>(null);
     const artRef = useRef<HTMLDivElement>(null);
     const copyRef = useRef<HTMLDivElement>(null);
-    const [driving, setDriving] = useState(false);
+    const driving = look.dock === 'driving';
     const dockMetaLayout = hasCarDockMetaLayout(look.dock);
     const topbarQueue = !driving && look.dock !== 'cinemaFull';
     useCarPlayerEntrance(pageRef, artRef, copyRef);
@@ -80,7 +80,7 @@ export const CarPlayer = ({
 
     return (
         <div ref={pageRef} id="tv-layer-player" data-tv-layer="controls" data-tv-car-controls
-            data-car-dock={driving ? undefined : look.dock}
+            data-car-dock={look.dock}
             data-car-dock-meta={!driving && dockMetaLayout || undefined}
             data-car-driving={driving || undefined}
             data-car-playing={player.status === 'playing' || undefined}
@@ -93,12 +93,6 @@ export const CarPlayer = ({
                     onClick={onBack} aria-label={t('ui.backToHome')}>
                     <ChevronLeft size={38} strokeWidth={2.9} />
                 </button>
-                <button type="button" className="car-driving-toggle" data-tv-focusable="true"
-                    data-tv-focus-key="car-driving-toggle" disabled={inert}
-                    aria-pressed={driving} onClick={() => setDriving(!driving)}>
-                    <CarFront size={22} aria-hidden="true" />
-                    {t('tv.car.drivingMode')}
-                </button>
                 {topbarQueue && (
                     <span className="car-player-topbar-actions">
                         <button type="button" className="is-utility" data-tv-focusable="true"
@@ -110,7 +104,7 @@ export const CarPlayer = ({
                 )}
             </div>
             {driving
-                ? <CarDrivingStage player={player} status={status} />
+                ? <CarDrivingStage player={player} status={status} errorAction={errorAction} />
                 : <CarThemedStage player={player} look={look} dockMetaLayout={dockMetaLayout}
                     artRef={artRef} copyRef={copyRef} status={status} errorAction={errorAction} />}
             <TvControlDock player={player} like={like} constrained car blocked={inert}

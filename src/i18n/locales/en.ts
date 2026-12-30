@@ -232,6 +232,7 @@ export default {
       "liquidMesh": "01 Liquid mesh",
       "cinemaFull": "04 Full-bleed cinema",
       "filmWidescreen": "08 35mm widescreen",
+      "driving": "Driving mode",
       "color": "Theme color",
       "preset": "Follow preset",
       "sand": "Sand",

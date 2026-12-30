@@ -145,10 +145,9 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         advanceFailed.current = null;
         setSkipSeconds(0);
     }, []);
-    const autoSkip = useAudioSettingsStore(state => isCar && state.autoSkipUnplayable);
     useEffect(() => {
-        if (!autoSkip || playMode === 'single') cancelSkip();
-    }, [autoSkip, cancelSkip, playMode]);
+        if (!isCar || playMode === 'single') cancelSkip();
+    }, [cancelSkip, isCar, playMode]);
     const [recovering, setRecovering] = useState(false);
     const wantsPlayback = useRef(false);
     const pendingPosition = useRef(0);
@@ -235,8 +234,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
 
         // Keep skip decisions bound to this request, including late decoder failures.
         const scheduleSkip = (failure: OnlineFailure) => {
-            if (!isCar || !isCurrent() || !wantsPlayback.current || skipTimer.current !== undefined
-                || !useAudioSettingsStore.getState().autoSkipUnplayable) return;
+            if (!isCar || !isCurrent() || !wantsPlayback.current || skipTimer.current !== undefined) return;
             const visited = [...failed, boundedIndex];
             const chooseTarget = () => carFailureNext(failure, playModeRef.current, personalFmRef.current !== null,
                 queueRef.current.length, visited);
@@ -244,7 +242,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             let seconds = 3;
             setSkipSeconds(seconds);
             advanceFailed.current = () => {
-                if (!isCurrent() || !wantsPlayback.current || !useAudioSettingsStore.getState().autoSkipUnplayable) {
+                if (!isCurrent() || !wantsPlayback.current) {
                     cancelSkip();
                     return;
                 }

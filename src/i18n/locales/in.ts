@@ -26,6 +26,7 @@ export default {
       "liquidMesh": "01 Cahaya cair",
       "cinemaFull": "04 Layar penuh",
       "filmWidescreen": "08 Layar lebar film",
+      "driving": "Mode berkendara",
       "color": "Warna tema",
       "preset": "Ikuti preset",
       "sand": "Pasir",

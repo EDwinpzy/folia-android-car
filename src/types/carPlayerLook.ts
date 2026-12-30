@@ -1,5 +1,5 @@
 // Each choice applies to the full car playback screen.
-export const CAR_PLAYER_PRESETS = ['vinyl', 'warmCover', 'violetLyrics', 'liquidMesh', 'cinemaFull', 'filmWidescreen'] as const;
+export const CAR_PLAYER_PRESETS = ['vinyl', 'warmCover', 'violetLyrics', 'liquidMesh', 'cinemaFull', 'filmWidescreen', 'driving'] as const;
 
 export type CarPlayerPreset = typeof CAR_PLAYER_PRESETS[number];
 
