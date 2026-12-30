@@ -58,14 +58,23 @@
     background: var(--car-deep) !important;
 }
 
-.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock] .tv-control-main > .tv-control-song strong,
-.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock] .car-lyric-line {
+.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock] .tv-control-main > .tv-control-song strong {
     color: var(--car-ink) !important;
     text-shadow: none !important;
 }
 
+.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock] .car-lyric-line {
+    color: var(--car-lyric-color, var(--car-ink)) !important;
+    text-shadow: none !important;
+}
+
+.tv-app.is-car[data-car-lighting="day"][data-car-color="sand"] { --car-lyric-color: #754b2d; }
+.tv-app.is-car[data-car-lighting="day"][data-car-color="rose"] { --car-lyric-color: #a22d48; }
+.tv-app.is-car[data-car-lighting="day"][data-car-color="ice"] { --car-lyric-color: #165975; }
+.tv-app.is-car[data-car-lighting="day"][data-car-color="violet"] { --car-lyric-color: #603f87; }
+
 .tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock="filmWidescreen"] .car-lyric-line.is-active .car-theme-current {
-    -webkit-text-fill-color: var(--car-ink) !important;
+    -webkit-text-fill-color: var(--car-lyric-color, var(--car-ink)) !important;
 }
 
 .tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock] .tv-control-main > .tv-control-song small {
@@ -73,13 +82,12 @@
 }
 
 .tv-app.is-car[data-car-lighting="day"] .car-themed-player .tv-control-transport button.is-primary {
-    background: var(--car-accent) !important;
-    color: #fff !important;
+    background: #fff !important;
+    color: #111524 !important;
 }
 
 .tv-app.is-car[data-car-lighting="day"] .car-themed-player .tv-control-utilities button,
-.tv-app.is-car[data-car-lighting="day"] .car-themed-player .tv-control-transport button:not(.is-primary),
-.tv-app.is-car[data-car-lighting="day"] .car-lyric-line {
+.tv-app.is-car[data-car-lighting="day"] .car-themed-player .tv-control-transport button:not(.is-primary) {
     color: var(--car-ink) !important;
     text-shadow: none;
 }

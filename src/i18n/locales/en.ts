@@ -230,7 +230,7 @@ export default {
       "violetLyrics": "Violet lyrics",
       "liquidMesh": "Liquid mesh",
       "filmWidescreen": "35mm widescreen",
-      "color": "Theme color",
+      "color": "Lyric color",
       "preset": "Follow preset",
       "sand": "Sand",
       "rose": "Rose",

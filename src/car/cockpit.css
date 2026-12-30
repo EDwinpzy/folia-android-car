@@ -290,7 +290,7 @@
 }
 
 .tv-car-transport button:disabled { opacity: .36; }
-.tv-car-transport button.is-primary { width: 1.35em; height: 1.35em; font-size: var(--hit); background: var(--apple-accent); color: #16161b; }
+.tv-car-transport button.is-primary { width: 1.35em; height: 1.35em; font-size: var(--hit); background: #fff; color: #16161b; }
 .tv-app.is-car .tv-car-transport button svg { width: 55%; height: 55%; }
 .tv-car-console .car-song-actions {
     grid-area: song;

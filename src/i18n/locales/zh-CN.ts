@@ -230,7 +230,7 @@ export default {
       "violetLyrics": "紫色大字歌词",
       "liquidMesh": "液态流光",
       "filmWidescreen": "胶片宽银幕",
-      "color": "主题颜色",
+      "color": "歌词颜色设置",
       "preset": "跟随预设",
       "sand": "沙金",
       "rose": "暖玫瑰",

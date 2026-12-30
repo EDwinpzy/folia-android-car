@@ -406,7 +406,9 @@ test('recent songs open the full player and return to the library', async ({ pag
         expect(lmPrev && lmNext && lmMode && lmLike && lmMode.x < lmPrev.x && lmLike.x > lmNext.x && lmLike.y > 360).toBe(true);
         expect(lmQueue && lmQueue.x + lmQueue.width >= 1276 && Math.abs((lmQueue.y + lmQueue.height / 2) - 360) <= 24).toBe(true);
         expect(lmBack && lmCover && lmCover.y >= lmBack.y + lmBack.height).toBe(true);
-        expect(lmActiveLyric && Math.abs((lmActiveLyric.y + lmActiveLyric.height / 2) - 360) <= 60).toBe(true);
+        expect(lmActiveLyric && Math.abs((lmActiveLyric.y + lmActiveLyric.height / 2) - 360) <= 8).toBe(true);
+        const artwork = await player.locator('.car-theme-art').boundingBox();
+        expect(artwork && Math.abs(artwork.y + artwork.height / 2 - 360) <= 2).toBe(true);
         // Focusing the back button must never shift its vertical position.
         await page.locator('[data-tv-focus-key="car-player-back"]').focus();
         const focusedBack = await page.locator('[data-tv-focus-key="car-player-back"]').boundingBox();
@@ -418,8 +420,9 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.screenshot({ path: testInfo.outputPath('film-widescreen.png') });
     await pickThemeAndReturn('car-dock-violetLyrics', 'car-color-ice');
     await expect(page.locator('.tv-app')).toHaveAttribute('data-car-color', 'ice');
-    await expect(page.locator('.car-rail')).toHaveCSS('--apple-accent', '#a7eff8');
-    await expect(page.locator('.car-rail')).toHaveCSS('--apple-action', '#a7eff8');
+    await expect(page.locator('.car-rail')).toHaveCSS('--apple-accent', '#ead5ff');
+    await expect(player.locator('.car-theme-current')).toHaveCSS('color', 'rgb(167, 239, 248)');
+    await expect(play).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     const photonCanvas = page.locator('.car-seek.is-photon-wave .car-photon-wave-canvas');
     await expect(photonCanvas).toBeVisible();
     const canvasBox = await photonCanvas.boundingBox();
@@ -571,10 +574,11 @@ test('car lighting switches manually, follows the system and restores its schedu
     await key('car-lighting-day').tap();
     await expect(app).toHaveAttribute('data-car-lighting', 'day');
     await key('car-dock-filmWidescreen').tap();
+    await key('car-color-ice').tap();
     await returnToPlayer();
     await expect(playerTitle()).toHaveCSS('color', 'rgb(23, 38, 54)');
     await expect(player.locator('.tv-control-dock')).toHaveCSS('background-color', 'rgb(231, 237, 243)');
-    await expect(player.locator('.car-theme-current')).toHaveCSS('-webkit-text-fill-color', 'rgb(23, 38, 54)');
+    await expect(player.locator('.car-theme-current')).toHaveCSS('-webkit-text-fill-color', 'rgb(22, 89, 117)');
     await openTheme();
     await key('car-dock-violetLyrics').tap();
     await key('car-lighting-night').tap();
@@ -653,8 +657,10 @@ test('car spectrum options persist and reserve space beside the open queue', asy
     await key('controls-play').tap();
     await expect(player).toHaveAttribute('data-car-playing', 'true');
     await expect.poll(waveform).not.toBe(resting);
-    for (const dock of ['vinyl', 'violetLyrics', 'liquidMesh', 'filmWidescreen']) {
-        await page.setViewportSize({ width: 800, height: dock === 'liquidMesh' ? 320 : 480 });
+    for (const [dock, height] of [
+        ['vinyl', 480], ['violetLyrics', 480], ['liquidMesh', 320], ['liquidMesh', 280], ['filmWidescreen', 480],
+    ] as const) {
+        await page.setViewportSize({ width: 800, height });
         await key('car-player-back').tap();
         await openTheme();
         await key(`car-dock-${dock}`).tap();
@@ -670,9 +676,20 @@ test('car spectrum options persist and reserve space beside the open queue', asy
             const panel = document.querySelector('#tv-layer-queue')?.getBoundingClientRect();
             const art = bounds('.car-theme-art');
             const buttons = Array.from(element.querySelectorAll('.tv-control-buttons button'));
+            const playerBounds = element.getBoundingClientRect();
+            const spectrumAtBottom = element.getAttribute('data-car-dock') === 'liquidMesh';
             return Boolean(spectrum && seek && controls && panel && art && spectrum.width > 0
                 && seek.bottom <= controls.top + 1
                 && art.bottom <= spectrum.top + 1
+                && (!spectrumAtBottom || (
+                    Math.abs(spectrum.bottom - playerBounds.bottom) <= 1
+                    && Math.abs(spectrum.width - playerBounds.width) <= 1
+                    && controls.bottom <= spectrum.top + 1
+                    && art.bottom <= seek.top + 1
+                    && art.width >= 140
+                    && (playerBounds.height < 320
+                        || Math.abs(art.y + art.height / 2 - (playerBounds.y + playerBounds.height / 2)) <= 2)
+                ))
                 && spectrum.right <= panel.left + 1
                 && buttons.every(button => button.getBoundingClientRect().right <= panel.left + 1));
         })).toBe(true);
