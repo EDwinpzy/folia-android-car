@@ -1,14 +1,43 @@
-import { useEffect, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, FolderSearch, Music2, Plus, Sparkles, UserRound, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+    ArrowUp,
+    Check,
+    ChevronDown,
+    ChevronRight,
+    Folder,
+    FolderOpen,
+    FolderSearch,
+    HardDrive,
+    Music2,
+    Play,
+    Radio,
+    Sparkles,
+    UserRound,
+    X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { requestAndroidAllFilesAccess } from '../services/nativeLocalMusic';
 import { normalizeCarLocalDirPath, useCarLibrarySettingsStore } from '../stores/useCarLibrarySettingsStore';
+import {
+    CAR_RECOMMEND_TARGETS,
+    useCarPlaybackSettingsStore,
+    type CarRecommendTarget,
+} from '../stores/useCarPlaybackSettingsStore';
 import type { TvAccountModel } from '../tv/hooks/useTvAccount';
 import { openDefaultMusicPlayerSettings } from './androidCarSettings';
 import { CarOnlineUpdate } from './CarOnlineUpdate';
 import {
+    browseNativeLocalDirectories,
     listNativeLocalMusicDirectories,
+    type CarLocalDirectoryBrowseResult,
     type CarLocalDirectoryOption,
 } from './carLocalScanDirs';
+
+const RECOMMEND_TARGET_LABEL_KEY: Record<CarRecommendTarget, string> = {
+    'guess-you-like': 'tv.car.recommendTargetGuessYouLike',
+    'personal-fm': 'tv.car.recommendTargetPersonalFm',
+    daily: 'tv.car.recommendTargetDaily',
+};
 
 // Only expose preferences and system actions available on the head unit.
 export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
@@ -19,10 +48,17 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
     const { t } = useTranslation();
     const [notice, setNotice] = useState('');
     const [dirsOpen, setDirsOpen] = useState(false);
+    const [browserOpen, setBrowserOpen] = useState(false);
+    const [browseResult, setBrowseResult] = useState<CarLocalDirectoryBrowseResult | null>(null);
+    const [browseLoading, setBrowseLoading] = useState(false);
+    const [recommendOpen, setRecommendOpen] = useState(false);
     const selectedDirs = useCarLibrarySettingsStore(state => state.directories);
     const setSelectedDirs = useCarLibrarySettingsStore(state => state.setDirectories);
+    const autoResumeOnLaunch = useCarPlaybackSettingsStore(state => state.autoResumeOnLaunch);
+    const setAutoResumeOnLaunch = useCarPlaybackSettingsStore(state => state.setAutoResumeOnLaunch);
+    const recommendTarget = useCarPlaybackSettingsStore(state => state.recommendTarget);
+    const setRecommendTarget = useCarPlaybackSettingsStore(state => state.setRecommendTarget);
     const [availableDirs, setAvailableDirs] = useState<CarLocalDirectoryOption[]>([]);
-    const [customDir, setCustomDir] = useState('');
 
     useEffect(() => {
         if (!dirsOpen) return undefined;
@@ -32,6 +68,21 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
         });
         return () => { cancelled = true; };
     }, [dirsOpen]);
+
+    const loadDirectoryLevel = useCallback(async (path?: string) => {
+        setBrowseLoading(true);
+        try {
+            const result = await browseNativeLocalDirectories(path);
+            setBrowseResult(result);
+        } finally {
+            setBrowseLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!dirsOpen || !browserOpen) return;
+        if (!browseResult) void loadDirectoryLevel();
+    }, [browseResult, browserOpen, dirsOpen, loadDirectoryLevel]);
 
     const openDefaults = async () => {
         setNotice('tv.car.openingSettings');
@@ -54,11 +105,16 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
         }
     };
 
-    const addCustomDir = () => {
-        const normalized = normalizeCarLocalDirPath(customDir);
-        if (!normalized) return;
-        updateDirs([...selectedDirs, normalized]);
-        setCustomDir('');
+    const grantAllFilesAndReload = async () => {
+        const granted = await requestAndroidAllFilesAccess();
+        if (granted) {
+            await loadDirectoryLevel(browseResult?.currentPath ?? undefined);
+        }
+    };
+
+    const chooseRecommendTarget = (target: CarRecommendTarget) => {
+        setRecommendTarget(target);
+        setNotice('tv.car.recommendTargetSaved');
     };
 
     const dirSummary = selectedDirs.length === 0
@@ -69,6 +125,12 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
 
     const customSelectedDirs = selectedDirs.filter(
         dir => !availableDirs.some(option => normalizeCarLocalDirPath(option.path) === dir),
+    );
+    const currentBrowseNormalized = browseResult?.currentPath
+        ? normalizeCarLocalDirPath(browseResult.currentPath)
+        : '';
+    const currentBrowseSelected = Boolean(
+        currentBrowseNormalized && selectedDirs.includes(currentBrowseNormalized),
     );
 
     return (
@@ -85,6 +147,60 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                     <span className="car-settings-label">{t('tv.carThemes.presets')}</span>
                     <ChevronRight className="car-settings-chevron" size={18} />
                 </button>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoResumeOnLaunch}
+                    data-tv-focusable="true"
+                    data-tv-focus-key="settings-auto-resume"
+                    onClick={() => setAutoResumeOnLaunch(!autoResumeOnLaunch)}
+                >
+                    <span className="car-settings-icon is-green"><Play size={17} /></span>
+                    <span className="car-settings-label">{t('tv.car.autoResumeOnLaunch')}</span>
+                    <small>
+                        {t(autoResumeOnLaunch ? 'tv.car.autoResumeOnLaunchOn' : 'tv.car.autoResumeOnLaunchOff')}
+                    </small>
+                    {autoResumeOnLaunch
+                        ? <Check className="car-settings-check" size={18} />
+                        : <ChevronRight className="car-settings-chevron" size={18} />}
+                </button>
+                <button
+                    type="button"
+                    data-tv-focusable="true"
+                    data-tv-focus-key="settings-recommend-target"
+                    aria-expanded={recommendOpen}
+                    onClick={() => setRecommendOpen(open => !open)}
+                >
+                    <span className="car-settings-icon is-purple"><Radio size={17} /></span>
+                    <span className="car-settings-label">{t('tv.car.recommendTarget')}</span>
+                    <small>{t(RECOMMEND_TARGET_LABEL_KEY[recommendTarget])}</small>
+                    {recommendOpen
+                        ? <ChevronDown className="car-settings-chevron" size={18} />
+                        : <ChevronRight className="car-settings-chevron" size={18} />}
+                </button>
+                {recommendOpen && (
+                    <div className="car-settings-dirs">
+                        <div className="car-settings-dir-chips">
+                            {CAR_RECOMMEND_TARGETS.map(target => {
+                                const selected = recommendTarget === target;
+                                return (
+                                    <button
+                                        key={target}
+                                        type="button"
+                                        className={`car-dir-chip${selected ? ' is-selected' : ''}`}
+                                        data-tv-focusable="true"
+                                        data-tv-focus-key={`settings-recommend-${target}`}
+                                        aria-pressed={selected}
+                                        onClick={() => chooseRecommendTarget(target)}
+                                    >
+                                        {selected && <Check size={15} />}
+                                        <span>{t(RECOMMEND_TARGET_LABEL_KEY[target])}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
                 <button
                     type="button"
                     data-tv-focusable="true"
@@ -138,38 +254,116 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                                     onClick={() => toggleDir(dir)}
                                     title={dir}
                                 >
-                                    <span>{dir}</span>
+                                    <span>{dir.split('/').filter(Boolean).pop() || dir}</span>
                                     <X size={14} />
                                 </button>
                             ))}
                         </div>
-                        <div className="car-dir-input-row">
-                            <input
-                                type="text"
-                                value={customDir}
-                                onChange={event => setCustomDir(event.target.value)}
-                                onKeyDown={event => {
-                                    if (event.key === 'Enter') {
-                                        event.preventDefault();
-                                        addCustomDir();
-                                    }
-                                }}
-                                placeholder={t('tv.car.localScanDirsPlaceholder')}
-                                aria-label={t('tv.car.localScanDirsPlaceholder')}
-                                data-tv-focusable="true"
-                                data-tv-remote-input="true"
-                            />
+                        <div className="car-dir-browser-bar">
                             <button
                                 type="button"
-                                className="car-dir-add-btn"
+                                className="car-dir-browse-btn"
                                 data-tv-focusable="true"
-                                disabled={!customDir.trim()}
-                                onClick={addCustomDir}
+                                data-tv-focus-key="settings-dir-browse"
+                                aria-expanded={browserOpen}
+                                onClick={() => setBrowserOpen(open => !open)}
                             >
-                                <Plus size={16} />
-                                <span>{t('tv.car.localScanDirsAdd')}</span>
+                                <FolderOpen size={16} />
+                                <span>
+                                    {t(browserOpen ? 'tv.car.localScanDirsHideBrowser' : 'tv.car.localScanDirsBrowse')}
+                                </span>
                             </button>
                         </div>
+                        {browserOpen && (
+                            <div className="car-dir-browser" data-testid="car-dir-browser">
+                                <div className="car-dir-browser-header">
+                                    {browseResult?.currentPath && (
+                                        <button
+                                            type="button"
+                                            className="car-dir-nav-btn"
+                                            data-tv-focusable="true"
+                                            data-tv-focus-key="settings-dir-up"
+                                            onClick={() => void loadDirectoryLevel(browseResult.parentPath ?? undefined)}
+                                        >
+                                            <ArrowUp size={15} />
+                                            <span>{t('tv.car.localScanDirsUp')}</span>
+                                        </button>
+                                    )}
+                                    <span className="car-dir-browser-path" title={browseResult?.currentPath ?? ''}>
+                                        {browseResult?.currentPath || t('tv.car.localScanDirsRoots')}
+                                    </span>
+                                    {browseResult?.currentPath && (
+                                        <button
+                                            type="button"
+                                            className={`car-dir-select-current${currentBrowseSelected ? ' is-selected' : ''}`}
+                                            data-tv-focusable="true"
+                                            data-tv-focus-key="settings-dir-select-current"
+                                            onClick={() => toggleDir(browseResult.currentPath!)}
+                                        >
+                                            {currentBrowseSelected && <Check size={15} />}
+                                            <span>
+                                                {t(currentBrowseSelected
+                                                    ? 'tv.car.localScanDirsUnselectCurrent'
+                                                    : 'tv.car.localScanDirsSelectCurrent')}
+                                            </span>
+                                        </button>
+                                    )}
+                                </div>
+                                {browseLoading ? (
+                                    <p className="car-dir-browser-empty">{t('tv.home.loading')}</p>
+                                ) : browseResult && browseResult.directories.length > 0 ? (
+                                    <div className="car-dir-browser-list">
+                                        {browseResult.directories.map(option => {
+                                            const normalized = normalizeCarLocalDirPath(option.path);
+                                            const selected = selectedDirs.includes(normalized);
+                                            const displayLabel = option.kind === 'internal'
+                                                ? t('tv.car.localScanDirsInternal')
+                                                : option.label;
+                                            return (
+                                                <div key={option.path} className="car-dir-browser-row">
+                                                    <button
+                                                        type="button"
+                                                        className="car-dir-browser-entry"
+                                                        data-tv-focusable="true"
+                                                        onClick={() => void loadDirectoryLevel(option.path)}
+                                                    >
+                                                        {option.kind === 'internal' || option.kind === 'usb'
+                                                            ? <HardDrive size={16} />
+                                                            : <Folder size={16} />}
+                                                        <span>{displayLabel}</span>
+                                                        <ChevronRight className="car-settings-chevron" size={16} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={`car-dir-browser-pick${selected ? ' is-selected' : ''}`}
+                                                        data-tv-focusable="true"
+                                                        aria-pressed={selected}
+                                                        aria-label={displayLabel}
+                                                        onClick={() => toggleDir(option.path)}
+                                                    >
+                                                        <Check size={15} />
+                                                    </button>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <div className="car-dir-browser-empty-wrap">
+                                        <p className="car-dir-browser-empty">{t('tv.car.localScanDirsEmpty')}</p>
+                                        {browseResult?.needsAllFilesAccess && (
+                                            <button
+                                                type="button"
+                                                className="car-dir-browse-btn"
+                                                data-tv-focusable="true"
+                                                onClick={() => void grantAllFilesAndReload()}
+                                            >
+                                                <span>{t('tv.car.localScanDirsGrantAccess')}</span>
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 )}
                 <button type="button" data-tv-focusable="true" data-tv-focus-key="settings-default"

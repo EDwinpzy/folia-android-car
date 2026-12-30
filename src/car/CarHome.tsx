@@ -14,7 +14,9 @@ import { CarDiscover, type CarDiscoverProps } from './CarDiscover';
 import { CarSettings } from './CarSettings';
 import { useCarLibraryActions } from './useCarLibraryActions';
 import { initCarAppUpdater } from '../services/carAppUpdater';
+import { useCarPlaybackSettingsStore } from '../stores/useCarPlaybackSettingsStore';
 import { useCarUpdateSettingsStore } from '../stores/useCarUpdateSettingsStore';
+import { playCarRecommendTarget } from './carDiscoverCards';
 
 // Keep transport within reach while the passenger browses local and online tracks.
 const sections = [
@@ -30,7 +32,7 @@ export type CarLibraryView = {
     limit: number;
 };
 
-export const initialCarView: CarLibraryView = { section: 'radio', limit: CAR_HOME_ROW_SIZE };
+export const initialCarView: CarLibraryView = { section: 'playlists', limit: CAR_HOME_ROW_SIZE };
 
 type CarHomeProps = Pick<CarDiscoverProps, 'online' | 'onOpenCollection' | 'onPlayPersonalFm'> & {
     onOpenEffects: () => void;
@@ -47,19 +49,21 @@ type CarHomeProps = Pick<CarDiscoverProps, 'online' | 'onOpenCollection' | 'onPl
     onOpenSearch: () => void;
     onOpenAccount: () => void;
     onPlayTracks: (songs: SongResult[], index: number) => void;
+    onPlayRecommendedTracks?: (songs: SongResult[], index: number) => void;
     inert: boolean;
 };
 
 export const CarHome = ({
     account, library, player, view, onViewChange, onActivateHero, onOpenPlayer,
     detail, searchActive, hidden, onOpenSearch, onOpenAccount, onPlayTracks, inert,
-    online, onOpenCollection, onPlayPersonalFm, onOpenEffects,
+    online, onOpenCollection, onPlayPersonalFm, onOpenEffects, onPlayRecommendedTracks,
 }: CarHomeProps) => {
     const { t } = useTranslation();
     const { section, limit } = view;
     const openAccountSettings = () => onViewChange({ section: 'settings', limit: CAR_HOME_ROW_SIZE });
     const { busy, needsAllFilesAccess, scanAllFilesMusic } =
         useCarLibraryActions(library.refreshLocalSongs);
+    const playRecommendedTracks = onPlayRecommendedTracks ?? onPlayTracks;
     const lastAutoSection = useRef<string | null>(null);
     useEffect(() => {
         if (section !== 'local') {
@@ -87,6 +91,22 @@ export const CarHome = ({
             : tracks.length ? t('tv.common.trackCount', { count: tracks.length }) : emptyLabel;
     const title = sections.find(item => item.id === section) ?? sections[0];
     const SectionIcon = title.icon;
+    const primarySections = sections.filter(item => item.id !== 'settings');
+    const settingsSection = sections[sections.length - 1];
+    const SettingsIcon = settingsSection.icon;
+    const activateSection = (id: CarLibraryView['section']) => {
+        if (id === 'radio' && account.isAuthenticated) {
+            const target = useCarPlaybackSettingsStore.getState().recommendTarget;
+            void playCarRecommendTarget({
+                target,
+                online,
+                onPlayPersonalFm,
+                onPlayTracks: playRecommendedTracks,
+            });
+            return;
+        }
+        if (detail || id !== section) onViewChange({ section: id, limit: CAR_HOME_ROW_SIZE });
+    };
 
     return (
         <div id="tv-layer-home" data-tv-layer="home" className="tv-page car-cockpit" hidden={hidden} inert={inert || hidden || undefined}>
@@ -95,12 +115,7 @@ export const CarHome = ({
                     <span className="car-rail-logo"><AudioLines size={20} /></span>
                     <span className="car-rail-brand-text">{t('tv.car.brand')}</span>
                 </div>
-                <button type="button" data-tv-focusable="true" data-tv-focus-key="home-search"
-                    data-car-active={searchActive || undefined} aria-current={searchActive ? 'page' : undefined}
-                    aria-label={t('tv.search.open')} onClick={onOpenSearch}>
-                    <Search size={26} /><span>{t('tv.search.action')}</span>
-                </button>
-                {sections.map(({ id, label, icon: Icon }) => (
+                {primarySections.map(({ id, label, icon: Icon }) => (
                     <button
                         key={id}
                         type="button"
@@ -108,14 +123,29 @@ export const CarHome = ({
                         data-tv-focus-key={`car-section-${id}`}
                         data-car-active={!searchActive && section === id ? true : undefined}
                         aria-current={!searchActive && section === id ? 'page' : undefined}
-                        onClick={() => {
-                            if (detail || id !== section) onViewChange({ section: id, limit: CAR_HOME_ROW_SIZE });
-                        }}
+                        onClick={() => activateSection(id)}
                     >
                         <Icon size={26} />
                         <span>{t(label)}</span>
                     </button>
                 ))}
+                <button type="button" data-tv-focusable="true" data-tv-focus-key="home-search"
+                    data-car-active={searchActive || undefined} aria-current={searchActive ? 'page' : undefined}
+                    aria-label={t('tv.search.open')} onClick={onOpenSearch}>
+                    <Search size={26} /><span>{t('tv.search.action')}</span>
+                </button>
+                <button
+                    key={settingsSection.id}
+                    type="button"
+                    data-tv-focusable="true"
+                    data-tv-focus-key={`car-section-${settingsSection.id}`}
+                    data-car-active={!searchActive && section === settingsSection.id ? true : undefined}
+                    aria-current={!searchActive && section === settingsSection.id ? 'page' : undefined}
+                    onClick={() => activateSection(settingsSection.id)}
+                >
+                    <SettingsIcon size={26} />
+                    <span>{t(settingsSection.label)}</span>
+                </button>
             </nav>
             {detail ?? <main className="car-library-body" key={section} data-tv-focus-container="home-body">
                 {section === 'settings' ? (
@@ -129,7 +159,7 @@ export const CarHome = ({
                         onOpenAccount={openAccountSettings}
                         onOpenCollection={onOpenCollection}
                         onPlayPersonalFm={onPlayPersonalFm}
-                        onPlayTracks={onPlayTracks}
+                        onPlayTracks={playRecommendedTracks}
                     />
                 ) : (
                     <>
