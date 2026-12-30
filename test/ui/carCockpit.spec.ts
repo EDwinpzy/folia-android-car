@@ -401,10 +401,15 @@ test('recent songs open the full player and return to the library', async ({ pag
             page.locator('.car-themed-player[data-car-dock="liquidMesh"] .car-theme-cover').boundingBox(),
             page.locator('.car-themed-player[data-car-dock="liquidMesh"] .car-lyric-line.is-active').boundingBox(),
         ]);
+        const [lmArt, lmStage] = await Promise.all([
+            page.locator('.car-themed-player[data-car-dock="liquidMesh"] .car-theme-art').boundingBox(),
+            page.locator('.car-themed-player[data-car-dock="liquidMesh"] .car-theme-stage').boundingBox(),
+        ]);
         expect(lmPrev && lmNext && lmMode && lmLike && lmMode.x < lmPrev.x && lmLike.x > lmNext.x && lmLike.y > 360).toBe(true);
         expect(lmQueue && lmQueue.x + lmQueue.width >= 1276 && Math.abs((lmQueue.y + lmQueue.height / 2) - 360) <= 24).toBe(true);
         expect(lmBack && lmCover && lmCover.y >= lmBack.y + lmBack.height).toBe(true);
         expect(lmActiveLyric && Math.abs((lmActiveLyric.y + lmActiveLyric.height / 2) - 360) <= 60).toBe(true);
+        expect(lmArt && lmStage && Math.abs((lmArt.y + lmArt.height / 2) - (lmStage.y + lmStage.height / 2))).toBeLessThan(2);
         // Focusing the back button must never shift its vertical position.
         await page.locator('[data-tv-focus-key="car-player-back"]').focus();
         const focusedBack = await page.locator('[data-tv-focus-key="car-player-back"]').boundingBox();
@@ -668,6 +673,13 @@ test('car spectrum options persist and reserve space beside the open queue', asy
         })).toBe(true);
         await key('controls-queue').tap();
         await expect(page.locator('#tv-layer-queue')).toBeHidden();
+        if (dock === 'liquidMesh') {
+            const [artBox, stageBox] = await Promise.all([
+                page.locator('.car-themed-player[data-car-dock="liquidMesh"] .car-theme-art').boundingBox(),
+                page.locator('.car-themed-player[data-car-dock="liquidMesh"] .car-theme-stage').boundingBox(),
+            ]);
+            expect(artBox && stageBox && Math.abs((artBox.y + artBox.height / 2) - (stageBox.y + stageBox.height / 2))).toBeLessThan(2);
+        }
     }
     await key('car-player-back').tap();
     await openTheme();
