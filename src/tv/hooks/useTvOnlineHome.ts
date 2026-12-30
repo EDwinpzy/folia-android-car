@@ -49,7 +49,10 @@ export type TvOnlineHomeModel = {
     radioStatus: LibraryHomeFeedStatus;
     radioActionError: TvRadioActionError | null;
     cancelRadioPlayback: () => void;
-    playPersonalFm: (selection?: PersonalFmLaunch) => Promise<TvPersonalFmPlayback | null>;
+    playPersonalFm: (
+        selection?: PersonalFmLaunch,
+        options?: { firstBatchOnly?: boolean },
+    ) => Promise<TvPersonalFmPlayback | null>;
     playDailyRecommendations: () => Promise<SongResult[] | null>;
 };
 
@@ -85,6 +88,7 @@ export const useTvOnlineHome = (
         radioFeed.getSnapshot,
     );
     const playbackRequestRef = useRef(0);
+    const consumedPersonalFmFeedRef = useRef<TvRadioFeedData | null>(null);
     const [radioActionError, setRadioActionError] = useState<TvRadioActionError | null>(null);
     const cancelRadioPlayback = useCallback(() => {
         playbackRequestRef.current += 1;
@@ -124,7 +128,7 @@ export const useTvOnlineHome = (
 
     const runRadioPlayback = useCallback(async (
         reason: TvRadioActionError,
-        selectCachedSongs: ((data: TvRadioFeedData) => SongResult[]) | null,
+        selectCachedSongs: ((data: TvRadioFeedData) => SongResult[] | null) | null,
         loadFallbackSongs: (isCurrent: () => boolean) => Promise<SongResult[]>,
     ): Promise<SongResult[] | null> => {
         const snapshot = radioFeed.getSnapshot();
@@ -141,7 +145,7 @@ export const useTvOnlineHome = (
                 && isCurrentOwner(latestOwner);
         };
         let songs = selectCachedSongs && snapshotOwner && snapshot.data
-            ? selectCachedSongs(snapshot.data)
+            ? (selectCachedSongs(snapshot.data) ?? [])
             : [];
         try {
             if (songs.length === 0) songs = await loadFallbackSongs(isCurrent);
@@ -164,12 +168,23 @@ export const useTvOnlineHome = (
 
     const playPersonalFm = useCallback(async (
         selection?: PersonalFmLaunch,
+        options?: { firstBatchOnly?: boolean },
     ): Promise<TvPersonalFmPlayback | null> => {
         const launch: PersonalFmLaunch = selection ?? getPersonalFmSelection(providerId);
+        const batchOptions = { firstBatchOnly: options?.firstBatchOnly ?? true };
+        const canUseCachedFm = !launch.station && launch.mode === 'DEFAULT' && !launch.scene;
         const songs = await runRadioPlayback(
             'personal-fm',
-            null,
-            isCurrent => loadTvPersonalFmBatch(launch, [], isCurrent),
+            canUseCachedFm
+                ? data => {
+                    if (data.personalFmSongs.length === 0 || consumedPersonalFmFeedRef.current === data) {
+                        return null;
+                    }
+                    consumedPersonalFmFeedRef.current = data;
+                    return data.personalFmSongs;
+                }
+                : null,
+            isCurrent => loadTvPersonalFmBatch(launch, [], isCurrent, batchOptions),
         );
         return songs ? { songs, launch } : null;
     }, [providerId, runRadioPlayback]);
@@ -177,7 +192,7 @@ export const useTvOnlineHome = (
     const playDailyRecommendations = useCallback(
         () => runRadioPlayback(
             'daily',
-            data => data.dailySongs,
+            data => data.dailySongs.length > 0 ? data.dailySongs : null,
             () => omni.getDailySongs(),
         ),
         [runRadioPlayback],

@@ -9,6 +9,7 @@
     box-shadow: none;
     background: transparent;
     color: var(--car-ink);
+    transition: height 380ms cubic-bezier(0.22, 1, 0.36, 1), background-color 320ms ease, color 320ms ease;
 }
 
 .tv-app.is-car .car-themed-player > .tv-control-dock > .car-seek-edge {
@@ -162,6 +163,7 @@
     box-shadow: none;
     padding: 0;
     margin: 0;
+    transition: top 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tv-app.is-car .car-themed-player .tv-control-main::before,
@@ -204,7 +206,14 @@
     min-width: 0;
     height: var(--car-player-action-size);
     color: var(--car-ink) !important;
-    transition: transform 140ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    transition:
+        transform 140ms ease,
+        width 380ms cubic-bezier(0.22, 1, 0.36, 1),
+        height 380ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 260ms ease,
+        border-color 260ms ease,
+        color 260ms ease,
+        box-shadow 260ms ease;
 }
 
 .tv-app.is-car .car-themed-player .tv-control-transport button:not(.is-primary) {
@@ -240,7 +249,15 @@
     box-shadow:
         0 12px 30px rgba(0, 0, 0, 0.36),
         inset 0 1px 1px rgba(255, 255, 255, 0.55) !important;
-    transition: transform 140ms ease, box-shadow 180ms ease, filter 180ms ease;
+    transition:
+        transform 140ms ease,
+        width 380ms cubic-bezier(0.22, 1, 0.36, 1),
+        height 380ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 260ms ease,
+        border-color 260ms ease,
+        color 260ms ease,
+        box-shadow 260ms ease,
+        filter 180ms ease;
 }
 
 .tv-app.is-car .car-themed-player .tv-control-buttons button.is-primary svg {
@@ -268,20 +285,7 @@
 .tv-app.is-car .car-themed-player[data-car-modal-blocked] * { pointer-events: none !important; }
 .tv-app.is-car .tv-effects-overlay[data-above-car-player] { overflow: auto; }
 .tv-app.is-car .tv-effects-overlay[data-above-car-player] .is-car-sheet { max-height: min(82vh, 100%); }
-.tv-app.is-car .car-preset-grid, .tv-app.is-car .car-color-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.car-color-heading { margin: 1em 0 .4em; }
-.car-color-grid [data-color="sand"] { --swatch: #efc5a1; }
-.car-color-grid [data-color="rose"] { --swatch: #ff9b91; }
-.car-color-grid [data-color="ice"] { --swatch: #a7eff8; }
-.car-color-grid [data-color="violet"] { --swatch: #ead5ff; }
-.car-color-grid [data-color]:not([data-color="preset"])::before {
-    content: "";
-    width: 1em;
-    height: 1em;
-    border-radius: 50%;
-    background: var(--swatch);
-    flex: none;
-}
+
 @media (max-height: 450px) {
     .car-lyric-line.is-past, .car-lyric-line.is-future, .car-lyric-line small { display: none; }
 }

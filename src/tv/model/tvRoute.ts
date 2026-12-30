@@ -11,6 +11,7 @@ export type TvRoute = {
 export const TV_HOME_ROUTE: TvRoute = { page: 'home', overlay: null };
 
 export const resolveTvLayer = (route: TvRoute): TvLayerId => {
+    if (route.overlay === 'recommend-queue') return 'home';
     if (route.overlay) return route.overlay;
     return route.page === 'player' ? 'player' : 'home';
 };
@@ -51,6 +52,7 @@ export const resolveTvBackRoute = (
         route.overlay === 'login'
         || route.overlay === 'collection'
         || route.overlay === 'search'
+        || route.overlay === 'recommend-queue'
         || route.overlay === 'controls'
         || route.overlay === 'exit'
     ) {

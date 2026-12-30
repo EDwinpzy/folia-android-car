@@ -144,6 +144,12 @@ describe('TV online home radio playback', () => {
             pending = online.playPersonalFm(launch);
         });
         expect(mocks.loadTvPersonalFmBatch).toHaveBeenCalledTimes(1);
+        expect(mocks.loadTvPersonalFmBatch).toHaveBeenCalledWith(
+            launch,
+            [],
+            expect.any(Function),
+            { firstBatchOnly: true },
+        );
 
         act(() => online.cancelRadioPlayback());
 

@@ -212,30 +212,12 @@ export default {
       "trackCount_other": "{{count}} tracks"
     },
     "carThemes": {
-      "lightingEarlier": "Move {{label}} 15 minutes earlier",
-      "lightingLater": "Move {{label}} 15 minutes later",
-      "lighting": "Day and night",
-      "lightingMode": {
-        "preset": "Original theme",
-        "day": "Day",
-        "night": "Night",
-        "system": "Follow system",
-        "schedule": "Scheduled",
-        "black": "Pure black"
-      },
-      "dayStart": "Day starts",
-      "nightStart": "Night starts",
       "presets": "Theme settings",
       "vinyl": "Right-side vinyl",
       "violetLyrics": "Violet lyrics",
       "liquidMesh": "Liquid mesh",
       "filmWidescreen": "35mm widescreen",
-      "color": "Lyric color",
       "preset": "Follow preset",
-      "sand": "Sand",
-      "rose": "Rose",
-      "ice": "Ice",
-      "violet": "Violet",
       "spectrum": "Audio spectrum",
       "spectrumStyle": {
         "off": "Off",

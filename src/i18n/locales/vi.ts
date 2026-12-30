@@ -212,30 +212,12 @@ export default {
       "trackCount_other": "{{count}} bài hát"
     },
     "carThemes": {
-      "lightingEarlier": "Đặt {{label}} sớm hơn 15 phút",
-      "lightingLater": "Đặt {{label}} muộn hơn 15 phút",
-      "lighting": "Chế độ ngày và đêm",
-      "lightingMode": {
-        "preset": "Giao diện gốc",
-        "day": "Ngày",
-        "night": "Đêm",
-        "system": "Theo hệ thống",
-        "schedule": "Theo lịch",
-        "black": "Đen thuần"
-      },
-      "dayStart": "Bắt đầu ban ngày",
-      "nightStart": "Bắt đầu ban đêm",
       "presets": "Cài đặt chủ đề",
       "vinyl": "Đĩa than bên phải",
       "violetLyrics": "Lời nhạc tím",
       "liquidMesh": "Ánh sáng lỏng",
       "filmWidescreen": "Màn ảnh rộng 35mm",
-      "color": "Màu lời bài hát",
       "preset": "Theo bố cục",
-      "sand": "Cát",
-      "rose": "Hồng",
-      "ice": "Xanh băng",
-      "violet": "Tím",
       "spectrum": "Phổ âm thanh",
       "spectrumStyle": {
         "off": "Tắt",

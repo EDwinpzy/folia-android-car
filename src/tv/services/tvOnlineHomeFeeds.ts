@@ -15,12 +15,13 @@ import type { ProviderCollection } from '../../types/onlineMusic';
 import { resolveTvSongCoverUrl } from './tvPlaybackSource';
 
 // src/tv/services/tvOnlineHomeFeeds.ts
-// TV 首页在线数据的资源工厂。每日推荐保留歌曲列表，私人 FM 只保留封面。
+// TV 首页在线数据的资源工厂。每日推荐与默认私人 FM 均保留首批歌曲，供点击推荐时立即可播。
 // 继续使用 core 的账户归属校验丢弃旧账户应答。
 
 export type TvRadioFeedData = {
     feed: LibraryHomeRadioFeed;
     dailySongs: SongResult[];
+    personalFmSongs: SongResult[];
 };
 
 export type TvOnlineHomeResources = {
@@ -37,6 +38,7 @@ const createTvRadioFeed = (): LibraryHomeFeedResource<TvRadioFeedData | null> =>
         );
         return {
             dailySongs,
+            personalFmSongs: personalFm,
             feed: {
                 personalFmCoverUrl: resolveTvSongCoverUrl(personalFm[0] ?? null) ?? undefined,
                 dailyCoverUrl: resolveTvSongCoverUrl(dailySongs[0] ?? null) ?? '',

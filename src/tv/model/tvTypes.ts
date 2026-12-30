@@ -21,6 +21,7 @@ export type TvOverlay =
     | 'queue'
     | 'collection'
     | 'search'
+    | 'recommend-queue'
     | 'login'
     | 'exit';
 
@@ -52,6 +53,7 @@ export type TvPlayerModel = {
     readPlaybackRevision: () => number;
     playQueue: (songs: SongResult[], startIndex?: number) => void;
     playPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch, startIndex?: number) => void;
+    prefetchPersonalFmBatch: () => void;
     playQueueItem: (index: number, expectedSongKey?: string) => void;
     togglePlayback: () => void;
     resumeCurrent: () => void;

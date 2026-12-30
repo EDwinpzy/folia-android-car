@@ -4916,6 +4916,84 @@ export async function handleKGUserCloud(params, cookieHeader) {
   return (body && typeof body === 'object') ? body : { status: 0, error_code: -1, data: {} };
 }
 
+const KG_CLOUD_URL_PID = 20026;
+const KG_CLOUD_URL_SALT = 'ebd1ac3134c880bda6a2194537843caa0162e2e7';
+
+function kgSignCloudKey(hash, pid) {
+  return md5(`musicclound${hash}${pid}${KG_CLOUD_URL_SALT}`);
+}
+
+function extractKGCloudUrl(body) {
+  if (!body || typeof body !== 'object') return '';
+  const candidates = [
+    body.url,
+    body.play_url,
+    body.backup_url,
+    body.data && body.data.url,
+    body.data && body.data.play_url,
+    body.data && body.data.backup_url,
+  ];
+  for (const candidate of candidates) {
+    const list = Array.isArray(candidate) ? candidate : [candidate];
+    for (const item of list) {
+      if (typeof item === 'string' && /^https?:\/\//i.test(item.trim())) {
+        return item.trim();
+      }
+    }
+  }
+  return '';
+}
+
+/**
+ * `/user/cloud/url`：获取用户云盘歌曲播放地址。
+ *
+ * 按 KuGouMusicApi 的 user_cloud_url module 走 gateway `/bsstrackercdngz/v2/query_musicclound_url`
+ *（Android 签名 GET + `signCloudKey`），不能走普通曲库 `/song/url`（私传云盘 hash 不在曲库中）。
+ */
+export async function handleKGUserCloudUrl(params, cookieHeader) {
+  cookieHeader = cookieHeader || await getKGCookie();
+  const hash = String(kgParam(params, 'hash', '') || kgParam(params, 'id', '')).trim().toLowerCase();
+  if (!hash) return { status: 0, error_code: 400, data: {} };
+  const body = await kgFetchAndroidSigned(
+    'https://gateway.kugou.com',
+    '/bsstrackercdngz/v2/query_musicclound_url',
+    cookieHeader,
+    {
+      hash,
+      ssa_flag: 'is_fromtrack',
+      version: '20102',
+      ssl: 0,
+      album_audio_id: kgParam(params, 'album_audio_id', 0) || 0,
+      pid: KG_CLOUD_URL_PID,
+      audio_id: kgParam(params, 'audio_id', 0) || 0,
+      kv_id: 2,
+      key: kgSignCloudKey(hash, KG_CLOUD_URL_PID),
+      bucket: 'musicclound',
+      name: String(kgParam(params, 'name', '') || ''),
+      with_res_tag: 0,
+    },
+  );
+  if (!body || typeof body !== 'object') {
+    return { status: 0, error_code: 401, loggedIn: false, data: {} };
+  }
+  const url = extractKGCloudUrl(body);
+  const innerData = body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+    ? body.data
+    : {};
+  return {
+    ...body,
+    status: url ? 1 : Number(body.status || 0),
+    error_code: url ? 0 : Number(body.error_code ?? body.errcode ?? 20027),
+    url,
+    play_url: url,
+    data: {
+      ...innerData,
+      url,
+      play_url: url,
+    },
+  };
+}
+
 export function normalizeKGCookieInput(raw) {
   return String(raw || '').trim();
 }

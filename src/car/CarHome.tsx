@@ -14,9 +14,7 @@ import { CarDiscover, type CarDiscoverProps } from './CarDiscover';
 import { CarSettings } from './CarSettings';
 import { useCarLibraryActions } from './useCarLibraryActions';
 import { initCarAppUpdater } from '../services/carAppUpdater';
-import { useCarPlaybackSettingsStore } from '../stores/useCarPlaybackSettingsStore';
 import { useCarUpdateSettingsStore } from '../stores/useCarUpdateSettingsStore';
-import { playCarRecommendTarget } from './carDiscoverCards';
 
 // Keep transport within reach while the passenger browses local and online tracks.
 const sections = [
@@ -50,6 +48,8 @@ type CarHomeProps = Pick<CarDiscoverProps, 'online' | 'onOpenCollection' | 'onPl
     onOpenAccount: () => void;
     onPlayTracks: (songs: SongResult[], index: number) => void;
     onPlayRecommendedTracks?: (songs: SongResult[], index: number) => void;
+    onActivateRecommend?: () => void;
+    recommendQueueActive?: boolean;
     inert: boolean;
 };
 
@@ -57,6 +57,7 @@ export const CarHome = ({
     account, library, player, view, onViewChange, onActivateHero, onOpenPlayer,
     detail, searchActive, hidden, onOpenSearch, onOpenAccount, onPlayTracks, inert,
     online, onOpenCollection, onPlayPersonalFm, onOpenEffects, onPlayRecommendedTracks,
+    onActivateRecommend, recommendQueueActive = false,
 }: CarHomeProps) => {
     const { t } = useTranslation();
     const { section, limit } = view;
@@ -95,14 +96,8 @@ export const CarHome = ({
     const settingsSection = sections[sections.length - 1];
     const SettingsIcon = settingsSection.icon;
     const activateSection = (id: CarLibraryView['section']) => {
-        if (id === 'radio' && account.isAuthenticated) {
-            const target = useCarPlaybackSettingsStore.getState().recommendTarget;
-            void playCarRecommendTarget({
-                target,
-                online,
-                onPlayPersonalFm,
-                onPlayTracks: playRecommendedTracks,
-            });
+        if (id === 'radio' && onActivateRecommend) {
+            onActivateRecommend();
             return;
         }
         if (detail || id !== section) onViewChange({ section: id, limit: CAR_HOME_ROW_SIZE });
@@ -121,8 +116,8 @@ export const CarHome = ({
                         type="button"
                         data-tv-focusable="true"
                         data-tv-focus-key={`car-section-${id}`}
-                        data-car-active={!searchActive && section === id ? true : undefined}
-                        aria-current={!searchActive && section === id ? 'page' : undefined}
+                        data-car-active={!searchActive && (id === 'radio' ? recommendQueueActive || (section === id && !detail) : section === id && !recommendQueueActive) ? true : undefined}
+                        aria-current={!searchActive && (id === 'radio' ? recommendQueueActive || (section === id && !detail) : section === id && !recommendQueueActive) ? 'page' : undefined}
                         onClick={() => activateSection(id)}
                     >
                         <Icon size={26} />
@@ -139,8 +134,8 @@ export const CarHome = ({
                     type="button"
                     data-tv-focusable="true"
                     data-tv-focus-key={`car-section-${settingsSection.id}`}
-                    data-car-active={!searchActive && section === settingsSection.id ? true : undefined}
-                    aria-current={!searchActive && section === settingsSection.id ? 'page' : undefined}
+                    data-car-active={!searchActive && !recommendQueueActive && section === settingsSection.id ? true : undefined}
+                    aria-current={!searchActive && !recommendQueueActive && section === settingsSection.id ? 'page' : undefined}
                     onClick={() => activateSection(settingsSection.id)}
                 >
                     <SettingsIcon size={26} />

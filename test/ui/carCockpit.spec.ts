@@ -330,10 +330,9 @@ test('recent songs open the full player and return to the library', async ({ pag
         await keyTap('car-section-settings');
         await keyTap('settings-effects');
     };
-    const pickThemeAndReturn = async (dockKey: string, colorKey?: string) => {
+    const pickThemeAndReturn = async (dockKey: string) => {
         await openThemeSettings();
         await keyTap(dockKey);
-        if (colorKey) await keyTap(colorKey);
         await page.keyboard.press('Escape');
         await keyTap('car-open-player');
         await page.clock.runFor(1000);
@@ -345,8 +344,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     const presets = page.locator('.car-preset-grid button');
     await expect(presets).toHaveCount(4);
     await expect(page.locator('.car-preset-grid .car-preset-svg')).toHaveCount(4);
-    await expect(page.locator('.car-look-quick')).toHaveCount(1);
-    await expect(page.locator('.car-color-grid strong')).toHaveCount(0);
+    await expect(page.locator('[data-tv-focus-key^="car-color-"], [data-tv-focus-key^="car-lighting-"], [data-tv-focus-group="car-colors"], [data-tv-focus-group="car-lighting"]')).toHaveCount(0);
     await expect(page.locator('[data-tv-focus-key^="car-background-"], [data-tv-focus-key^="car-theme-"], input[type="file"]')).toHaveCount(0);
     await keyTap('car-dock-vinyl');
     await expect(page.locator('[data-tv-focus-key="car-dock-vinyl"]')).toHaveAttribute('aria-pressed', 'true');
@@ -408,7 +406,7 @@ test('recent songs open the full player and return to the library', async ({ pag
         expect(lmBack && lmCover && lmCover.y >= lmBack.y + lmBack.height).toBe(true);
         expect(lmActiveLyric && Math.abs((lmActiveLyric.y + lmActiveLyric.height / 2) - 360) <= 8).toBe(true);
         const artwork = await player.locator('.car-theme-art').boundingBox();
-        expect(artwork && Math.abs(artwork.y + artwork.height / 2 - 360) <= 2).toBe(true);
+        expect(artwork && Math.abs(artwork.y + artwork.height / 2 - (360 - 720 * 0.045)) <= 3).toBe(true);
         // Focusing the back button must never shift its vertical position.
         await page.locator('[data-tv-focus-key="car-player-back"]').focus();
         const focusedBack = await page.locator('[data-tv-focus-key="car-player-back"]').boundingBox();
@@ -418,10 +416,8 @@ test('recent songs open the full player and return to the library', async ({ pag
     await pickThemeAndReturn('car-dock-filmWidescreen');
     await expect(player).toHaveAttribute('data-car-dock', 'filmWidescreen');
     await page.screenshot({ path: testInfo.outputPath('film-widescreen.png') });
-    await pickThemeAndReturn('car-dock-violetLyrics', 'car-color-ice');
-    await expect(page.locator('.tv-app')).toHaveAttribute('data-car-color', 'ice');
+    await pickThemeAndReturn('car-dock-violetLyrics');
     await expect(page.locator('.car-rail')).toHaveCSS('--apple-accent', '#ead5ff');
-    await expect(player.locator('.car-theme-current')).toHaveCSS('color', 'rgb(167, 239, 248)');
     await expect(play).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     const photonCanvas = page.locator('.car-seek.is-photon-wave .car-photon-wave-canvas');
     await expect(photonCanvas).toBeVisible();
@@ -457,7 +453,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
     await expect(wave).toHaveCount(0);
     await expect(home).toBeHidden();
-    await expect(page.locator('.tv-app')).toHaveAttribute('data-car-color', 'ice');
+    await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
 
     async function keyTap(id: string) {
         await page.locator(`[data-tv-focus-key="${id}"]`).tap({ timeout: 5000 });
@@ -534,86 +530,39 @@ test('car opens around the current song in a 1000-track queue and plays the orig
     expect(await queue.locator('[data-car-queue-index]').count()).toBeLessThan(40);
     await queue.getByRole('button', { name: /Queue track 502/ }).click();
     await expect(current).toContainText('Queue track 502');
-    await queue.locator('[data-tv-focus-key="queue-edit"]').click();
-    await queue.getByRole('button', { name: /Queue track 504/ }).click();
-    await queue.locator('[data-tv-focus-key="queue-edit-next"]').click();
-    await expect(queue.locator('[data-car-queue-index="502"]')).toContainText('Queue track 504');
-    await queue.locator('[data-tv-focus-key="queue-edit-clear"]').click();
-    await expect(current).toContainText('Queue track 502');
-    await expect(queue.locator('[data-car-queue-index="502"]')).toHaveCount(0);
 });
 
-test('car lighting switches manually, follows the system and restores its schedule', async ({ page }, testInfo) => {
+test('theme settings omit lyric color and day/night controls and reset legacy saved overrides to defaults', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.clock.install({ time: new Date(2026, 11, 29, 18, 58) });
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+        localStorage.setItem('folia_car_player_look', JSON.stringify({
+            dock: 'violetLyrics', color: 'ice', lighting: 'day', dayStart: '08:00', nightStart: '20:00', spectrum: 'neon',
+        }));
+    });
     await seedCarAudio(page);
-    await page.goto('/car.html', { waitUntil: 'commit' });
+    await page.goto('/car.html');
     const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
     const app = page.locator('.tv-app');
-    const player = page.locator('#tv-layer-player');
-    const playerTitle = () => player.locator('h1:visible, .tv-control-main > .tv-control-song strong:visible');
-    const openTheme = async () => {
-        if (await player.isVisible()) await key('car-player-back').tap();
-        await key('car-section-settings').tap();
-        await key('settings-effects').tap();
-    };
-    const returnToPlayer = async () => {
-        await page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
-        await page.clock.runFor(500);
-        await expect(page.locator('#tv-layer-effects')).toBeHidden();
-        await key('car-open-player').tap();
-        await page.clock.runFor(1000);
-    };
-    await key('car-play').tap();
-    await expect(page.locator('.car-song-copy strong')).toHaveText('山间晚风');
-    await key('car-open-player').tap();
-    await key('controls-next').tap();
-    await expect(playerTitle()).toHaveText('日落公路');
-    await openTheme();
-    await key('car-lighting-day').tap();
-    await expect(app).toHaveAttribute('data-car-lighting', 'day');
+
+    await key('car-section-settings').tap();
+    await key('settings-effects').tap();
+    const themePanel = page.locator('#tv-layer-effects');
+    await expect(themePanel).toBeVisible();
+    await expect(themePanel.locator('[data-tv-focus-key^="car-color-"], [data-tv-focus-key^="car-lighting-"], input[type="time"]')).toHaveCount(0);
+    await expect(themePanel.locator('[data-tv-focus-group="car-colors"], [data-tv-focus-group="car-lighting"]')).toHaveCount(0);
+    await expect(themePanel.getByText('歌词颜色设置')).toHaveCount(0);
+    await expect(themePanel.getByText('日夜模式')).toHaveCount(0);
+    await expect(key('car-spectrum-preset')).toHaveAttribute('aria-label', '跟随预设');
+    await expect(key('car-spectrum-neon')).toHaveAttribute('aria-pressed', 'true');
+    await expect(app).not.toHaveAttribute('data-car-color');
+    await expect(app).not.toHaveAttribute('data-car-lighting');
+
     await key('car-dock-filmWidescreen').tap();
-    await key('car-color-ice').tap();
-    await returnToPlayer();
-    await expect(playerTitle()).toHaveCSS('color', 'rgb(23, 38, 54)');
-    await expect(player.locator('.tv-control-dock')).toHaveCSS('background-color', 'rgb(231, 237, 243)');
-    await expect(player.locator('.car-theme-current')).toHaveCSS('-webkit-text-fill-color', 'rgb(22, 89, 117)');
-    await openTheme();
-    await key('car-dock-violetLyrics').tap();
-    await key('car-lighting-night').tap();
-    await expect(app).toHaveAttribute('data-car-lighting', 'night');
-    await key('car-lighting-black').tap();
-    await returnToPlayer();
-    await expect(player).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-    await openTheme();
-    await key('car-lighting-system').tap();
-    await expect(app).toHaveAttribute('data-car-lighting', 'day');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await expect(app).toHaveAttribute('data-car-lighting', 'night');
-    await key('car-lighting-schedule').tap();
-    const dayStart = page.locator('#car-lighting-dayStart');
-    await key('car-lighting-dayStart-later').focus();
-    await page.keyboard.press('Enter');
-    await expect(dayStart).toHaveValue('07:15');
-    await dayStart.fill('08:15');
-    await expect(app).toHaveAttribute('data-car-lighting', 'day');
-    await returnToPlayer();
-    await expect(player).toHaveCSS('background-color', 'rgb(242, 246, 250)');
-    await expect(playerTitle()).toHaveCSS('color', 'rgb(23, 38, 54)');
-    await expect(player.locator('.car-theme-current')).toHaveCSS('background-image', /rgb\(85, 103, 119\)/);
-    await expect(player.locator('.car-photon-wave-canvas')).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath('car-day.png') });
-    await page.clock.fastForward(180_000);
-    await expect(app).toHaveAttribute('data-car-lighting', 'night');
-    await expect(playerTitle()).toHaveCSS('color', 'rgb(215, 220, 230)');
-    await page.screenshot({ path: testInfo.outputPath('car-night.png') });
-    await page.reload();
-    await expect(app).toHaveAttribute('data-car-lighting', 'night');
-    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
-    await openTheme();
-    await expect(key('car-lighting-schedule')).toHaveAttribute('aria-pressed', 'true');
-    await expect(dayStart).toHaveValue('08:15');
+    await page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
+    await expect(themePanel).toHaveCount(0);
+    const saved = await page.evaluate(() => localStorage.getItem('folia_car_player_look'));
+    expect(saved).toBe(JSON.stringify({ dock: 'filmWidescreen', spectrum: 'neon' }));
 });
 
 test('car spectrum options persist and reserve space beside the open queue', async ({ page }) => {
@@ -688,7 +637,7 @@ test('car spectrum options persist and reserve space beside the open queue', asy
                     && art.bottom <= seek.top + 1
                     && art.width >= 140
                     && (playerBounds.height < 320
-                        || Math.abs(art.y + art.height / 2 - (playerBounds.y + playerBounds.height / 2)) <= 2)
+                        || (art.y + art.height / 2) < (playerBounds.y + playerBounds.height / 2))
                 ))
                 && spectrum.right <= panel.left + 1
                 && buttons.every(button => button.getBoundingClientRect().right <= panel.left + 1));
@@ -1129,11 +1078,103 @@ test('car split-screen layouts keep settings compact and the queue chrome minima
     await expect(key('settings-audio-fx')).toHaveCount(0);
     await expect(key('settings-effects')).toBeVisible();
 
-    // Open queue in narrow split-screen (640x720) and verify the compact chrome.
+    // Open queue in narrow split-screen (640x720) and verify the header is fully gone.
     await page.setViewportSize({ width: 640, height: 720 });
     await key('car-open-player').click();
     await key('controls-queue').click();
     await expect(page.locator('#tv-layer-queue')).toBeVisible();
-    await expect(page.locator('#tv-layer-queue header h2, #tv-layer-queue header small, #tv-layer-queue .tv-overlay-close, #tv-layer-queue input[type="search"]')).toHaveCount(0);
+    await expect(page.locator('#tv-layer-queue header')).toHaveCount(0);
     await expect(page.locator('#tv-layer-queue .tv-track-row')).toHaveCount(2);
+});
+
+test('clicking recommend opens its queue in the right pane, focuses the recommend tab, and plays immediately', async ({ page }) => {
+    const key = (name: string) => page.locator(`[data-tv-focus-key="${name}"]`);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedCarAudio(page);
+    await page.addInitScript(() => {
+        localStorage.setItem('folia_car_recommend_target', 'daily');
+    });
+    await page.route('**/src/tv/hooks/useTvAccount.ts*', async route => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.has('original')) return route.continue();
+        url.searchParams.set('original', '1');
+        const original = JSON.stringify(url.pathname + url.search);
+        await route.fulfill({
+            contentType: 'application/javascript',
+            body: `
+                import { useTvAccount as baseUseTvAccount } from ${original};
+                export const useTvAccount = options => {
+                    const model = baseUseTvAccount(options);
+                    return {
+                        ...model,
+                        isAuthenticated: true,
+                        activeProviderId: 'netease',
+                        activeAccount: {
+                            status: 'authenticated',
+                            user: { id: 42, nickname: 'Driver' },
+                            collections: [],
+                            likedSongIds: [],
+                        },
+                    };
+                };
+            `,
+        });
+    });
+    await page.route('**/src/services/onlineMusic/omni.ts*', async route => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.has('original')) return route.continue();
+        url.searchParams.set('original', '1');
+        const original = JSON.stringify(url.pathname + url.search);
+        await route.fulfill({
+            contentType: 'application/javascript',
+            body: `
+                import * as orig from ${original};
+                export * from ${original};
+                const dailySongs = [
+                    {
+                        id: 901, name: '晨雾微光', artists: [{ id: 1, name: '云端乐队' }],
+                        album: { id: 1, name: '晨间' }, durationMs: 185000,
+                        sourceRef: { kind: 'local', mediaId: '901' },
+                    },
+                    {
+                        id: 902, name: '午后晴空', artists: [{ id: 2, name: '风筝电台' }],
+                        album: { id: 2, name: '晴天' }, durationMs: 201000,
+                        sourceRef: { kind: 'local', mediaId: '902' },
+                    },
+                ];
+                export const omni = new Proxy(orig.omni, {
+                    get(target, prop, receiver) {
+                        if (prop === 'getHomeFeed') {
+                            return async () => ({ personalFm: [], dailySongs, recommendedCollections: [] });
+                        }
+                        if (prop === 'getDailySongs') {
+                            return async () => dailySongs;
+                        }
+                        const value = Reflect.get(target, prop, receiver);
+                        return typeof value === 'function' ? value.bind(target) : value;
+                    },
+                });
+            `,
+        });
+    });
+
+    await page.goto('/car.html');
+    await expect(page.locator('.car-cockpit')).toBeVisible();
+    await key('car-section-settings').tap();
+    await expect(key('car-section-settings')).toHaveAttribute('data-car-active', 'true');
+
+    await key('car-section-radio').tap();
+    const rightQueue = page.locator('[data-car-recommend-queue="daily"]');
+    await expect(rightQueue).toBeVisible();
+    await expect(rightQueue.locator('h2')).toHaveText('每日推荐');
+    await expect(rightQueue.locator('.car-row')).toHaveCount(2);
+    await expect(key('car-section-radio')).toHaveAttribute('data-car-active', 'true');
+    await expect(key('car-section-settings')).not.toHaveAttribute('data-car-active', 'true');
+    await expect(key('car-section-radio')).toBeFocused();
+    await expect(page.locator('.car-song-copy strong')).toHaveText('晨雾微光');
+    await expect(page.locator('#tv-layer-player')).toHaveCount(0);
+
+    await key('recommend-queue-1').click();
+    await expect(page.locator('.car-song-copy strong')).toHaveText('午后晴空');
 });

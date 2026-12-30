@@ -37,24 +37,6 @@
     --tv-accent-soft: rgba(216, 163, 93, 0.2);
 }
 
-.tv-app.is-car[data-car-color="sand"] {
-    --car-lyric-color: #efc5a1;
-}
-.tv-app.is-car[data-car-color="rose"] {
-    --car-lyric-color: #ff9b91;
-}
-.tv-app.is-car[data-car-color="ice"] {
-    --car-lyric-color: #a7eff8;
-}
-.tv-app.is-car[data-car-color="violet"] {
-    --car-lyric-color: #ead5ff;
-}
-
-.tv-app.is-car[data-car-color]:not([data-car-color="preset"]) .car-lyric-line,
-.tv-app.is-car[data-car-color]:not([data-car-color="preset"]) .car-lyric-line small {
-    color: var(--car-lyric-color);
-}
-
 .tv-app.is-car .car-themed-player,
 .tv-app.is-car.is-queue-open .car-themed-player {
     display: grid;

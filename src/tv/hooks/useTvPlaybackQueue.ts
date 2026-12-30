@@ -90,6 +90,7 @@ export type TvPlaybackQueueModel = {
     playMode: TvPlayMode;
     playQueue: (songs: SongResult[], startIndex?: number) => void;
     playPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch, startIndex?: number) => void;
+    prefetchPersonalFmBatch: () => void;
     playQueueItem: (index: number, expectedSongKey?: string) => void;
     editCarQueue: (edit: CarQueueEdit) => void;
     canEditCarQueue: boolean;
@@ -362,8 +363,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                 }
                 let savedPosition = startSeconds;
                 const look = useCarPlayerSettingsStore.getState().carPlayerLook;
-                const requiresWebSpectrum = look.spectrum === undefined
-                    && (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics';
+                const requiresWebSpectrum = look.spectrum === undefined && look.dock === 'violetLyrics';
                 const carNative = isCar && (isLocalPlaybackSong(song) || (attempt === 0
                     && !requiresWebSpectrum
                     && resolved.audioSrc.startsWith('http://127.0.0.1:')
@@ -508,6 +508,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             }
         }
     }, [activeProviderId, cancelSkip, commitQueue, startPlayback, userId]);
+
+    const prefetchPersonalFmBatch = useCallback(() => {
+        if (personalFmRef.current !== null) void extendPersonalFm(false);
+    }, [extendPersonalFm]);
 
     const pause = useCallback(() => {
         playbackRevisionRef.current += 1;
@@ -822,6 +826,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         playMode,
         playQueue,
         playPersonalFm,
+        prefetchPersonalFmBatch,
         playQueueItem,
         editCarQueue,
         canEditCarQueue,

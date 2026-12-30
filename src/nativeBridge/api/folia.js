@@ -95,6 +95,7 @@ import {
   handleKGPlaylistTracksDel,
   handleKGPlaylistTracksNew,
   handleKGUserCloud,
+  handleKGUserCloudUrl,
 } from './kugou.js';
 import { handleBodianRequest } from './bodian.js';
 import { handleQishuiRequest } from './qishui.js';
@@ -1223,7 +1224,10 @@ async function handleFoliaKugouRequest(input, url) {
       { freePart: Boolean(params.free_part) },
     );
   }
-  if (operation === 'song_url' || operation === 'user_cloud_url') {
+  if (operation === 'user_cloud_url') {
+    return await handleKGUserCloudUrl(params, cookie);
+  }
+  if (operation === 'song_url') {
     const result = await handleKGSongUrl(
       firstValue(params.hash, params.id),
       params.album_id,
@@ -1620,9 +1624,23 @@ export async function handleFoliaApiRequest(input) {
     return await eapiJson('/api/radio/trash', { id }, cookie);
   }
   if (path === '/scrobble/v1') return { code: 200 };
-  if (path === '/user/cloud') return { code: 200, data: [], songs: [] };
-  if (path === '/user/cloud/detail') return { code: 200, data: [], songs: [] };
-  if (path === '/cloud/lyric/get') return { code: 200, lyric: '', lrc: { lyric: '' } };
+  if (path === '/user/cloud') {
+    const limit = Math.max(1, Math.min(200, numberValue(firstValue(params.get('limit'), body.limit), 30)));
+    const offset = Math.max(0, numberValue(firstValue(params.get('offset'), body.offset), 0));
+    return await weapiJson('/api/v1/cloud/get', { limit, offset }, cookie);
+  }
+  if (path === '/user/cloud/detail') {
+    const rawIds = String(firstValue(params.get('id'), body.id) || '').replace(/\s/g, '');
+    const songIds = rawIds ? rawIds.split(',').filter(Boolean) : [];
+    if (songIds.length === 0) return { code: 200, data: [], songs: [] };
+    return await weapiJson('/api/v1/cloud/get/byids', { songIds }, cookie);
+  }
+  if (path === '/cloud/lyric/get') {
+    const userId = firstValue(params.get('uid'), body.uid);
+    const songId = firstValue(params.get('sid'), body.sid);
+    if (!userId || !songId) return { code: 200, lyric: '', lrc: { lyric: '' } };
+    return await eapiJson('/api/cloud/lyric/get', { userId, songId, lv: -1, kv: -1 }, cookie);
+  }
   if (path === '/song/copyright/rcmd') return { code: 200, data: null };
 
   return {

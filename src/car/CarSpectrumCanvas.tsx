@@ -99,7 +99,6 @@ export const CarSpectrumCanvas = ({
         let lastDrawAt = 0;
         let colors: CanvasGradient | null = null;
         let railGlow: CanvasGradient | null = null;
-        let isDayLighting = false;
         let disposed = false;
         let nativePending = false;
         let nextNativeRead = 0;
@@ -146,7 +145,7 @@ export const CarSpectrumCanvas = ({
         };
 
         const drawGrid = () => {
-            strokePath(isDayLighting ? '#2b3d4f' : '#b6c5d4', isDayLighting ? 0.14 : 0.11, 1, () => {
+            strokePath('#b6c5d4', 0.11, 1, () => {
                 for (let row = 1; row <= 4; row += 1) {
                     const y = Math.round((height * row) / 5) + 0.5;
                     context.moveTo(0, y);
@@ -200,7 +199,7 @@ export const CarSpectrumCanvas = ({
         const paintNeon = () => {
             if (!colors || !railGlow) return;
             context.clearRect(0, 0, width, height);
-            context.strokeStyle = isDayLighting ? 'rgba(43,61,79,0.12)' : '#b8c8d41c';
+            context.strokeStyle = '#b8c8d41c';
             context.beginPath();
             for (let step = 1; step <= 4; step += 1) {
                 const y = Math.round((height * step) / 5) + 0.5;
@@ -232,7 +231,7 @@ export const CarSpectrumCanvas = ({
                 if (peaks[bandIndex] > 0.08) {
                     const capY = Math.min(y - 2, height - 4 - peaks[bandIndex] * Math.max(6, height - 11));
                     context.globalAlpha = Math.min(0.82, peaks[bandIndex] * 1.6);
-                    context.fillStyle = isDayLighting ? '#2b3d4f' : '#eee6d6';
+                    context.fillStyle = '#eee6d6';
                     context.fillRect(x, capY, barWidth, 1.5);
                 }
             }
@@ -268,10 +267,10 @@ export const CarSpectrumCanvas = ({
                     const peakSize = 1 + peaks[index] * Math.max(4, center - 10);
                     const topCap = center - peakSize - 2;
                     const bottomCap = center + 2 + Math.min(peakSize, Math.max(0, height - center - 5)) + 1;
-                    context.fillStyle = isDayLighting ? '#59422c' : '#efe4d0';
+                    context.fillStyle = '#efe4d0';
                     context.globalAlpha = Math.min(0.78, peaks[index] * 1.3);
                     context.fillRect(x, topCap, pitch * 0.54, 1.3);
-                    context.fillStyle = isDayLighting ? '#2f585d' : '#dceae8';
+                    context.fillStyle = '#dceae8';
                     context.fillRect(x, bottomCap, pitch * 0.54, 1.1);
                 }
             }
@@ -370,7 +369,7 @@ export const CarSpectrumCanvas = ({
                 }
             }
             const newest = history[(head + HISTORY_ROWS - 1) % HISTORY_ROWS];
-            context.fillStyle = isDayLighting ? '#2b3d4f' : '#eee4d1';
+            context.fillStyle = '#eee4d1';
             for (let col = 0; col < BAND_COUNT; col += 1) {
                 const energy = newest[col];
                 if (energy < 0.025) continue;
@@ -498,7 +497,7 @@ export const CarSpectrumCanvas = ({
                     const drift = Math.sin(phase) * pitch * step * 0.21;
                     const size = 1.2 + (1 - step / 15) * 1.7;
                     context.fillStyle = step > count - 2
-                        ? (isDayLighting ? '#59422c' : '#e9dcc4')
+                        ? '#e9dcc4'
                         : `hsl(${(hue + step * 0.55) % 360} 55% ${68 + step * 0.55}%)`;
                     context.globalAlpha = Math.min(0.92, 0.2 + (1 - step / 15) * level);
                     context.beginPath();
@@ -556,7 +555,6 @@ export const CarSpectrumCanvas = ({
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             const nextWidth = Math.max(0, Math.round(rect.width));
             const nextHeight = Math.max(0, Math.round(rect.height));
-            isDayLighting = Boolean(canvas.closest('[data-car-lighting="day"]'));
             if (!nextWidth || !nextHeight) return;
             width = nextWidth;
             height = nextHeight;
@@ -623,12 +621,6 @@ export const CarSpectrumCanvas = ({
         };
 
         resize();
-        const app = canvas.closest('.tv-app');
-        const lightingObserver = new MutationObserver(() => {
-            isDayLighting = app?.getAttribute('data-car-lighting') === 'day';
-            paint();
-        });
-        if (app) lightingObserver.observe(app, { attributes: true, attributeFilter: ['data-car-lighting'] });
         const resizeObserver = typeof ResizeObserver !== 'undefined'
             ? new ResizeObserver(() => resize())
             : null;
@@ -639,7 +631,6 @@ export const CarSpectrumCanvas = ({
             disposed = true;
             if (frameId) window.cancelAnimationFrame(frameId);
             resizeObserver?.disconnect();
-            lightingObserver.disconnect();
         };
     }, [audioBands, audioRef, status, style]);
 
