@@ -37,41 +37,22 @@
     --tv-accent-soft: rgba(216, 163, 93, 0.2);
 }
 
-.tv-app.is-car[data-car-color="preset"] {
-    --apple-accent: var(--car-accent);
-    --apple-action: var(--car-accent);
-    --apple-red: var(--car-accent);
-    --tv-accent: var(--car-accent);
-    --tv-accent-strong: var(--car-accent);
-}
-
 .tv-app.is-car[data-car-color="sand"] {
-    --car-accent: #efc5a1;
-    --car-glow: #544639;
-    --tv-accent-soft: rgba(239, 197, 161, 0.18);
+    --car-lyric-color: #efc5a1;
 }
 .tv-app.is-car[data-car-color="rose"] {
-    --car-accent: #ff9b91;
-    --car-glow: #684435;
-    --tv-accent-soft: rgba(255, 155, 145, 0.18);
+    --car-lyric-color: #ff9b91;
 }
 .tv-app.is-car[data-car-color="ice"] {
-    --car-accent: #a7eff8;
-    --car-glow: #2a4e5e;
-    --tv-accent-soft: rgba(167, 239, 248, 0.18);
+    --car-lyric-color: #a7eff8;
 }
 .tv-app.is-car[data-car-color="violet"] {
-    --car-accent: #ead5ff;
-    --car-glow: #543b74;
-    --tv-accent-soft: rgba(234, 213, 255, 0.18);
+    --car-lyric-color: #ead5ff;
 }
 
-.tv-app.is-car:not([data-car-color="preset"]) {
-    --apple-accent: var(--car-accent);
-    --apple-action: var(--car-accent);
-    --apple-red: var(--car-accent);
-    --tv-accent: var(--car-accent);
-    --tv-accent-strong: var(--car-accent);
+.tv-app.is-car[data-car-color]:not([data-car-color="preset"]) .car-lyric-line,
+.tv-app.is-car[data-car-color]:not([data-car-color="preset"]) .car-lyric-line small {
+    color: var(--car-lyric-color);
 }
 
 .tv-app.is-car .car-themed-player,

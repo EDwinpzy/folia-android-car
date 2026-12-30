@@ -24,7 +24,7 @@ export default {
       "violetLyrics": "Lirik ungu",
       "liquidMesh": "Cahaya cair",
       "filmWidescreen": "Layar lebar film",
-      "color": "Warna tema",
+      "color": "Warna lirik",
       "preset": "Ikuti preset",
       "sand": "Pasir",
       "rose": "Mawar",

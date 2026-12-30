@@ -230,7 +230,7 @@ export default {
       "violetLyrics": "Lời nhạc tím",
       "liquidMesh": "Ánh sáng lỏng",
       "filmWidescreen": "Màn ảnh rộng 35mm",
-      "color": "Màu chủ đề",
+      "color": "Màu lời bài hát",
       "preset": "Theo bố cục",
       "sand": "Cát",
       "rose": "Hồng",

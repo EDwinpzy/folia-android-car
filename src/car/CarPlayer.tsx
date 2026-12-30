@@ -19,6 +19,7 @@ import type { CarPlayerLook } from '../types/carPlayerLook';
 import type { OnlineProviderId } from '../types/onlineMusic';
 import { useCarPlayerEntrance } from './carMotion';
 import { CarPlayerCover } from './CarPlayerCover';
+import { CarSpectrumCanvas } from './CarSpectrumCanvas';
 
 const LYRIC_ANCHOR_RATIO = 0.45;
 const SCRUB_SETTLE_MS = 280;
@@ -56,6 +57,7 @@ export const CarPlayer = ({
     const edgeSwipeRef = useRef<{ id: number; x: number; y: number } | null>(null);
     const dockMetaLayout = hasCarDockMetaLayout(look.dock);
     const spectrumStyle = look.spectrum && look.spectrum !== 'off' ? look.spectrum : undefined;
+    const bottomSpectrum = look.dock === 'liquidMesh' ? spectrumStyle : undefined;
     useCarPlayerEntrance(pageRef, artRef, copyRef);
     const status = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.player.loading')
         : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '') || like.notice?.text;
@@ -142,10 +144,13 @@ export const CarPlayer = ({
             </button>
             <TvControlDock player={player} like={like} constrained car blocked={inert}
                 photonWave={look.spectrum === undefined && (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics'}
-                spectrumStyle={spectrumStyle}
+                spectrumStyle={bottomSpectrum ? undefined : spectrumStyle}
                 hideUtilities
                 onOpenQueue={onOpenQueue}
                 onPrevious={player.skipPrevious} onSeekingChange={onSeekingChange} />
+            {bottomSpectrum && (
+                <CarSpectrumCanvas audioRef={player.audioRef} status={player.status} style={bottomSpectrum} />
+            )}
         </div>
     );
 };

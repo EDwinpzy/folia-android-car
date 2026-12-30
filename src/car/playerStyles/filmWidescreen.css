@@ -164,7 +164,7 @@
     width: clamp(50px, 8vh, 62px);
     height: clamp(50px, 8vh, 62px);
     border-radius: 50% !important;
-    background: #f4ebd8 !important;
+    background: #fff !important;
     color: #0c0b0a !important;
     border: 0 !important;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45) !important;
