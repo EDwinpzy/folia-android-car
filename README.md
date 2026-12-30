@@ -28,8 +28,29 @@ Lyrics Reimagined // 辞曲新境
 [使用指南](https://folia-site.cielaniska.top/guide/)
 ·
 [技术说明](docs/technical.md)
+·
+[Android 车机文档](docs/android-car.md)
+·
+[文档索引](docs/README.md)
 
 </div>
+
+## Android 车机版仓库说明（`folia-android-car`）
+
+> [!IMPORTANT]
+> 本仓库是 Folia 面向 **Android 车机（含比亚迪方程豹 5 / DiLink 等横屏车机）** 的独立移植与维护仓库；投影仪/TV 版本在独立仓库 `folia-android` 中维护。下文保留了上游 [chthollyphile/folia-major](https://github.com/chthollyphile/folia-major) 的产品介绍与多端说明。
+
+- **官方车机入口**：`car.html`、`src/car/`，由 Android Capacitor 宿主 `android/` 下的 `EntryActivity` / `CarActivity` 承载。
+- **常用命令**：
+  - 车机本地开发：`npm run dev:car`
+  - 类型检查与单测：`npm run typecheck`、`npm run test:unit`
+  - 构建车机调试 APK：`npm run build:android:car:debug`（需先配置 `ANDROID_HOME`、`ANDROID_SDK_ROOT` 与 JDK 21 `JAVA_HOME`）
+  - 产物与代码地图校验：`npm run verify:android`、`npm run codemap:check`
+- **核心文档**：
+  - [Android 车机版说明](docs/android-car.md)：入口路由、系统媒体集成、交互与在线更新边界
+  - [Android 移植与构建](ANDROID_PORT.md)：Capacitor 容器、原生桥与构建步骤
+  - [文档索引](docs/README.md)：全仓目录职责与全部文档导航
+  - [仓库开发规范](AGENTS.md)：模块边界、测试与提交规范
 
 ## 项目简介
 

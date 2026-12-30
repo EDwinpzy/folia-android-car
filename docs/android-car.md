@@ -88,6 +88,11 @@ adb shell am start -a top.izuna.foliamajor.action.VOICE_PLAY `
 
 进入“本地”后可导入音乐，使用 Android 系统文件选择器选择目录。曲库刷新后可直接点按曲目播放，复用现有本地曲库和原生回环 HTTP 播放能力。
 
+## 在线平台与播放兼容
+
+- 酷狗车机端支持 VIP 音质索引取流、收藏页上下文传递、概念版 VIP 自动续领，以及旧设备证书降级兼容。
+- 本地音频回环代理（`LocalAudioServer`）为 QQ 音乐等在线音频地址维护主机白名单，并避免切歌时误销毁仍在使用的代理 Blob。
+
 ## 构建
 
 ```powershell
