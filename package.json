@@ -8,7 +8,7 @@
     "email": "chthollyphile@users.noreply.github.com"
   },
   "private": true,
-  "version": "0.7.27-android.476",
+  "version": "0.7.27-android.477",
   "license": "AGPL-3.0",
   "type": "module",
   "main": "electron/main.cjs",
@@ -33,7 +33,9 @@
     "build:android:debug": "npm run cap:sync:android && cd android && gradlew.bat assembleDebug",
     "build:android:tv:debug": "npm run cap:sync:android:tv && cd android && gradlew.bat assembleDebug",
     "build:android:car:debug": "npm run cap:sync:android:car && cd android && gradlew.bat assembleDebug",
+    "build:android:car:release": "npm run cap:sync:android:car && npm run verify:android -- --car && cd android && gradlew.bat assembleRelease && cd .. && npm run verify:android:car:release",
     "verify:android": "node dev/verify-android-bundle.mjs",
+    "verify:android:car:release": "node dev/verify-android-release-apk.mjs",
     "build:vercel-api": "tsc -p api-ts/tsconfig.json",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

@@ -56,6 +56,11 @@ const UPDATE_STATES = new Set<CarUpdateState>([
     'idle', 'checking', 'up-to-date', 'available', 'downloading', 'ready',
     'installing', 'permission-required', 'error', 'unsupported',
 ]);
+const NON_RETRYABLE_VERIFY_ERRORS = new Set([
+    'signature_mismatch',
+    'package_mismatch',
+    'version_too_low',
+]);
 
 const AUTO_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const INITIAL_CHECK_DELAY_MS = 15_000;
@@ -103,6 +108,11 @@ let initialized = false;
 let autoEnabled = true;
 let nextAutoCheckDelay = AUTO_CHECK_INTERVAL_MS;
 let downloadInFlight: { automatic: boolean; result: Promise<CarUpdateSnapshot> } | null = null;
+let incompatibleTag = '';
+
+export const isNonRetryableCarUpdateError = (errorCode: string): boolean => (
+    NON_RETRYABLE_VERIFY_ERRORS.has(errorCode)
+);
 
 const isPromptableState = (state: CarUpdateState): boolean => (
     state === 'available' || state === 'ready'
@@ -153,6 +163,13 @@ const runDownload = (automatic: boolean): Promise<CarUpdateSnapshot> => {
             const nextState = UPDATE_STATES.has(result.state as CarUpdateState)
                 ? (result.state as CarUpdateState)
                 : snapshot.state;
+            const nextErrorCode = typeof result.errorCode === 'string' ? result.errorCode : '';
+            const nextTag = typeof result.tag === 'string' ? result.tag : snapshot.tag;
+            if (nextState === 'error' && isNonRetryableCarUpdateError(nextErrorCode) && nextTag) {
+                incompatibleTag = nextTag;
+            } else if (nextState === 'ready' || nextState === 'up-to-date') {
+                incompatibleTag = '';
+            }
             const shouldPrompt = nextState === 'permission-required'
                 || (nextState === 'ready' && (!automatic || result.alreadyPrompted !== true));
             emit(result, shouldPrompt ? true : undefined);
@@ -187,16 +204,21 @@ const runCheck = async (manual: boolean): Promise<CarUpdateSnapshot> => {
         const nextState = UPDATE_STATES.has(result.state as CarUpdateState)
             ? (result.state as CarUpdateState)
             : snapshot.state;
+        if (result.tag && incompatibleTag && result.tag !== incompatibleTag) {
+            incompatibleTag = '';
+        }
+        const isKnownIncompatible = Boolean(result.tag) && result.tag === incompatibleTag;
         const canPrompt = manual || result.alreadyPrompted !== true;
         const shouldAutoDownload = autoEnabled
             && Boolean(result.tag)
+            && !isKnownIncompatible
             && (manual
                 ? nextState === 'available'
                 : canPrompt && (nextState === 'ready' || nextState === 'available'));
         const shouldPrompt = canPrompt && isPromptableState(nextState)
             && (manual
                 ? true
-                : nextState === 'ready' || (!shouldAutoDownload && result.skipped !== true));
+                : nextState === 'ready' || (!shouldAutoDownload && !isKnownIncompatible && result.skipped !== true));
         emit(result, shouldPrompt ? true : undefined);
         if (shouldAutoDownload) {
             return await runDownload(true);

@@ -1,7 +1,7 @@
 import { Download, RefreshCw } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { carAppUpdater, type CarUpdateSnapshot } from '../services/carAppUpdater';
+import { carAppUpdater, isNonRetryableCarUpdateError, type CarUpdateSnapshot } from '../services/carAppUpdater';
 import { formatCarUpdateError } from '../services/carUpdateErrorText';
 import { TvOverlayCloseButton } from '../tv/components/TvOverlayCloseButton';
 import { useCarModalPresentation } from './carMotion';
@@ -33,6 +33,7 @@ export const CarUpdateOverlay = ({
     const isDownloading = update.state === 'downloading';
     const isInstalling = update.state === 'installing';
     const isReady = update.state === 'ready' || update.state === 'permission-required';
+    const isBlockedError = update.state === 'error' && isNonRetryableCarUpdateError(update.errorCode);
 
     const headline = update.state === 'downloading'
         ? t('tv.car.updateDownloading', { percent: update.percent })
@@ -112,17 +113,19 @@ export const CarUpdateOverlay = ({
                         data-tv-focus-group="car-update-actions"
                         data-tv-focus-axis="horizontal"
                     >
-                        <button
-                            type="button"
-                            className="car-update-btn is-primary"
-                            data-tv-focusable="true"
-                            data-tv-focus-key="car-update-action"
-                            disabled={isDownloading || isInstalling}
-                            onClick={handlePrimary}
-                        >
-                            <Download size={18} />
-                            <span>{primaryLabel}</span>
-                        </button>
+                        {!isBlockedError && (
+                            <button
+                                type="button"
+                                className="car-update-btn is-primary"
+                                data-tv-focusable="true"
+                                data-tv-focus-key="car-update-action"
+                                disabled={isDownloading || isInstalling}
+                                onClick={handlePrimary}
+                            >
+                                <Download size={18} />
+                                <span>{primaryLabel}</span>
+                            </button>
+                        )}
                         <button
                             type="button"
                             className="car-update-btn"

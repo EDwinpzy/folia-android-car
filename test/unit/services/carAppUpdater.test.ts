@@ -110,6 +110,32 @@ it('starts background download automatically when manual check finds an update w
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
 });
 
+it('stops repeated automatic background downloads after a deterministic signature mismatch for the same tag', async () => {
+    const release = { state: 'available', versionName: '0.7.27-android.476', tag: 'v0.7.27-android.476', percent: 0 };
+    const downloadAndInstall = vi.fn().mockResolvedValue({
+        state: 'error',
+        errorCode: 'signature_mismatch',
+        error: 'signature_mismatch',
+        tag: 'v0.7.27-android.476',
+        percent: 0,
+    });
+    const module = await loadUpdater({
+        getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
+        checkNow: vi.fn().mockResolvedValue(release),
+        downloadAndInstall,
+    });
+
+    await module.initCarAppUpdater(true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(downloadAndInstall).toHaveBeenCalledTimes(1);
+    expect(module.carAppUpdater.getSnapshot().errorCode).toBe('signature_mismatch');
+    expect(module.isNonRetryableCarUpdateError('signature_mismatch')).toBe(true);
+    expect(module.isNonRetryableCarUpdateError('network')).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(downloadAndInstall).toHaveBeenCalledTimes(1);
+});
+
 it('checks with automatic downloads disabled and honors the command palette toggle', async () => {
     const release = { state: 'available', tag: 'v0.7.27-android.466' };
     const setAutoEnabled = vi.fn().mockResolvedValue(undefined);

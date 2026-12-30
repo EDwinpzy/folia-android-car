@@ -5,12 +5,49 @@ import groovy.json.JsonSlurper
 apply plugin: 'com.android.application'
 
 def packageJson = new JsonSlurper().parseText(file('../../package.json').text)
-def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreCandidates = [
+    project.findProperty('foliaKeystoreProperties') ? new File(project.findProperty('foliaKeystoreProperties').toString()) : null,
+    System.getenv('FOLIA_KEYSTORE_PROPERTIES') ? new File(System.getenv('FOLIA_KEYSTORE_PROPERTIES')) : null,
+    rootProject.file('keystore.properties'),
+    new File(System.getProperty('user.home'), '.codex/release-keys/folia-android/keystore.properties'),
+].findAll { it != null }
+def keystorePropertiesFile = keystoreCandidates.find { it.isFile() }
 def keystoreProperties = new Properties()
-def hasReleaseKeystore = keystorePropertiesFile.exists()
+File releaseStoreFile = null
+def hasReleaseKeystore = false
 
-if (hasReleaseKeystore) {
+if (keystorePropertiesFile != null) {
     keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+    def rawStoreFile = keystoreProperties['storeFile']?.toString()?.trim()
+    if (rawStoreFile) {
+        def directFile = new File(rawStoreFile)
+        def besideProperties = new File(keystorePropertiesFile.parentFile, rawStoreFile)
+        if (directFile.isAbsolute()) {
+            releaseStoreFile = directFile
+        } else if (besideProperties.isFile()) {
+            releaseStoreFile = besideProperties
+        } else {
+            releaseStoreFile = file(rawStoreFile)
+        }
+        hasReleaseKeystore = releaseStoreFile.isFile()
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def needsReleaseSigning = taskGraph.allTasks.any { task ->
+        task.project == project && (
+            task.name == 'assembleRelease' ||
+            task.name == 'bundleRelease' ||
+            task.name == 'packageRelease'
+        )
+    }
+    if (needsReleaseSigning && !hasReleaseKeystore) {
+        throw new GradleException(
+            "Release build requires folia-release.jks signing config. " +
+            "Provide FOLIA_KEYSTORE_PROPERTIES, android/keystore.properties, or " +
+            "~/.codex/release-keys/folia-android/keystore.properties."
+        )
+    }
 }
 
 android {
@@ -25,7 +62,7 @@ android {
         applicationId "top.izuna.foliamajor"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 514
+        versionCode 515
         versionName packageJson.version
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
@@ -40,7 +77,7 @@ android {
     signingConfigs {
         if (hasReleaseKeystore) {
             release {
-                storeFile file(keystoreProperties['storeFile'])
+                storeFile releaseStoreFile
                 storePassword keystoreProperties['storePassword']
                 keyAlias keystoreProperties['keyAlias']
                 keyPassword keystoreProperties['keyPassword']
