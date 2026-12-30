@@ -369,7 +369,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await page.locator('.car-theme-lyrics').evaluate(element => {
         element.dispatchEvent(new WheelEvent('wheel', { deltaY: 160, bubbles: true }));
-        element.scrollTop = element.scrollHeight;
+        element.scrollTo({ top: element.scrollHeight, behavior: 'instant' });
         element.dispatchEvent(new Event('scroll', { bubbles: true }));
     });
     await expect(page.locator('.car-lyric-scrub-guide')).toBeVisible();
@@ -581,7 +581,9 @@ test('car lighting switches manually, follows the system and restores its schedu
         await key('settings-effects').tap();
     };
     const returnToPlayer = async () => {
-        await page.keyboard.press('Escape');
+        await page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
+        await page.clock.runFor(500);
+        await expect(page.locator('#tv-layer-effects')).toBeHidden();
         await key('car-open-player').tap();
         await page.clock.runFor(1000);
     };

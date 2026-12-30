@@ -44,6 +44,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -130,12 +131,13 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     private volatile boolean automaticEnabled;
     private volatile String pendingAutomaticTag = "";
     private volatile Call automaticDownloadCall;
+    private Candidate pendingManualCandidate;
 
     @Override
     public void load() {
         super.load();
         // Hashing the APK on the main thread can stall cold start; verify asynchronously.
-        executor.execute(this::restoreVerifiedFile);
+        queueUpdateWork(null, this::restoreVerifiedFile);
     }
 
     @Override
@@ -167,10 +169,12 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         long intervalMs = manual ? 0L : Math.max(60_000L, requestedInterval);
         SharedPreferences prefs = prefs();
         long now = System.currentTimeMillis();
-        if (downloading.get() || "installing".equals(state) || awaitingInstallPermission
-            || (!manual && now - prefs.getLong(KEY_LAST_CHECK, 0L) < intervalMs)) {
+        boolean busy = downloading.get() || "installing".equals(state) || awaitingInstallPermission;
+        long remaining = intervalMs - (now - prefs.getLong(KEY_LAST_CHECK, 0L));
+        if (busy || (!manual && remaining > 0L)) {
             JSObject status = buildStatus();
             status.put("skipped", true);
+            status.put("retryAfterMs", busy ? 60_000L : remaining);
             call.resolve(status);
             return;
         }
@@ -178,11 +182,21 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             call.resolve(buildStatus());
             return;
         }
-        executor.execute(() -> {
+        queueUpdateWork(call, () -> {
             try {
                 setState("checking", 0, "");
+                emitStatus();
                 Candidate found = findLatestCandidate(System.currentTimeMillis() + METADATA_TOTAL_BUDGET_MS);
                 prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply();
+                Candidate previous = candidate;
+                if (previous != null && isNewerThanInstalled(previous)
+                    && (found == null || previous.version.compareTo(found.version) > 0)
+                    && restoreVerifiedFileFor(previous)) {
+                    setState("ready", 100, "");
+                    emitStatus();
+                    call.resolve(buildStatus());
+                    return;
+                }
                 candidate = found;
                 boolean newer = found != null && isNewerThanInstalled(found);
                 if (!newer) {
@@ -199,6 +213,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                     call.resolve(buildStatus());
                     return;
                 }
+                verifiedFile = null;
                 setState("available", 0, "");
                 emitStatus();
                 call.resolve(buildStatus());
@@ -206,7 +221,11 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 if (destroyed) return;
                 String code = FoliaAppUpdaterPolicy.classifyErrorCode(error.getMessage(), false);
                 Log.w(TAG, "update check failed", error);
-                setState("error", 0, code);
+                if (candidate != null && isNewerThanInstalled(candidate) && restoreVerifiedFileFor(candidate)) {
+                    setState("ready", 100, "");
+                } else {
+                    setState("error", 0, code);
+                }
                 emitStatus();
                 call.resolve(buildStatus());
             } finally {
@@ -235,7 +254,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             return;
         }
         final Candidate requested = target;
-        executor.execute(() -> {
+        queueUpdateWork(call, () -> {
             try {
                 if (candidate != requested || (automatic && !automaticEnabled)) {
                     call.resolve(buildStatus());
@@ -243,10 +262,10 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 }
                 File existing = restoreVerifiedFileFor(requested) ? verifiedFile : null;
                 if (existing == null) {
-                    clearStalePackages(requested.tag);
                     verifiedFile = downloadVerifiedCandidate(requested, automatic);
                     requested.bytes = verifiedFile.length();
                     persistVerifiedFile(requested);
+                    clearStalePackages(requested.tag);
                 }
                 setState("ready", 100, "");
                 emitStatus();
@@ -282,11 +301,12 @@ public class FoliaAppUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void openInstaller(PluginCall call) {
-        executor.execute(() -> {
+        Candidate expected = candidate;
+        File file = verifiedFile;
+        queueUpdateWork(call, () -> {
             try {
-                Candidate expected = candidate;
-                File file = verifiedFile;
-                if (awaitingInstallPermission || "installing".equals(state)) {
+                if (candidate != expected || verifiedFile != file || awaitingInstallPermission
+                    || "installing".equals(state) || "checking".equals(state)) {
                     call.resolve(buildStatus());
                     return;
                 }
@@ -349,7 +369,35 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             }
             emitStatus();
         }
+        Candidate manual = pendingManualCandidate;
+        pendingManualCandidate = null;
+        if (manual != null && manual == candidate) {
+            File file = verifiedFile;
+            if (file != null) {
+                queueUpdateWork(null, () -> {
+                    try {
+                        verifyApk(file, manual);
+                        launchInstallerInternal(file, manual, false);
+                    } catch (Exception error) {
+                        Log.w(TAG, "deferred installer verification failed", error);
+                        if (destroyed || candidate != manual || verifiedFile != file) return;
+                        setState("error", 0, FoliaAppUpdaterPolicy.classifyErrorCode(error.getMessage(), false));
+                        emitStatus();
+                    }
+                });
+                return;
+            }
+        }
         maybeOpenAutomaticInstaller();
+    }
+
+    private void queueUpdateWork(PluginCall call, Runnable work) {
+        try {
+            executor.execute(work);
+        } catch (RejectedExecutionException closing) {
+            if (!destroyed) throw closing;
+            if (call != null) call.resolve(buildStatus());
+        }
     }
 
     // Only automatic downloads verified for the current candidate can open the installer here.
@@ -367,7 +415,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             emitStatus();
             return;
         }
-        executor.execute(() -> {
+        queueUpdateWork(null, () -> {
             try {
                 verifyApk(file, current);
                 getActivity().runOnUiThread(() -> {
@@ -951,9 +999,14 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         Activity activity = getActivity();
         if (destroyed || activity == null || file == null || expected == null) return;
         activity.runOnUiThread(() -> {
-            if (destroyed || !activityResumed || candidate != expected || verifiedFile != file
+            if (destroyed || candidate != expected || verifiedFile != file
                 || !file.isFile() || awaitingInstallPermission || "installing".equals(state)
                 || (automatic && (!automaticEnabled || alreadyPrompted(expected)))) return;
+            if (!activityResumed) {
+                if (!automatic) pendingManualCandidate = expected;
+                return;
+            }
+            pendingAutomaticTag = "";
             if (!canInstallPackages()) {
                 setState("permission-required", 100, "");
                 emitStatus();

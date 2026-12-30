@@ -148,10 +148,22 @@ it('prompts for install permission when restored update state arrives after star
     });
     await module.initCarAppUpdater();
     notify(ready);
-    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
     await vi.advanceTimersByTimeAsync(15_000);
     expect(module.carAppUpdater.getSnapshot().state).toBe('permission-required');
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
+});
+
+it('honors the remaining native check interval on restart', async () => {
+    const checkNow = vi.fn()
+        .mockResolvedValueOnce({ state: 'idle', skipped: true, retryAfterMs: 25_000 })
+        .mockResolvedValue({ state: 'up-to-date' });
+    const module = await loadUpdater({ getStatus: vi.fn().mockResolvedValue({ state: 'idle' }), checkNow });
+    await module.initCarAppUpdater();
+    await vi.advanceTimersByTimeAsync(39_999);
+    expect(checkNow).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(checkNow).toHaveBeenCalledTimes(2);
 });
 
 it('supports manual check, prompt reopening, and explicit download and install', async () => {

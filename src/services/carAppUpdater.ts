@@ -23,6 +23,7 @@ export type CarUpdateStatus = {
     notes: string;
     skipped?: boolean;
     alreadyPrompted?: boolean;
+    retryAfterMs?: number;
 };
 
 export type CarUpdateSnapshot = {
@@ -100,6 +101,7 @@ let snapshot: CarUpdateSnapshot = {
 const listeners = new Set<() => void>();
 let initialized = false;
 let autoEnabled = true;
+let nextAutoCheckDelay = AUTO_CHECK_INTERVAL_MS;
 let downloadInFlight: { automatic: boolean; result: Promise<CarUpdateSnapshot> } | null = null;
 
 const isPromptableState = (state: CarUpdateState): boolean => (
@@ -141,7 +143,8 @@ const runDownload = (automatic: boolean): Promise<CarUpdateSnapshot> => {
         if (automatic || !downloadInFlight.automatic) return downloadInFlight.result;
         return downloadInFlight.result.then(status => {
             if (status.state === 'ready' || status.state === 'permission-required') return openInstaller();
-            if (status.state === 'available') return runDownload(false);
+            if (status.state === 'available'
+                || (status.state === 'error' && status.errorCode.startsWith('download_'))) return runDownload(false);
             return status;
         });
     }
@@ -173,6 +176,9 @@ const runCheck = async (manual: boolean): Promise<CarUpdateSnapshot> => {
             manual,
             intervalMs: manual ? 0 : AUTO_CHECK_INTERVAL_MS,
         });
+        if (!manual && result.skipped && typeof result.retryAfterMs === 'number' && Number.isFinite(result.retryAfterMs)) {
+            nextAutoCheckDelay = Math.max(1_000, Math.min(AUTO_CHECK_INTERVAL_MS, result.retryAfterMs));
+        }
         const nextState = UPDATE_STATES.has(result.state as CarUpdateState)
             ? (result.state as CarUpdateState)
             : snapshot.state;
@@ -202,7 +208,8 @@ const syncAutoEnabled = async (enabled: boolean): Promise<void> => {
 
 const scheduleAutoCheck = (delay: number): void => {
     window.setTimeout(() => {
-        void runCheck(false).finally(() => scheduleAutoCheck(AUTO_CHECK_INTERVAL_MS));
+        nextAutoCheckDelay = AUTO_CHECK_INTERVAL_MS;
+        void runCheck(false).finally(() => scheduleAutoCheck(nextAutoCheckDelay));
     }, delay);
 };
 
@@ -219,7 +226,9 @@ export const initCarAppUpdater = async (enabled = true): Promise<void> => {
     await syncAutoEnabled(enabled);
     try {
         if (plugin.addListener) await plugin.addListener('updateState', status => {
-            emit(status, status.state === 'permission-required' ? true : undefined);
+            const shouldPrompt = status.state === 'permission-required'
+                || (status.state === 'ready' && !status.alreadyPrompted);
+            emit(status, shouldPrompt ? true : undefined);
         });
     } catch {
         // Polling below still keeps the UI in sync if event subscription fails.
