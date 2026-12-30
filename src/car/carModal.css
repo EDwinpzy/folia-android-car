@@ -517,6 +517,50 @@
     line-height: 1.6;
 }
 
+.tv-app.is-car .tv-login-panel .tv-login-method-grid {
+    grid-gap: 14px;
+}
+
+/* D-pad focus inside login modal must not be masked by higher-specificity active/primary backgrounds. */
+.tv-app.is-car:not(.is-touch-input) .tv-login-panel .tv-provider-option:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-login-panel .tv-provider-option.is-active:focus {
+    outline: none !important;
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    color: var(--car-modal-ink) !important;
+    box-shadow: 0 0 0 2px var(--car-modal-accent) !important;
+}
+
+.tv-app.is-car:not(.is-touch-input) .tv-login-panel .tv-account-intro-actions button:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-login-panel .tv-account-pending-actions button:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-login-panel .tv-login-actions button:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-login-panel .tv-login-method-grid button:focus {
+    outline: none !important;
+    background: var(--car-modal-surface-elevated) !important;
+    color: var(--car-modal-ink) !important;
+    border-color: var(--car-modal-accent) !important;
+    box-shadow: 0 0 0 2px var(--car-modal-accent), 0 0 18px var(--car-modal-accent-soft) !important;
+}
+
+/* Chromium 83 WebView fallback: flex `gap` is ignored when `html.legacy-flex-gap` is set. */
+html.legacy-flex-gap .tv-app.is-car .car-intro-profile > * + * {
+    margin-left: 16px;
+}
+
+html.legacy-flex-gap .tv-app.is-car .car-intro-heading > * + * {
+    margin-top: 6px;
+}
+
+html.legacy-flex-gap .tv-app.is-car .car-intro-state::before {
+    margin-right: 6px;
+}
+
+html.legacy-flex-gap .tv-app.is-car .tv-login-panel .tv-account-intro-actions > * + *,
+html.legacy-flex-gap .tv-app.is-car .tv-login-panel .tv-account-pending-actions > * + *,
+html.legacy-flex-gap .tv-app.is-car .tv-login-panel .tv-login-actions > * + * {
+    margin-left: 10px;
+}
+
 /* ==========================================================================
  * 3. PLAYER THEME & LIGHTING MODAL (CarPlayerThemeOverlay)
  * ========================================================================== */

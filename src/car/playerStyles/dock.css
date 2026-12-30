@@ -139,8 +139,8 @@
 }
 
 .tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
-    max-width: calc(100% - clamp(44px, 5.4cqw, 88px) - 12px) !important;
-    margin-left: clamp(44px, 5.4cqw, 88px) !important;
+    max-width: calc(45% - 3vw) !important;
+    margin-left: clamp(24px, 3.2vw, 48px) !important;
     gap: 12px;
 }
 

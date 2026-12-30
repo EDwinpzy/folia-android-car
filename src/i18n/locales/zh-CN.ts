@@ -428,6 +428,8 @@ export default {
       "statusWaiting": "等待扫码",
       "statusConfirming": "确认登录中",
       "statusError": "连接异常",
+      "statusActionNeeded": "需重新操作",
+      "statusBrowser": "浏览器确认",
       "notConnectedDesc": "使用对应平台的手机 App 扫码登录，即可同步你的收藏歌单、每日推荐和会员曲库。",
       "connectedDesc": "当前账号已连接，播放该平台歌曲和查看个人歌单时会自动使用此登录状态。",
       "switchAction": "切换",

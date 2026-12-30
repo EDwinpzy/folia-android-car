@@ -428,6 +428,8 @@ export default {
       "statusWaiting": "Waiting for scan",
       "statusConfirming": "Confirming login",
       "statusError": "Connection issue",
+      "statusActionNeeded": "Action needed",
+      "statusBrowser": "Browser sign-in",
       "notConnectedDesc": "Scan with the provider's mobile app to sync your playlists, daily picks, and premium library.",
       "connectedDesc": "This account is connected and will be used for songs and playlists from this service.",
       "switchAction": "Switch",

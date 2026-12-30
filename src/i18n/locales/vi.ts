@@ -428,6 +428,8 @@ export default {
       "statusWaiting": "Đang chờ quét",
       "statusConfirming": "Đang xác nhận",
       "statusError": "Lỗi kết nối",
+      "statusActionNeeded": "Cần thao tác lại",
+      "statusBrowser": "Đăng nhập trình duyệt",
       "notConnectedDesc": "Quét bằng ứng dụng di động của dịch vụ để đồng bộ danh sách phát, nhạc đề xuất mỗi ngày và kho nhạc VIP.",
       "connectedDesc": "Tài khoản này đã kết nối và sẽ được dùng để phát nhạc cùng xem danh sách phát của dịch vụ này.",
       "switchAction": "Chuyển",

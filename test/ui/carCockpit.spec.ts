@@ -312,7 +312,7 @@ test('recent songs open the full player and return to the library', async ({ pag
                 artistTop: artistRect.top,
             };
         });
-        expect(headerLayout.songLeft).toBeGreaterThanOrEqual(40);
+        expect(headerLayout.songLeft).toBeGreaterThanOrEqual(20);
         expect(headerLayout.hasCover).toBe(true);
         expect(headerLayout.titleLeft).toBeGreaterThan(headerLayout.coverRight);
         expect(Math.abs(headerLayout.artistLeft - headerLayout.titleLeft)).toBeLessThanOrEqual(2);

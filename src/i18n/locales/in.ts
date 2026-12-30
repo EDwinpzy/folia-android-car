@@ -30,6 +30,16 @@ export default {
         "sparks": "Air mancur partikel"
       }
     },
+    "account": {
+      "subtitle": "Hubungkan akun musik untuk menyinkronkan playlist dan keanggotaan",
+      "statusWaiting": "Menunggu pindaian",
+      "statusConfirming": "Mengonfirmasi masuk",
+      "statusError": "Masalah koneksi",
+      "statusActionNeeded": "Perlu tindakan",
+      "statusBrowser": "Masuk via browser",
+      "notConnectedDesc": "Pindai dengan aplikasi seluler layanan ini untuk menyinkronkan playlist, rekomendasi harian, dan koleksi premium.",
+      "connectedDesc": "Akun ini sudah terhubung dan akan digunakan untuk lagu serta playlist dari layanan ini."
+    },
     "car": {
       "brand": "Folia",
       "drivingMode": "Mode berkendara",

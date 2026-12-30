@@ -301,9 +301,13 @@ export const TvLoginOverlay = ({
                                         <span className="car-login-status-badge">
                                             {backendFailure
                                                 ? t('tv.account.statusError')
-                                                : session.phase === 'scanned' || session.phase === 'confirmed'
-                                                    ? t('tv.account.statusConfirming')
-                                                    : t('tv.account.statusWaiting')}
+                                                : session.failure || session.phase === 'expired' || session.phase === 'error'
+                                                    ? t('tv.account.statusActionNeeded')
+                                                    : session.phase === 'scanned' || session.phase === 'confirmed'
+                                                        ? t('tv.account.statusConfirming')
+                                                        : session.inBrowser || session.phase === 'ready'
+                                                            ? t('tv.account.statusBrowser')
+                                                            : t('tv.account.statusWaiting')}
                                         </span>
                                     )}
                                     <strong>
