@@ -130,10 +130,12 @@ const menuProps = (section: ComponentProps<typeof CarHome>['view']['section']) =
     onOpenAccount: vi.fn(),
     onOpenEffects: vi.fn(),
     onOpenCollection: vi.fn(),
+    onPlayPersonalFm: vi.fn(),
     onPlayTracks: vi.fn(),
     online: {
         cancelRadioPlayback: vi.fn(),
         canUseRadio: true, radioStatus: 'ready', radioCards: [{ id: DAILY_RECOMMENDATIONS_CARD_ID, name: 'Daily' }],
+        playPersonalFm: vi.fn().mockResolvedValue({ songs: [{ id: 11 }], launch: { mode: 'DEFAULT', scene: null, station: 'guess-you-like' } }),
         playDailyRecommendations: vi.fn().mockResolvedValue([{ id: 12 }]),
     },
 }) as unknown as ComponentProps<typeof CarHome>;
@@ -144,22 +146,25 @@ const click = (key: string) => {
     act(() => button.click());
 };
 
-it('keeps search separate and orders the five car sections', () => {
+it('keeps search above settings and orders the car rail sections', async () => {
     const props = menuProps('liked');
     act(() => root.render(createElement(CarHome, props)));
     expect(container.querySelectorAll('.car-rail button')).toHaveLength(6);
     expect(container.querySelector('[data-tv-focus-key="car-section-explore"]')).toBeNull();
-    for (const section of ['local', 'playlists', 'radio', 'settings']) {
+    for (const section of ['local', 'playlists', 'settings']) {
         click(`car-section-${section}`);
         expect(props.onViewChange).toHaveBeenCalledWith({ section, limit: CAR_HOME_ROW_SIZE });
     }
+    await act(async () => click('car-section-radio'));
+    expect(props.online.playPersonalFm).toHaveBeenCalledOnce();
+    expect(props.onPlayPersonalFm).toHaveBeenCalledOnce();
     click('car-play');
     expect(props.online.cancelRadioPlayback).toHaveBeenCalledOnce();
     click('home-search');
     expect(props.onOpenSearch).toHaveBeenCalledOnce();
     expect(container.querySelector('[data-tv-focus-key="car-open-queue"]')).toBeNull();
     expect(Array.from(container.querySelectorAll('.car-rail button'), item => item.getAttribute('data-tv-focus-key')))
-        .toEqual(['home-search', 'car-section-radio', 'car-section-liked', 'car-section-playlists', 'car-section-local', 'car-section-settings']);
+        .toEqual(['car-section-radio', 'car-section-liked', 'car-section-playlists', 'car-section-local', 'home-search', 'car-section-settings']);
     expect(container.querySelector('[data-tv-focus-group="car-transport"]')?.getAttribute('data-tv-focus-axis')).toBe('horizontal');
 });
 
