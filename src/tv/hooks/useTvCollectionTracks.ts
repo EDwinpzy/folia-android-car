@@ -1,9 +1,14 @@
 // src/tv/hooks/useTvCollectionTracks.ts
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    applyCloudEmbeddedCover,
+    hydrateCloudSongsInBackground,
+} from '../../services/onlineMusic/cloudEmbeddedMetadata';
 import { omni } from '../../services/onlineMusic/omni';
 import type { SongResult } from '../../types';
 import type { ProviderCollection } from '../../types/onlineMusic';
+import { getPlaybackSongKey } from '../../utils/appPlaybackGuards';
 
 const TV_COLLECTION_TRACK_LIMIT = 120;
 
@@ -34,6 +39,7 @@ export const useTvCollectionTracks = (collection: ProviderCollection, paginate =
 
     useEffect(() => {
         const requestId = ++requestRef.current;
+        const cloudProbeController = new AbortController();
         setNextOffset(null);
         setLoadingMore(false);
         setMoreError(false);
@@ -48,6 +54,25 @@ export const useTvCollectionTracks = (collection: ProviderCollection, paginate =
                 if (requestRef.current !== requestId) return;
                 setTracks(page.items);
                 if (paginate && page.hasMore && page.nextOffset > 0) setNextOffset(page.nextOffset);
+                if (collection.type === 'cloud' && page.items.length > 0) {
+                    void hydrateCloudSongsInBackground(
+                        page.items,
+                        async song => {
+                            const source = await omni.getAudioSource(song, 'standard');
+                            return source?.url || null;
+                        },
+                        (hydratedSong, metadata) => {
+                            if (requestRef.current !== requestId) return;
+                            const targetKey = getPlaybackSongKey(hydratedSong);
+                            setTracks(current => current.map(item => (
+                                getPlaybackSongKey(item) === targetKey
+                                    ? applyCloudEmbeddedCover(item, metadata)
+                                    : item
+                            )));
+                        },
+                        cloudProbeController.signal,
+                    );
+                }
             })
             .catch(loadError => {
                 if (requestRef.current !== requestId) return;
@@ -58,7 +83,10 @@ export const useTvCollectionTracks = (collection: ProviderCollection, paginate =
             .finally(() => {
                 if (requestRef.current === requestId) setIsLoading(false);
             });
-        return () => { requestRef.current += 1; };
+        return () => {
+            requestRef.current += 1;
+            cloudProbeController.abort();
+        };
     }, [collection, paginate, revision]);
 
     // Browsing reads one more page. Play all finishes the queue without rendering thousands of rows.

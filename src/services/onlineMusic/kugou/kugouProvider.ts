@@ -28,6 +28,12 @@ import {
     normalizeSongTitleForLyricSearch,
 } from '../../../utils/lyrics/searchQuery';
 import { removeProviderSessionValue, readProviderSessionValue } from '../providerStorage';
+import {
+    getCachedCloudEmbeddedMetadata,
+    hydrateCloudSongsFromCache,
+    isCloudVariantSong,
+    probeCloudEmbeddedMetadata,
+} from '../cloudEmbeddedMetadata';
 import i18n from '../../../i18n/config';
 import {
     getKugouTransportAvailability,
@@ -1004,9 +1010,41 @@ const getKugouLyricCandidate = async (song: SongResult): Promise<any | null> => 
 };
 
 // Fetches the server-decoded KRC payload exposed by the current KuGou provider API.
+const resolveCloudEmbeddedLyrics = async (song: SongResult) => {
+    if (!isCloudVariantSong(song)) return null;
+    try {
+        let embedded = await getCachedCloudEmbeddedMetadata(song);
+        if (!embedded) {
+            const source = await kugouProvider.playback?.getAudioSource(song, 'standard');
+            if (source?.url) {
+                embedded = await probeCloudEmbeddedMetadata(song, source.url);
+            }
+        }
+        const rawLyrics = embedded?.lyricsText;
+        if (!rawLyrics) return null;
+        const parsed = parseLyricsByFormat('lrc', rawLyrics, '');
+        if (!hasRenderableLyrics(parsed)) return null;
+        return {
+            lyrics: parsed,
+            mainText: rawLyrics,
+            wordByWordText: null,
+            isPureMusic: false,
+            chorusRanges: [] as ChorusRange[],
+        };
+    } catch (error) {
+        console.warn('[KuGouProvider] lyrics:cloud-embedded-failed', {
+            songId: song.id,
+            ...errorFields(error),
+        });
+        return null;
+    }
+};
+
 const getKugouLyrics = async (song: SongResult) => {
     const candidate = await getKugouLyricCandidate(song);
     if (!candidate?.id || !candidate?.accesskey) {
+        const embedded = await resolveCloudEmbeddedLyrics(song);
+        if (embedded) return embedded;
         return { lyrics: null, isPureMusic: false, chorusRanges: [] };
     }
 
@@ -1024,6 +1062,8 @@ const getKugouLyrics = async (song: SongResult) => {
     }
     const parsed = lyricText ? parseLyricsByFormat('krc', lyricText, '') : null;
     if (!hasRenderableLyrics(parsed)) {
+        const embedded = await resolveCloudEmbeddedLyrics(song);
+        if (embedded) return embedded;
         return { lyrics: null, mainText: lyricText || null, wordByWordText: lyricText || null, isPureMusic: false, chorusRanges: [] };
     }
     parsed.isWordByWord = true;
@@ -1996,7 +2036,8 @@ export const kugouProvider: OnlineMusicProvider = {
                 const song = normalizeKugouSong(item);
                 return { ...song, sourceRef: { ...song.sourceRef, variant: 'cloud' } };
             });
-            return pageOf(items, response, requestLimit, offset);
+            const hydratedItems = await hydrateCloudSongsFromCache(items);
+            return pageOf(hydratedItems, response, requestLimit, offset);
         },
         async getPlaylistDetail(id, existingCollection) {
             if (existingCollection && isKugouVirtualRecommendation(existingCollection)) return existingCollection;

@@ -6,6 +6,11 @@ import { editUpcomingCarQueue, type CarQueueEdit } from '../../car/carQueueEdit'
 import { matchCarQueue, readCarPosition, saveCarPosition, trackCarPosition } from '../../car/carPlaybackPosition';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getFromCache, getLocalSong, saveToCache } from '../../services/db';
+import {
+    applyCloudEmbeddedCover,
+    isCloudVariantSong,
+    probeCloudEmbeddedMetadata,
+} from '../../services/onlineMusic/cloudEmbeddedMetadata';
 import { omni } from '../../services/onlineMusic/omni';
 import { retireBlobUrl } from '../../services/playbackBlobUrls';
 import { resolvePrefetchAudioUrl, type PrefetchedAudioUrl } from '../../services/prefetchAudioUrl';
@@ -381,6 +386,21 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                 const position = isCar ? currentTime.get() : 0;
                 if (carNative) loadSource(resolved.audioSrc, autoPlay, position, carNative);
                 else loadSource(resolved.audioSrc, autoPlay, position);
+
+                if (isCloudVariantSong(resolved.song) && !resolved.song.album?.coverUrl) {
+                    const targetKey = getPlaybackSongKey(resolved.song);
+                    void probeCloudEmbeddedMetadata(resolved.song, resolved.audioSrc).then(embedded => {
+                        if (!embedded?.coverDataUrl || !isCurrent()) return;
+                        const updatedSong = applyCloudEmbeddedCover(tvSongRef.current ?? resolved.song, embedded);
+                        tvSongRef.current = updatedSong;
+                        setTvSong(updatedSong);
+                        setQueue(current => current.map(item => (
+                            getPlaybackSongKey(item) === targetKey
+                                ? applyCloudEmbeddedCover(item, embedded)
+                                : item
+                        )));
+                    });
+                }
 
                 await loadTvSongLyrics({
                     song: resolved.song,
