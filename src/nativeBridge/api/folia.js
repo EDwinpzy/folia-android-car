@@ -78,6 +78,7 @@ import {
   handleKGPlaylistTracks,
   handleKGSearch,
   handleKGSongUrl,
+  handleKGSongUrlNew,
   handleKGUserPlaylists,
   searchKGLyricCandidates,
   downloadKGLyricByCandidate,
@@ -1201,6 +1202,15 @@ async function handleFoliaKugouRequest(input, url) {
       },
     };
   }
+  if (operation === 'song_url_new') {
+    return await handleKGSongUrlNew(
+      firstValue(params.hash, params.id),
+      params.album_id,
+      params.album_audio_id,
+      cookie,
+      { freePart: Boolean(params.free_part) },
+    );
+  }
   if (operation === 'song_url' || operation === 'user_cloud_url') {
     const result = await handleKGSongUrl(
       firstValue(params.hash, params.id),
@@ -1212,6 +1222,7 @@ async function handleFoliaKugouRequest(input, url) {
         hash320: params.hash320 || params.hash_320,
         hashSq: params.hashSq || params.hash_sq || params.sqhash,
       },
+      { ppageId: params.ppage_id },
     );
     return {
       status: 1,

@@ -33,6 +33,7 @@ import {
     getKugouTransportAvailability,
     hasAndroidNativeSessionStorage,
     hasKugouAuthenticatedSearchSession,
+    hasKugouVipSession,
     requestKugouAnonymousSearch,
     requestKugou,
     requestKugouLegacyPlayInfo,
@@ -868,6 +869,70 @@ const QUALITY_FALLBACKS: Record<AudioQualityPreference, AudioQualityPreference[]
 
 const qualityFallbacks = (quality: AudioQualityPreference): AudioQualityPreference[] => QUALITY_FALLBACKS[quality];
 
+const kugouQualityRank: Record<AudioQualityPreference, number> = {
+    standard: 0,
+    high: 1,
+    ultra: 1,
+    lossless: 2,
+    hires: 3,
+};
+const KUGOU_INDEXED_QUALITIES: readonly AudioQualityPreference[] = ['standard', 'high', 'lossless', 'hires'];
+const KUGOU_ENCRYPTED_AUDIO_EXT = /\.(?:kgm|kgma|vpr|mflac|mgg|qmc\w*)(?:$|\?)/i;
+
+const isKugouEncryptedAudioUrl = (url: string): boolean => KUGOU_ENCRYPTED_AUDIO_EXT.test(url);
+
+// The response says what was actually returned, which can be lower than what was asked for.
+const actualKugouQuality = (payload: unknown, requested: AudioQualityPreference): AudioQualityPreference => {
+    const explicit = String(valueOf(payload, 'quality') ?? '').toLowerCase();
+    const mapped: Partial<Record<string, AudioQualityPreference>> = {
+        '128': 'standard',
+        '320': 'high',
+        flac: 'lossless',
+        high: 'hires',
+    };
+    const known = mapped[explicit];
+    if (known) return known;
+    const size = toFiniteNumber(valueOf(payload, 'fileSize', 'file_size'));
+    const duration = toFiniteNumber(valueOf(payload, 'timeLength', 'time_length'));
+    let bitrate = size && duration && duration < 86400 ? size * 8 / duration : undefined;
+    if (!bitrate) {
+        bitrate = toFiniteNumber(valueOf(payload, 'bitRate', 'bit_rate'));
+        if (bitrate !== undefined && bitrate > 0 && bitrate < 1000) bitrate *= 1000;
+    }
+    if (!bitrate || bitrate <= 0) return requested;
+    const kbps = bitrate / 1000;
+    const ext = String(valueOf(payload, 'extName', 'extname') ?? '').toLowerCase();
+    if (['ogg', 'mp3', 'aac', 'm4a', 'wma'].includes(ext)) return kbps <= 200 ? 'standard' : 'high';
+    if (kbps <= 200) return 'standard';
+    if (kbps <= 500) return 'high';
+    return kbps > 1500 ? 'hires' : 'lossless';
+};
+
+const replayGainOf = (payload: unknown): { trackGain?: number; trackPeak?: number } | undefined => {
+    const trackGain = toFiniteNumber(valueOf(payload, 'volume'));
+    const trackPeak = decibelsToLinearPeak(valueOf(payload, 'volume_peak'));
+    return trackGain === undefined && trackPeak === undefined
+        ? undefined
+        : {
+            ...(trackGain === undefined ? {} : { trackGain }),
+            ...(trackPeak === undefined ? {} : { trackPeak }),
+        };
+};
+
+const isKugouPreview = (payload: unknown): boolean => {
+    const failProcess = valueOf(payload, 'fail_process');
+    if (Array.isArray(failProcess) ? failProcess.length > 0 : Boolean(failProcess)) return true;
+    const size = toFiniteNumber(valueOf(payload, 'fileSize', 'file_size'));
+    return size !== undefined && size > 0 && size < 200 * 1024;
+};
+
+const isKugouTrial = (payload: unknown): boolean => {
+    const failProcess = valueOf(payload, 'fail_process');
+    if (Array.isArray(failProcess) ? failProcess.includes('buy') : failProcess === 'buy') return true;
+    const size = toFiniteNumber(valueOf(payload, 'fileSize', 'file_size'));
+    return size !== undefined && size > 0 && size < 200 * 1024;
+};
+
 const getId = (value: MediaId | ProviderCollection | SongResult) => typeof value === 'object' ? value.id : value;
 
 const getKugouUserId = (): string => String(readProviderSessionValue('kugou', 'userid') || '');
@@ -1374,6 +1439,64 @@ export const kugouProvider: OnlineMusicProvider = {
             // A request that ran out of time stops the remaining /song/url qualities and variants: they would wait
             // as long. The legacy endpoint is still asked once.
             let songUrlChainStopped = false;
+            type ResolvedKugouSource = {
+                url: string;
+                fetchedAt: number;
+                quality: AudioQualityPreference;
+                preview?: boolean;
+                replayGain?: { trackGain?: number; trackPeak?: number };
+            };
+            let bestSource: ResolvedKugouSource | undefined;
+            let previewSource: ResolvedKugouSource | undefined;
+
+            // The privileged endpoint (/song/url/new) returns quality-indexed URLs for VIP / concept-VIP sessions.
+            if (sourceRef?.variant !== 'cloud' && hasKugouVipSession()) {
+                try {
+                    const response = await requestKugou('song_url_new', {
+                        hash: hash.toLowerCase(),
+                        quality: qualityValue(quality),
+                        album_id: albumId,
+                        album_audio_id: albumAudioId,
+                    });
+                    const data: unknown = dataOf(response);
+                    const payload: unknown = Array.isArray(data) ? data[0] : data;
+                    const privilege: unknown = valueOf(payload, 'priv_status');
+                    const entitled = (toFiniteNumber(privilege) ?? 0) > 0;
+                    const urls: unknown = valueOf(payload, 'url', 'play_url');
+                    const urlList: unknown[] = Array.isArray(urls) ? urls : [urls];
+                    const desiredIndex = Math.min(kugouQualityRank[quality], KUGOU_INDEXED_QUALITIES.length - 1);
+                    const indexed = urlList.length > 1;
+                    let index = desiredIndex;
+                    if (indexed) {
+                        while (index > 0) {
+                            const candidate = audioUrlOf(urlList[index]);
+                            if (candidate && !isKugouEncryptedAudioUrl(candidate)) break;
+                            index -= 1;
+                        }
+                    }
+                    const url = audioUrlOf(urlList[index]);
+                    if (url && !isKugouEncryptedAudioUrl(url) && entitled && !isKugouPreview(payload)) {
+                        const actual = indexed ? KUGOU_INDEXED_QUALITIES[index] : actualKugouQuality(payload, quality);
+                        const replayGain = replayGainOf(payload);
+                        bestSource = {
+                            url,
+                            fetchedAt: Date.now(),
+                            quality: actual,
+                            ...(replayGain ? { replayGain } : {}),
+                        };
+                        if (kugouQualityRank[actual] >= kugouQualityRank[quality]) {
+                            console.info('[KuGouProvider] playback:url-resolved-vip', {
+                                hash,
+                                requestedQuality: quality,
+                                resolvedQuality: actual,
+                            });
+                            return bestSource;
+                        }
+                    }
+                } catch (error) {
+                    console.warn('[KuGouProvider] playback:vip-failed', errorFields(error));
+                }
+            }
 
             // Tries the preferred KuGou quality first and degrades until a playable URL is returned.
             for (const candidateQuality of qualities) {
@@ -1424,27 +1547,40 @@ export const kugouProvider: OnlineMusicProvider = {
                             });
                         }
                         if (url) {
-                            const trackGain = toFiniteNumber(valueOf(payload, 'volume'));
-                            const trackPeak = decibelsToLinearPeak(valueOf(payload, 'volume_peak'));
-                            const replayGain = trackGain === undefined && trackPeak === undefined
-                                ? undefined
-                                : {
-                                    ...(trackGain === undefined ? {} : { trackGain }),
-                                    ...(trackPeak === undefined ? {} : { trackPeak }),
+                            const replayGain = replayGainOf(payload);
+                            if (!isKugouEncryptedAudioUrl(url) && isKugouTrial(payload)) {
+                                if (candidateQuality === 'standard' && !previewSource) {
+                                    previewSource = {
+                                        url,
+                                        fetchedAt: Date.now(),
+                                        quality: 'standard',
+                                        preview: true,
+                                        ...(replayGain ? { replayGain } : {}),
+                                    };
+                                }
+                                continue;
+                            }
+                            if (!isKugouEncryptedAudioUrl(url)) {
+                                const actualQuality = actualKugouQuality(payload, candidateQuality);
+                                const result: ResolvedKugouSource = {
+                                    url,
+                                    fetchedAt: Date.now(),
+                                    quality: actualQuality,
+                                    ...(replayGain ? { replayGain } : {}),
                                 };
-                            console.info('[KuGouProvider] playback:url-resolved', {
-                                hash,
-                                requestedQuality: quality,
-                                resolvedQuality: candidateQuality,
-                                requestVariant: requestVariant.name,
-                            });
-                            return {
-                                // Preserve the upstream candidate here; the shared playback transport normalizes its scheme.
-                                url,
-                                fetchedAt: Date.now(),
-                                quality: candidateQuality,
-                                ...(replayGain ? { replayGain } : {}),
-                            };
+                                if (!bestSource || kugouQualityRank[actualQuality] > kugouQualityRank[bestSource.quality]) {
+                                    bestSource = result;
+                                }
+                                if (kugouQualityRank[actualQuality] < kugouQualityRank[candidateQuality]) continue;
+                                if (kugouQualityRank[bestSource.quality] > kugouQualityRank[actualQuality]) return bestSource;
+                                console.info('[KuGouProvider] playback:url-resolved', {
+                                    hash,
+                                    requestedQuality: quality,
+                                    resolvedQuality: actualQuality,
+                                    requestVariant: requestVariant.name,
+                                });
+                                return result;
+                            }
                         }
                         noUrlSeen = {
                             status: valueOf(data, 'status') ?? valueOf(response, 'status'),
@@ -1472,12 +1608,44 @@ export const kugouProvider: OnlineMusicProvider = {
                         // address): every other request would be answered the same, the legacy one too.
                         const said = describeKugouFailure('audio', error);
                         if (said?.case === 'local-service-stopped' || said?.case === 'not-configured'
-                            || said?.httpStatus === 429 || (error instanceof OnlineProviderError && error.retryAfterMs !== undefined)) throw error;
+                            || said?.httpStatus === 429 || (error instanceof OnlineProviderError && error.retryAfterMs !== undefined)) {
+                            if (bestSource) return bestSource;
+                            throw error;
+                        }
                         if (isKugouTimeout(error)) {
                             songUrlChainStopped = true;
                             break;
                         }
                     }
+                }
+            }
+
+            if (bestSource) return bestSource;
+
+            // The collection page context (`ppage_id: '356753938'`) unlocks songs saved on lite accounts.
+            if (sourceRef?.variant !== 'cloud' && !songUrlChainStopped) {
+                try {
+                    const response = await requestKugou('song_url', {
+                        hash,
+                        quality: '128',
+                        album_id: albumId,
+                        album_audio_id: albumAudioId,
+                        ppage_id: '356753938',
+                    });
+                    const data: unknown = dataOf(response);
+                    const payload: unknown = Array.isArray(data) ? data[0] : data;
+                    const url = audioUrlOf(valueOf(payload, 'play_url', 'playUrl', 'url'));
+                    if (url && !isKugouEncryptedAudioUrl(url) && !isKugouTrial(payload)) {
+                        const replayGain = replayGainOf(payload);
+                        return {
+                            url,
+                            fetchedAt: Date.now(),
+                            quality: 'standard',
+                            ...(replayGain ? { replayGain } : {}),
+                        };
+                    }
+                } catch (error) {
+                    firstFailure ??= error;
                 }
             }
 
@@ -1532,6 +1700,8 @@ export const kugouProvider: OnlineMusicProvider = {
                     }
                 }
             }
+
+            if (previewSource) return previewSource;
 
             if (bridgeRefusalSeen) {
                 console.warn('[KuGouProvider] playback:refused', {

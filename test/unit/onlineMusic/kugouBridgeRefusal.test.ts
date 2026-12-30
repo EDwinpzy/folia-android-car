@@ -49,7 +49,7 @@ describe('kugou built-in bridge refusal', () => {
 
         const thrown = await kugouProvider.playback!.getAudioSource(song(), 'high').catch((e: unknown) => e);
 
-        expect(requestMock).toHaveBeenCalledTimes(4);
+        expect(requestMock).toHaveBeenCalledTimes(5);
         expect(requestMock.mock.calls[1][1]).toMatchObject({ album_id: '', album_audio_id: '' });
         expect(legacyMock).toHaveBeenCalledTimes(1);
 
@@ -87,8 +87,8 @@ describe('kugou built-in bridge refusal', () => {
 
         const thrown = await kugouProvider.playback!.getAudioSource(song(), 'high').catch((e: unknown) => e);
 
-        // high (metadata + hash-only) and standard (metadata + hash-only) are all given a chance
-        expect(requestMock).toHaveBeenCalledTimes(4);
+        // high (metadata + hash-only), standard (metadata + hash-only) and collection context are all given a chance
+        expect(requestMock).toHaveBeenCalledTimes(5);
         expect(legacyMock).not.toHaveBeenCalled();
         const shown = onlineFailureOf({ operation: 'audio', providerId: 'kugou' }, { error: thrown });
         expect(shown.case).toBe('subscription-required');

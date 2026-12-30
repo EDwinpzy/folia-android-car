@@ -1769,7 +1769,7 @@ function buildKGLiteTrackerKey(hash, mid, userId) {
  * session. It mirrors the successful 20489/clientver variant as a single first request instead
  * of walking the older 11430 probes before it.
  */
-async function fetchKGAndroidFastSongUrl(hash, albumId, albumAudioId, cookieHeader, loginVipType, quality) {
+async function fetchKGAndroidFastSongUrl(hash, albumId, albumAudioId, cookieHeader, loginVipType, quality, ppageId) {
   hash = String(hash || '').trim().toLowerCase();
   if (!hash) return '';
   cookieHeader = await enrichKGCookieHeader(cookieHeader, { preferAppToken: true });
@@ -1794,7 +1794,7 @@ async function fetchKGAndroidFastSongUrl(hash, albumId, albumAudioId, cookieHead
     cmd: 26,
     pidversion: 3001,
     IsFreePart: 0,
-    ppage_id: KG_SONG_PPID,
+    ppage_id: String(ppageId || '').trim() || KG_SONG_PPID,
     cdnBackup: 1,
     module: '',
     clientver: KG_TRACKER_CLIENTVER,
@@ -1851,7 +1851,7 @@ async function fetchKGAndroidFastSongUrl(hash, albumId, albumAudioId, cookieHead
   }
 }
 
-async function fetchKGTrackerV5Url(hash, albumId, albumAudioId, cookieHeader, loginVipType, quality) {
+async function fetchKGTrackerV5Url(hash, albumId, albumAudioId, cookieHeader, loginVipType, quality, ppageId) {
   hash = String(hash || '').trim().toLowerCase();
   if (!hash) return { url: '', status: 0, blocked: false };
   // VIP tracker needs android appToken when available.
@@ -1886,7 +1886,7 @@ async function fetchKGTrackerV5Url(hash, albumId, albumAudioId, cookieHeader, lo
       cdnBackup: 1,
       module: '',
       page_id: KG_SONG_PAGE_ID,
-      ppage_id: KG_SONG_PPID,
+      ppage_id: String(ppageId || '').trim() || KG_SONG_PPID,
       quality: qualityCode,
       ssa_flag: 'is_fromtrack',
       version: attempt.clientver,
@@ -2344,8 +2344,9 @@ export function pickKGHashForQuality(extra, baseHash, qualityPreference) {
   return { hash: fallback, level: 'standard', label: '标准', br: 128000 };
 }
 
-function buildKGPlayUrlCacheKey(hash, albumId, albumAudioId, qualityLevel) {
-  return `${hash}|${albumId || '0'}|${albumAudioId || ''}|${qualityLevel || ''}`;
+function buildKGPlayUrlCacheKey(hash, albumId, albumAudioId, qualityLevel, ppageId) {
+  const page = String(ppageId || '').trim();
+  return `${hash}|${albumId || '0'}|${albumAudioId || ''}|${qualityLevel || ''}${page ? `|${page}` : ''}`;
 }
 
 function readKGPlayUrlCache(key) {
@@ -2952,7 +2953,7 @@ async function runKGPlayStrategy(name, run, deadlineMs = KG_PLAY_STRATEGY_DEADLI
 
 const kgPlayUrlResolutionInFlight = new Map();
 
-async function resolveKGSongPlayUrlUncached(hash, albumId, albumAudioId, cookieHeader, login, qualityCode) {
+async function resolveKGSongPlayUrlUncached(hash, albumId, albumAudioId, cookieHeader, login, qualityCode, ppageId) {
   const vipType = login && login.vipType;
   const q = Number(qualityCode) || 128;
   const cached = await loadKGVipSessionCache(kgCookieUserId(cookieHeader));
@@ -2963,7 +2964,7 @@ async function resolveKGSongPlayUrlUncached(hash, albumId, albumAudioId, cookieH
   noteLibraryStep('kugou', 'url:fast-attempt', { hasVipEntitlement });
   const fastHit = await runKGPlayStrategy(
     'lite-v5',
-    () => fetchKGAndroidFastSongUrl(hash, albumId, albumAudioId, cookieHeader, vipType, q)
+    () => fetchKGAndroidFastSongUrl(hash, albumId, albumAudioId, cookieHeader, vipType, q, ppageId)
       .then((url) => (url ? { url, source: 'android-fast-v5' } : null)),
     KG_FAST_SONG_URL_DEADLINE_MS,
   );
@@ -2984,7 +2985,7 @@ async function resolveKGSongPlayUrlUncached(hash, albumId, albumAudioId, cookieH
   // Keep the cheap v5/playInfo sources ahead of the tracker fan-out. The tracker path can
   // launch a dozen requests; doing that while audio is loading makes playback feel slow.
   const preferredTasks = [
-    () => runKGPlayStrategy('v5', () => fetchKGTrackerV5Url(hash, albumId, albumAudioId, cookieHeader, vipType, q)
+    () => runKGPlayStrategy('v5', () => fetchKGTrackerV5Url(hash, albumId, albumAudioId, cookieHeader, vipType, q, ppageId)
       .then((result) => {
         observeStrategy(result);
         return result && result.url ? { url: result.url, source: 'v5', tracker: result } : null;
@@ -3011,18 +3012,19 @@ async function resolveKGSongPlayUrlUncached(hash, albumId, albumAudioId, cookieH
   return (await raceKGPlayTasks(fallbackTasks, (result) => result)) || missResult();
 }
 
-async function resolveKGSongPlayUrl(hash, albumId, albumAudioId, cookieHeader, login, qualityCode) {
+async function resolveKGSongPlayUrl(hash, albumId, albumAudioId, cookieHeader, login, qualityCode, ppageId) {
   const cacheKey = [
     String(hash || '').trim().toLowerCase(),
     String(albumId || ''),
     String(albumAudioId || ''),
     Number(qualityCode) || 128,
+    String(ppageId || '').trim(),
     buildKGSessionCacheKey(cookieHeader),
   ].join('|');
   const existing = kgPlayUrlResolutionInFlight.get(cacheKey);
   if (existing) return existing;
 
-  const request = resolveKGSongPlayUrlUncached(hash, albumId, albumAudioId, cookieHeader, login, qualityCode);
+  const request = resolveKGSongPlayUrlUncached(hash, albumId, albumAudioId, cookieHeader, login, qualityCode, ppageId);
   kgPlayUrlResolutionInFlight.set(cacheKey, request);
   try {
     return await request;
@@ -3126,7 +3128,88 @@ function chinaCalendarDate(date = new Date()) {
     return new Date(date.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
   }
 }
-export async function handleKGSongUrl(hash, albumId, albumAudioId, quality, cookieHeader, qualityHashes) {
+/**
+ * KuGouMusicApi `/song/url/new` (`POST /v6/priv_url`)：携带 VIP 凭据取品质索引播放地址。
+ * 对照原项目 `chthollyphile/folia-major` 提交 `07e05dda`，普通 `/v5/url` 拒播的会员曲目
+ * 在该接口可返回完整的音质索引 URL 列表与 `priv_status`。
+ */
+export async function handleKGSongUrlNew(hash, albumId, albumAudioId, cookieHeader, opts) {
+  opts = opts || {};
+  hash = String(hash || '').trim().toLowerCase();
+  if (!hash) return { status: 0, error_code: 400, data: {} };
+  cookieHeader = cookieHeader || await getKGCookie();
+  await syncKGVipCacheWithCookie(cookieHeader);
+  const auth = await ensureKGAndroidAuth(cookieHeader, { requireAppToken: true });
+  cookieHeader = auth.cookieHeader || await enrichKGCookieHeader(cookieHeader, { preferAppToken: true });
+  const userId = kgCookieUserId(cookieHeader);
+  const token = kgCookieToken(cookieHeader);
+  if (!userId || !token) return { status: 0, error_code: 401, data: {} };
+  const mid = await getKGMid(cookieHeader);
+  const cached = await loadKGVipSessionCache(userId);
+  const vipToken = resolveKGEffectiveVipToken(cookieHeader, cached);
+  const vipType = Number(resolveKGTrackerVipType(cookieHeader, cached && cached.vipType)) || 0;
+  const dataMap = {
+    area_code: '1',
+    behavior: 'play',
+    qualities: ['128', '320', 'flac', 'high', 'multitrack', 'viper_atmos', 'viper_tape', 'viper_clear', 'super'],
+    resource: {
+      album_audio_id: String(albumAudioId || ''),
+      collect_list_id: '3',
+      collect_time: Date.now(),
+      hash,
+      id: 0,
+      page_id: 1,
+      type: 'audio',
+    },
+    token,
+    tracker_param: {
+      all_m: 1,
+      auth: '',
+      is_free_part: opts.freePart ? 1 : 0,
+      key: buildKGTrackerKey(hash, mid, userId, KG_ANDROID_APPID),
+      module_id: 0,
+      need_climax: 1,
+      need_xcdn: 1,
+      open_time: '',
+      pid: String(KG_SONG_PID),
+      pidversion: '3001',
+      priv_vip_type: '6',
+      viptoken: vipToken,
+    },
+    userid: String(userId),
+    vip: vipType,
+  };
+  noteLibraryStep('kugou', 'url-new:start', { hash: hash.slice(0, 8), hasVipToken: !!vipToken, vipType });
+  for (const baseUrl of ['https://tracker.kugou.com', 'http://tracker.kugou.com']) {
+    try {
+      const body = await kgPostAndroidSigned(
+        baseUrl,
+        '/v6/priv_url',
+        cookieHeader,
+        dataMap,
+        {},
+        { 'x-router': 'tracker.kugou.com' },
+        { preferAppToken: true, trace: 'kg:song-url-new' },
+      );
+      if (body && typeof body === 'object') {
+        noteLibraryStep('kugou', 'url-new:done', {
+          status: body.status,
+          errorCode: body.error_code ?? body.errcode ?? 0,
+        });
+        return body;
+      }
+    } catch (error) {
+      noteLibraryStep('kugou', 'url-new:error', {
+        host: baseUrl,
+        message: error instanceof Error ? error.message.slice(0, 120) : String(error).slice(0, 120),
+      });
+    }
+  }
+  return { status: 0, error_code: 502, data: {} };
+}
+
+export async function handleKGSongUrl(hash, albumId, albumAudioId, quality, cookieHeader, qualityHashes, opts) {
+  const ppageId = String((opts && opts.ppageId) || '').trim();
   hash = String(hash || '').trim().toLowerCase();
   albumId = String(albumId || '').trim();
   albumAudioId = String(albumAudioId || '').trim();
@@ -3206,7 +3289,7 @@ export async function handleKGSongUrl(hash, albumId, albumAudioId, quality, cook
     return { provider: 'kg', url: '', playable: false, error: 'MISSING_HASH', message: 'Missing Kugou song hash' };
   }
   const qualityCode = picked.level === 'lossless' ? 'flac' : (picked.level === 'exhigh' ? 320 : 128);
-  const cacheKey = buildKGPlayUrlCacheKey(playHash, albumId, albumAudioId, picked.level);
+  const cacheKey = buildKGPlayUrlCacheKey(playHash, albumId, albumAudioId, picked.level, ppageId);
   let login = await getKGPlayContext(cookieHeader);
   const hasVipToken = !!resolveKGEffectiveVipToken(cookieHeader, await loadKGVipSessionCache(login.userId));
   const successPayload = (url, source) => ({
@@ -3237,7 +3320,7 @@ export async function handleKGSongUrl(hash, albumId, albumAudioId, quality, cook
     isVip: login.isVip,
   });
   try {
-    const hit = await resolveKGSongPlayUrl(playHash, albumId, albumAudioId, cookieHeader, login, qualityCode);
+    const hit = await resolveKGSongPlayUrl(playHash, albumId, albumAudioId, cookieHeader, login, qualityCode, ppageId);
     if (hit && hit.url) {
       writeKGPlayUrlCache(cacheKey, hit.url);
       if (hit.tracker) trackerResult = hit.tracker;
@@ -3287,7 +3370,7 @@ export async function handleKGSongUrl(hash, albumId, albumAudioId, quality, cook
           isVipAfter: !!login.isVip,
         });
       }
-      const retry = await resolveKGSongPlayUrl(playHash, albumId, albumAudioId, cookieHeader, login, qualityCode);
+      const retry = await resolveKGSongPlayUrl(playHash, albumId, albumAudioId, cookieHeader, login, qualityCode, ppageId);
       if (retry && retry.url) {
         writeKGPlayUrlCache(cacheKey, retry.url);
         noteLibraryStep('kugou', 'url:hit', {
@@ -3333,7 +3416,7 @@ export async function handleKGSongUrl(hash, albumId, albumAudioId, quality, cook
         noteLibraryStep('kugou', 'vip:claim-on-fail:start', { day: claimDay });
         await claimKGYouthDayVip(cookieHeader, claimDay);
         await upgradeKGYouthDayVip(cookieHeader, login.userId);
-        const afterClaim = await resolveKGSongPlayUrl(playHash, albumId, albumAudioId, cookieHeader, login, qualityCode);
+        const afterClaim = await resolveKGSongPlayUrl(playHash, albumId, albumAudioId, cookieHeader, login, qualityCode, ppageId);
         if (afterClaim && afterClaim.url) {
           writeKGPlayUrlCache(cacheKey, afterClaim.url);
           noteLibraryStep('kugou', 'url:hit', {

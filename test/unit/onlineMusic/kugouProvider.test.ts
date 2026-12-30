@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const requestMock = vi.hoisted(() => vi.fn());
 const anonymousSearchMock = vi.hoisted(() => vi.fn());
 const legacyPlayInfoMock = vi.hoisted(() => vi.fn());
-const transportState = vi.hoisted(() => ({ hasAuthenticatedSearchSession: true }));
+const transportState = vi.hoisted(() => ({ hasAuthenticatedSearchSession: true, hasVipSession: false }));
 const nativeSession = vi.hoisted(() => ({ enabled: false }));
 
 vi.mock('@/services/onlineMusic/kugou/kugouTransport', async importOriginal => ({
@@ -13,6 +13,7 @@ vi.mock('@/services/onlineMusic/kugou/kugouTransport', async importOriginal => (
     getKugouTransportAvailability: () => ({ configured: false, reason: 'not-configured' }),
     hasAndroidNativeSessionStorage: () => nativeSession.enabled,
     hasKugouAuthenticatedSearchSession: () => transportState.hasAuthenticatedSearchSession,
+    hasKugouVipSession: () => transportState.hasVipSession,
     requestKugouAnonymousSearch: anonymousSearchMock,
     requestKugou: requestMock,
     requestKugouLegacyPlayInfo: legacyPlayInfoMock,
@@ -89,6 +90,7 @@ describe('kugouProvider', () => {
         anonymousSearchMock.mockReset();
         legacyPlayInfoMock.mockReset();
         transportState.hasAuthenticatedSearchSession = true;
+        transportState.hasVipSession = false;
     });
 
     it('uses anonymous signed search when no authenticated KuGou session exists', async () => {
@@ -868,7 +870,7 @@ describe('kugouProvider', () => {
 
             const error = await kugouProvider.playback!.getAudioSource(metadataSong(), 'high').catch(caught => caught);
 
-            expect(requestMock).toHaveBeenCalledTimes(4);
+            expect(requestMock).toHaveBeenCalledTimes(5);
             expect(legacyPlayInfoMock).toHaveBeenCalledTimes(1);
             // errcode 0 is KuGou saying no error: the status is the code quoted.
             expect(kugouProvider.describeFailure?.('audio', error)).toEqual({ case: 'no-audio', code: '3' });
@@ -891,7 +893,7 @@ describe('kugouProvider', () => {
             legacyPlayInfoMock.mockRejectedValue(networkError());
 
             await expect(kugouProvider.playback!.getAudioSource(plainSong(), 'lossless')).rejects.toBe(first);
-            expect(requestMock).toHaveBeenCalledTimes(3);
+            expect(requestMock).toHaveBeenCalledTimes(4);
         });
 
         // KuGou's own answer says more than a request that failed after it.
@@ -900,7 +902,54 @@ describe('kugouProvider', () => {
             legacyPlayInfoMock.mockResolvedValue({ status: 3 });
 
             await expect(kugouProvider.playback!.getAudioSource(plainSong(), 'lossless')).rejects.toMatchObject({ code: 'not-playable' });
-            expect(requestMock).toHaveBeenCalledTimes(3);
+            expect(requestMock).toHaveBeenCalledTimes(4);
+        });
+
+        it('tries song_url_new before ordinary song_url for a VIP-eligible session', async () => {
+            transportState.hasVipSession = true;
+            requestMock.mockImplementation(async (operation: string) => operation === 'song_url_new'
+                ? { data: { url: ['https://example.test/128.mp3', 'https://example.test/320.mp3'], priv_status: 1 } }
+                : { data: { url: 'https://example.test/ordinary.mp3' } });
+
+            const source = await kugouProvider.playback!.getAudioSource(plainSong(), 'high');
+
+            expect(requestMock.mock.calls[0][0]).toBe('song_url_new');
+            expect(source).toMatchObject({ url: 'https://example.test/320.mp3', quality: 'high' });
+        });
+
+        it('skips encrypted VIP containers and falls back to the collection page context (ppage_id 356753938)', async () => {
+            transportState.hasVipSession = true;
+            requestMock.mockImplementation(async (operation: string, params: Record<string, unknown>) => {
+                if (operation === 'song_url_new') {
+                    return { data: { url: ['https://example.test/track.kgm'], priv_status: 1 } };
+                }
+                if (params.ppage_id === '356753938') {
+                    return { data: { url: 'https://example.test/collected.mp3' } };
+                }
+                return { status: 2 };
+            });
+
+            const source = await kugouProvider.playback!.getAudioSource(plainSong(), 'standard');
+
+            expect(source).toMatchObject({ url: 'https://example.test/collected.mp3', quality: 'standard' });
+            expect(legacyPlayInfoMock).not.toHaveBeenCalled();
+        });
+
+        it('falls back to a standard-quality purchase preview instead of failing when no full track is returned', async () => {
+            requestMock.mockImplementation(async (_operation: string, params: Record<string, unknown>) => (
+                params.quality === '128' && !params.ppage_id
+                    ? { data: { url: 'https://example.test/preview.mp3', fail_process: ['buy'] } }
+                    : { status: 2 }
+            ));
+            legacyPlayInfoMock.mockResolvedValue({ status: 0 });
+
+            const source = await kugouProvider.playback!.getAudioSource(plainSong(), 'high');
+
+            expect(source).toMatchObject({
+                url: 'https://example.test/preview.mp3',
+                quality: 'standard',
+                preview: true,
+            });
         });
 
         it('stops asking /song/url after a request ran out of time, and still asks the legacy endpoint once', async () => {
