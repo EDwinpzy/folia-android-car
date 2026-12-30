@@ -33,23 +33,6 @@ if (keystorePropertiesFile != null) {
     }
 }
 
-gradle.taskGraph.whenReady { taskGraph ->
-    def needsReleaseSigning = taskGraph.allTasks.any { task ->
-        task.project == project && (
-            task.name == 'assembleRelease' ||
-            task.name == 'bundleRelease' ||
-            task.name == 'packageRelease'
-        )
-    }
-    if (needsReleaseSigning && !hasReleaseKeystore) {
-        throw new GradleException(
-            "Release build requires folia-release.jks signing config. " +
-            "Provide FOLIA_KEYSTORE_PROPERTIES, android/keystore.properties, or " +
-            "~/.codex/release-keys/folia-android/keystore.properties."
-        )
-    }
-}
-
 android {
     namespace = "top.izuna.foliamajor"
     ndkVersion "28.2.13676358"
@@ -97,6 +80,35 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (hasReleaseKeystore) {
                 signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def requestedTasks = gradle.startParameter.taskNames.join(' ')
+    def wantsRelease = requestedTasks.toLowerCase(Locale.US).contains('release')
+    def packageTask = taskGraph.allTasks.find { task ->
+        task.project == project && task.name == 'packageRelease'
+    }
+    if (wantsRelease && !hasReleaseKeystore) {
+        throw new GradleException(
+            "Release build requires folia-release.jks signing config. " +
+            "Provide FOLIA_KEYSTORE_PROPERTIES, android/keystore.properties, or " +
+            "~/.codex/release-keys/folia-android/keystore.properties."
+        )
+    }
+    if (packageTask != null && hasReleaseKeystore) {
+        def expectedStore = releaseStoreFile.canonicalPath
+        packageTask.doFirst {
+            def appliedConfig = packageTask.hasProperty('signingConfig')
+                ? packageTask.signingConfig
+                : project.android.buildTypes.release.signingConfig
+            def actualStore = appliedConfig?.storeFile?.canonicalPath
+            if (actualStore != expectedStore) {
+                throw new GradleException(
+                    "Release APK signing config drift: expected ${expectedStore}, got ${actualStore}."
+                )
             }
         }
     }

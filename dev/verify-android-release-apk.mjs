@@ -132,16 +132,18 @@ const main = () => {
     const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
     const expectedVersion = String(pkg.version || '');
     const aapt2 = findBuildTool('aapt2');
-    let versionCode = null;
-    if (aapt2) {
-        const badgingOut = runTool(aapt2, ['dump', 'badging', apkPath]);
-        const badgingResult = verifyBadgingOutput(badgingOut, expectedVersion);
-        if (!badgingResult.ok) {
-            console.error(`[verify-android-release] ❌ ${badgingResult.reason}`);
-            process.exit(1);
-        }
-        versionCode = badgingResult.versionCode;
+    if (!aapt2) {
+        console.error('[verify-android-release] aapt2 not found; set ANDROID_HOME or ANDROID_SDK_ROOT.');
+        process.exit(1);
     }
+    let versionCode = null;
+    const badgingOut = runTool(aapt2, ['dump', 'badging', apkPath]);
+    const badgingResult = verifyBadgingOutput(badgingOut, expectedVersion);
+    if (!badgingResult.ok) {
+        console.error(`[verify-android-release] ❌ ${badgingResult.reason}`);
+        process.exit(1);
+    }
+    versionCode = badgingResult.versionCode;
 
     const sha256 = createHash('sha256').update(readFileSync(apkPath)).digest('hex');
     console.log(`[verify-android-release] ✅ ${apkPath}`);
