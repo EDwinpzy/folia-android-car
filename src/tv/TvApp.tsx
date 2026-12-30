@@ -735,6 +735,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         onOpenAccount={openAccount}
                         onOpenSearch={openSearch}
                         onPlayTracks={(songs, index) => playTracks(songs, index, true)}
+                        onPlayRecommendedTracks={(songs, index) => playTracks(songs, index, false)}
                         inert={carUpdateOpen || (route.overlay !== null && !carDetailOpen)}
                     />
                 )}

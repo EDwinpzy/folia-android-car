@@ -162,6 +162,8 @@ export const STORAGE_KEYS = [
     'web:folia_car_local_scan_dirs',
     'web:folia_car_playback_position',
     'web:folia_car_auto_update',
+    'web:folia_car_auto_resume',
+    'web:folia_car_recommend_target',
     'web:folia_tv_play_mode',
     'web:folia_tv_visualizer_mode',
     'web:folia_transition_animation',

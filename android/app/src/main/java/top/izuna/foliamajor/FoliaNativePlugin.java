@@ -973,6 +973,100 @@ public class FoliaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void browseLocalDirectories(PluginCall call) {
+        String requestedPath = call.getString("path", "");
+        if (requestedPath != null) requestedPath = requestedPath.trim();
+        JSArray directories = new JSArray();
+        boolean needsAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess();
+        List<File> storageRoots = collectStorageRoots();
+
+        if (requestedPath == null || requestedPath.isEmpty()) {
+            File primary = Environment.getExternalStorageDirectory();
+            String primaryCanonical = primary == null ? null : canonicalAudioScanPath(primary.getAbsolutePath());
+            for (File root : storageRoots) {
+                String absPath = root.getAbsolutePath();
+                String canonical = canonicalAudioScanPath(absPath);
+                boolean isPrimary = primaryCanonical != null && primaryCanonical.equals(canonical);
+                JSObject item = new JSObject();
+                item.put("label", isPrimary ? "Internal" : ("USB · " + root.getName()));
+                item.put("path", absPath);
+                item.put("kind", isPrimary ? "internal" : "usb");
+                directories.put(item);
+            }
+            JSObject result = new JSObject();
+            result.put("currentPath", JSObject.NULL);
+            result.put("parentPath", JSObject.NULL);
+            result.put("directories", directories);
+            result.put("needsAllFilesAccess", needsAllFilesAccess);
+            call.resolve(result);
+            return;
+        }
+
+        File target = new File(requestedPath);
+        String currentCanonical = canonicalAudioScanPath(target.getAbsolutePath());
+        boolean atStorageRoot = false;
+        for (File root : storageRoots) {
+            if (canonicalAudioScanPath(root.getAbsolutePath()).equals(currentCanonical)) {
+                atStorageRoot = true;
+                break;
+            }
+        }
+        String parentPath = null;
+        if (!atStorageRoot) {
+            File parent = target.getParentFile();
+            if (parent != null) parentPath = parent.getAbsolutePath();
+        }
+
+        File[] children = target.isDirectory() ? target.listFiles() : null;
+        if (children != null) {
+            List<File> subdirs = new ArrayList<>();
+            for (File child : children) {
+                if (!child.isDirectory() || child.getName().startsWith(".") || !child.canRead()) continue;
+                subdirs.add(child);
+            }
+            subdirs.sort((left, right) -> left.getName().compareToIgnoreCase(right.getName()));
+            for (File subdir : subdirs) {
+                JSObject item = new JSObject();
+                item.put("label", subdir.getName());
+                item.put("path", subdir.getAbsolutePath());
+                item.put("kind", "folder");
+                directories.put(item);
+            }
+        }
+
+        JSObject result = new JSObject();
+        result.put("currentPath", target.getAbsolutePath());
+        result.put("parentPath", parentPath == null ? JSObject.NULL : parentPath);
+        result.put("directories", directories);
+        result.put("needsAllFilesAccess", needsAllFilesAccess);
+        call.resolve(result);
+    }
+
+    private List<File> collectStorageRoots() {
+        List<File> roots = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        File primary = Environment.getExternalStorageDirectory();
+        if (primary != null && primary.isDirectory()) {
+            String canonical = canonicalAudioScanPath(primary.getAbsolutePath());
+            if (seen.add(canonical)) roots.add(primary);
+        }
+        try {
+            File[] storageVolumes = new File("/storage").listFiles();
+            if (storageVolumes != null) {
+                for (File volume : storageVolumes) {
+                    String name = volume.getName();
+                    if (!volume.isDirectory() || !volume.canRead()) continue;
+                    if ("emulated".equals(name) || "self".equals(name) || name.startsWith(".")) continue;
+                    String canonical = canonicalAudioScanPath(volume.getAbsolutePath());
+                    if (seen.add(canonical)) roots.add(volume);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return roots;
+    }
+
+    @PluginMethod
     public void scanLocalAudio(PluginCall call) {
         boolean includeFileSystem = Boolean.TRUE.equals(call.getBoolean("includeFileSystem", false));
         String alias = audioPermissionAlias();

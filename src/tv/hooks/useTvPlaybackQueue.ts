@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getFromCache, getLocalSong, saveToCache } from '../../services/db';
 import { retireBlobUrl } from '../../services/playbackBlobUrls';
 import { useAudioSettingsStore } from '../../stores/useAudioSettingsStore';
+import { useCarPlaybackSettingsStore } from '../../stores/useCarPlaybackSettingsStore';
 import {
     useOnlineProviderAccountStore,
     type OnlineProviderAccountState,
@@ -592,6 +593,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                     ? song.localRef?.songId === lastSong.localRef?.songId
                     : song.id === lastSong.id
             )));
+            if (isCar && useCarPlaybackSettingsStore.getState().autoResumeOnLaunch) {
+                startPlayback(restoredQueue, restoredIndex, bookmark?.seconds ?? 0);
+                return;
+            }
             commitQueue(restoredQueue, restoredIndex);
             tvSongRef.current = lastSong;
             setTvSong(lastSong);
@@ -619,7 +624,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                 });
             })().catch(() => undefined);
         }).catch(() => undefined);
-    }, [commitQueue, currentTime, isCar, userId]);
+    }, [commitQueue, currentTime, isCar, startPlayback, userId]);
 
     useEffect(() => {
         mountedRef.current = true;

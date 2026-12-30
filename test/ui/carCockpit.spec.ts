@@ -879,3 +879,49 @@ test('car rejects invalid audio, exhausts the online retry budget and skips once
     await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
     await expect(page.locator('audio').first()).toHaveJSProperty('paused', false);
 });
+
+test('car rail puts search above settings, settings offer folder browser, recommend target, and auto-resume', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await seedCarAudio(page);
+    await page.goto('/car.html');
+    const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
+
+    const railKeys = await page.locator('.car-rail button[data-tv-focus-key]').evaluateAll(
+        elements => elements.map(el => el.getAttribute('data-tv-focus-key')),
+    );
+    expect(railKeys.indexOf('home-search')).toBe(railKeys.indexOf('car-section-settings') - 1);
+
+    await key('car-section-settings').tap();
+    await key('settings-local-dirs').tap();
+    await expect(page.locator('.car-settings-dirs input[type="text"]')).toHaveCount(0);
+    await key('settings-dir-browse').tap();
+    await expect(page.getByTestId('car-dir-browser')).toBeVisible();
+
+    await key('settings-recommend-target').tap();
+    await key('settings-recommend-daily').tap();
+    expect(await page.evaluate(() => localStorage.getItem('folia_car_recommend_target'))).toBe('daily');
+
+    await key('settings-auto-resume').tap();
+    expect(await page.evaluate(() => localStorage.getItem('folia_car_auto_resume'))).toBe('true');
+
+    await key('car-play').tap();
+    const audio = page.locator('audio').first();
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0);
+    await key('car-play').tap();
+    await audio.evaluate((el: HTMLAudioElement) => { el.currentTime = 11.5; });
+    await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('folia_car_playback_position') || '{}') as { seconds?: number }).seconds)).toBe(11.5);
+
+    await page.addInitScript(() => {
+        const originalPlay = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function (...args) {
+            sessionStorage.setItem('autoResumePlayCalled', '1');
+            return originalPlay.apply(this, args);
+        };
+    });
+    await page.evaluate(() => sessionStorage.removeItem('loads'));
+    await page.reload();
+    await expect(page.locator('.car-song-copy strong')).toHaveText('山间晚风');
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('loads'))).toBe('1');
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('autoResumePlayCalled'))).toBe('1');
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(11.5, 0);
+});
