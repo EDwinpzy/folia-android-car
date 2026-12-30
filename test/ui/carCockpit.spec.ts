@@ -345,6 +345,8 @@ test('recent songs open the full player and return to the library', async ({ pag
     const presets = page.locator('.car-preset-grid button');
     await expect(presets).toHaveCount(4);
     await expect(page.locator('.car-preset-grid .car-preset-svg')).toHaveCount(4);
+    await expect(page.locator('.car-look-quick')).toHaveCount(1);
+    await expect(page.locator('.car-color-grid strong')).toHaveCount(0);
     await expect(page.locator('[data-tv-focus-key^="car-background-"], [data-tv-focus-key^="car-theme-"], input[type="file"]')).toHaveCount(0);
     await keyTap('car-dock-vinyl');
     await expect(page.locator('[data-tv-focus-key="car-dock-vinyl"]')).toHaveAttribute('aria-pressed', 'true');
@@ -627,6 +629,14 @@ test('car spectrum options persist and reserve space beside the open queue', asy
     const closeTheme = () => page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
     await openTheme();
     await expect(page.locator('.car-spectrum-grid button')).toHaveCount(12);
+    await expect(page.locator('.car-spectrum-grid .car-spectrum-thumb')).toHaveCount(12);
+    expect(await page.locator('.car-spectrum-grid button').evaluateAll(
+        buttons => buttons.map(button => button.textContent?.trim()),
+    )).toEqual(Array.from({ length: 12 }, () => ''));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('.car-spectrum-bars span').first()).toHaveCSS('animation-name', 'car-spectrum-bar');
+    await expect(page.locator('.car-spectrum-ribbon-primary')).toHaveCSS('animation-name', 'car-spectrum-flow');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(key('car-spectrum-preset')).toHaveAttribute('aria-pressed', 'true');
     await key('car-spectrum-scope').tap();
     await expect(key('car-spectrum-scope')).toHaveAttribute('aria-pressed', 'true');
@@ -1003,7 +1013,7 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     await key('car-section-settings').tap();
     await key('settings-local-dirs').tap();
     await expect(page.locator('.car-settings-dirs input[type="text"]')).toHaveCount(0);
-    await key('settings-dir-browse').tap();
+    await expect(key('settings-dir-browse')).toHaveCount(0);
     await expect(page.getByTestId('car-dir-browser')).toBeVisible();
 
     await key('settings-recommend-target').tap();
@@ -1044,7 +1054,7 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(11.5, 0);
 });
 
-test('car split-screen layouts, queue search/duration, audio FX center, and navigation focus persist', async ({ page }) => {
+test('car split-screen layouts, compact queue chrome, audio FX center, and navigation focus persist', async ({ page }) => {
     const key = (name: string) => page.locator(`[data-tv-focus-key="${name}"]`);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 720, height: 540 });
@@ -1103,14 +1113,11 @@ test('car split-screen layouts, queue search/duration, audio FX center, and navi
     await page.locator('.car-audio-fx-presets button').nth(1).tap();
     await expect(key('settings-audio-fx')).toContainText('重低音');
 
-    // Open queue in narrow split-screen (640x720) and verify duration + search filtering.
+    // Open queue in narrow split-screen (640x720) and verify the compact chrome.
     await page.setViewportSize({ width: 640, height: 720 });
     await key('car-open-player').click();
     await key('controls-queue').click();
     await expect(page.locator('#tv-layer-queue')).toBeVisible();
-    await expect(page.locator('#tv-layer-queue header small')).toContainText('7:05');
-    const searchInput = page.locator('.car-queue-search input');
-    await searchInput.fill('夜行者');
-    await expect(page.locator('#tv-layer-queue .tv-track-row')).toHaveCount(1);
-    await expect(page.locator('#tv-layer-queue .tv-track-row').first()).toHaveAttribute('data-car-queue-index', '1');
+    await expect(page.locator('#tv-layer-queue header h2, #tv-layer-queue header small, #tv-layer-queue .tv-overlay-close, #tv-layer-queue input[type="search"]')).toHaveCount(0);
+    await expect(page.locator('#tv-layer-queue .tv-track-row')).toHaveCount(2);
 });

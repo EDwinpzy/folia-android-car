@@ -102,12 +102,6 @@
     color: var(--apple-accent);
 }
 
-.tv-app.is-car .car-dir-browser-bar {
-    display: flex;
-    align-items: center;
-    gap: 0.8vw;
-}
-
 .tv-app.is-car .car-settings-dirs .car-dir-browse-btn {
     width: auto;
     flex: none;
