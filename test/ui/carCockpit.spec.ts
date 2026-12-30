@@ -1044,7 +1044,7 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(11.5, 0);
 });
 
-test('car split-screen layouts, queue search/duration, audio FX center, and navigation focus persist', async ({ page }) => {
+test('car split-screen layouts, queue controls, audio FX center, and navigation focus persist', async ({ page }) => {
     const key = (name: string) => page.locator(`[data-tv-focus-key="${name}"]`);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 720, height: 540 });
@@ -1103,14 +1103,13 @@ test('car split-screen layouts, queue search/duration, audio FX center, and navi
     await page.locator('.car-audio-fx-presets button').nth(1).tap();
     await expect(key('settings-audio-fx')).toContainText('重低音');
 
-    // Open queue in narrow split-screen (640x720) and verify duration + search filtering.
+    // Open queue in narrow split-screen (640x720) and verify header controls are removed.
     await page.setViewportSize({ width: 640, height: 720 });
     await key('car-open-player').click();
     await key('controls-queue').click();
     await expect(page.locator('#tv-layer-queue')).toBeVisible();
-    await expect(page.locator('#tv-layer-queue header small')).toContainText('7:05');
-    const searchInput = page.locator('.car-queue-search input');
-    await searchInput.fill('夜行者');
-    await expect(page.locator('#tv-layer-queue .tv-track-row')).toHaveCount(1);
-    await expect(page.locator('#tv-layer-queue .tv-track-row').first()).toHaveAttribute('data-car-queue-index', '1');
+    await expect(page.locator('#tv-queue-title')).toHaveCount(0);
+    await expect(page.locator('#tv-layer-queue header small')).toHaveCount(0);
+    await expect(page.locator('.car-queue-search')).toHaveCount(0);
+    await expect(page.locator('#tv-layer-queue .tv-overlay-close')).toHaveCount(0);
 });
