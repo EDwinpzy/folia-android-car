@@ -106,19 +106,17 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
-      en: {
-        translation: en
-      },
       'zh-CN': {
         translation: zhCN
       },
       ...(CAR_BUNDLE ? {} : {
+        en: { translation: en },
         'zh-TW': { translation: zhTW },
         in: { translation: ind },
         vi: { translation: vi }
       })
     },
-    fallbackLng: 'en',
+    fallbackLng: CAR_BUNDLE ? 'zh-CN' : 'en',
     parseMissingKeyHandler: (key: string, defaultValue?: string): string => (
       resolveMissingTranslation(ZH_FALLBACKS, key, defaultValue)
     ),
@@ -152,6 +150,7 @@ syncDocumentLanguage(i18n.resolvedLanguage ?? i18n.language);
 pushLocaleToMainProcess(i18n.resolvedLanguage ?? i18n.language);
 
 const carLocales = {
+  en: () => import('./locales/en.ts'),
   'zh-TW': () => import('virtual:folia-locale-zh-TW'),
   in: () => import('./locales/in.ts'),
   vi: () => import('./locales/vi.ts')
@@ -160,7 +159,7 @@ const carLocales = {
 let localeRequest = 0;
 export const changeAppLanguage = async (language: Exclude<AppLanguagePreference, 'system'>): Promise<void> => {
   const request = ++localeRequest;
-  if (CAR_BUNDLE && language !== 'en' && language !== 'zh-CN' && !i18n.hasResourceBundle(language, 'translation')) {
+  if (CAR_BUNDLE && language !== 'zh-CN' && !i18n.hasResourceBundle(language, 'translation')) {
     try {
       const bundle = await carLocales[language]();
       i18n.addResourceBundle(language, 'translation', bundle.default);

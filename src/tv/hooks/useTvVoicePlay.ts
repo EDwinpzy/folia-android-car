@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useAskedSongKeyRef } from '../../components/app/playback/currentSong';
 import { omni } from '../../services/onlineMusic/omni';
 import type { SongResult } from '../../types';
 import { selectTvVoicePlayQueue } from '../model/tvVoicePlay';
@@ -42,15 +41,18 @@ const getPlugin = (): NativeVoicePlayPlugin | null => {
  * loading when a cold voice launch reaches the WebView.
  */
 export const useTvVoicePlay = ({
+    currentSongKey = null,
     onPlayTracks,
     onResume,
     onPlayEntry,
 }: {
+    currentSongKey?: string | null;
     onPlayTracks: (songs: SongResult[], startIndex: number) => void;
     onResume: () => void;
     onPlayEntry: (entry: string, query: string | null, canPlay: () => boolean) => Promise<boolean> | boolean;
 }): void => {
-    const currentSongKeyRef = useAskedSongKeyRef();
+    const currentSongKeyRef = useRef<string | null>(currentSongKey);
+    currentSongKeyRef.current = currentSongKey;
     const onPlayTracksRef = useRef(onPlayTracks);
     onPlayTracksRef.current = onPlayTracks;
     const onResumeRef = useRef(onResume);

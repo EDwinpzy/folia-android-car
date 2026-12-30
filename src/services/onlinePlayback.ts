@@ -1,6 +1,6 @@
 import { LyricData, OnlineLyricsState, ReplayGainInfo, SongResult } from '../types';
 import { saveToCache } from './db';
-import { PrefetchedSongData, isUrlValid, updatePrefetchedAudioUrl } from './prefetchService';
+import { PrefetchedSongData, isUrlValid, updatePrefetchedAudioUrl } from './prefetchCache';
 import { isPureMusicLyricText } from '../utils/lyrics/pureMusic';
 import { migrateLyricDataRenderHints } from '../utils/lyrics/renderHints';
 import { loadOnlineLyricsState, markOnlineLyricsPureMusic, resolveOnlineLyrics, resolveOnlineLyricsPureMusic, saveOnlineLyricsState } from '../utils/onlineLyricsState';

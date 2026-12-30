@@ -23,6 +23,7 @@ import type { PersonalFmLaunch } from '../types/personalFm';
 import { TvChunkFailureOverlay } from './components/TvChunkFailureOverlay';
 import { TvChunkLoadBoundary } from './components/TvChunkLoadBoundary';
 import { TvCarRecentPlaysRecorder } from './components/TvCarRecentPlaysRecorder';
+import { canSaveCarQueueAsPlaylist, saveCarQueueAsPlaylist } from '../car/carQueuePlaylist';
 import { TvQueueOverlay } from './components/TvQueueOverlay';
 import { useTvAccount } from './hooks/useTvAccount';
 import { useTvControlsAutoHide } from './hooks/useTvControlsAutoHide';
@@ -673,6 +674,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     ]);
 
     useTvVoicePlay({
+        currentSongKey,
         onPlayTracks: playTracks,
         onResume: activateHero,
         onPlayEntry: playVoiceEntry,
@@ -807,6 +809,13 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         currentIndex={player.currentIndex}
                         car={isCar}
                         onEdit={player.editCarQueue}
+                        onSaveAsPlaylist={isCar && canSaveCarQueueAsPlaylist(player.queue)
+                            ? async name => {
+                                const saved = await saveCarQueueAsPlaylist(player.queue, name);
+                                if (saved.kind === 'local') void library.refreshLocalSongs();
+                                return saved;
+                            }
+                            : undefined}
                         canScheduleNext={player.playMode === 'list'}
                         onClose={isCar ? goBack : undefined}
                         onPlay={index => {

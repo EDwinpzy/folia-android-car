@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getFromCache, getLocalSong, saveToCache } from '../../services/db';
 import { omni } from '../../services/onlineMusic/omni';
 import { retireBlobUrl } from '../../services/playbackBlobUrls';
-import { resolvePrefetchAudioUrl, type PrefetchedAudioUrl } from '../../services/prefetchService';
+import { resolvePrefetchAudioUrl, type PrefetchedAudioUrl } from '../../services/prefetchAudioUrl';
 import { useAudioSettingsStore } from '../../stores/useAudioSettingsStore';
 import { useCarPlayerSettingsStore } from '../../stores/useCarPlayerSettingsStore';
 import { useCarPlaybackSettingsStore } from '../../stores/useCarPlaybackSettingsStore';
@@ -134,9 +134,16 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     const currentStatusRef = useRef(transport.status);
     const carPrefetchRef = useRef<{
         song: SongResult;
+        songKey: string;
+        quality: AudioQualityPreference;
         account: string;
         audio: PrefetchedAudioUrl;
         audioUrlFetchedAt: number;
+    } | null>(null);
+    const plannedShuffleNextRef = useRef<{
+        queue: SongResult[];
+        fromIndex: number;
+        nextIndex: number;
     } | null>(null);
     const prefetchAccount = JSON.stringify([activeProviderId, userId]);
     const indexRef = useRef(-1);
@@ -205,6 +212,23 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         fmWaitingIndexRef.current = null;
     }, []);
 
+    const resolvePlannedShuffleNext = useCallback((songs: SongResult[], fromIndex: number): number => {
+        const planned = plannedShuffleNextRef.current;
+        if (
+            planned
+            && planned.queue === songs
+            && planned.fromIndex === fromIndex
+            && planned.nextIndex >= 0
+            && planned.nextIndex < songs.length
+            && planned.nextIndex !== fromIndex
+        ) {
+            return planned.nextIndex;
+        }
+        const nextIndex = pickShuffleIndex(songs.length, fromIndex);
+        plannedShuffleNextRef.current = { queue: songs, fromIndex, nextIndex };
+        return nextIndex;
+    }, []);
+
     const startPlayback = useCallback(function start(
         songs: SongResult[],
         startIndex: number,
@@ -220,6 +244,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
 
         fmWaitingIndexRef.current = null;
         cancelSkip();
+        plannedShuffleNextRef.current = null;
         playbackRevisionRef.current += 1;
         const requestId = ++requestIdRef.current;
         const isCurrent = () => requestIdRef.current === requestId;
@@ -303,8 +328,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             try {
                 const cached = carPrefetchRef.current;
                 carPrefetchRef.current = null;
-                const prefetched = isCar && attempt === 0 && cached?.song === song
+                const songKey = getPlaybackSongKey(song);
+                const prefetched = isCar && attempt === 0 && cached?.songKey === songKey
                     && cached.account === prefetchAccount
+                    && cached.quality === requestedQuality
                     && Date.now() - cached.audioUrlFetchedAt < CAR_PREFETCH_MAX_AGE_MS
                     ? { ...cached.audio, audioUrlFetchedAt: cached.audioUrlFetchedAt }
                     : null;
@@ -525,7 +552,9 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     const next = useCallback(() => {
         const songs = queueRef.current;
         if (personalFmRef.current === null && playModeRef.current === 'shuffle' && songs.length > 1) {
-            startPlayback(songs, pickShuffleIndex(songs.length, indexRef.current));
+            const nextIndex = resolvePlannedShuffleNext(songs, indexRef.current);
+            plannedShuffleNextRef.current = null;
+            startPlayback(songs, nextIndex);
             return;
         }
         const step = nextTvQueueStep(
@@ -535,7 +564,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         );
         if (step.type === 'play') startPlayback(songs, step.index);
         else if (step.type === 'fetch-personal-fm') void extendPersonalFm(true);
-    }, [extendPersonalFm, startPlayback]);
+    }, [extendPersonalFm, resolvePlannedShuffleNext, startPlayback]);
 
     const handleEnded = useCallback(() => {
         if (personalFmRef.current === null && playModeRef.current === 'single' && queueRef.current.length > 0) {
@@ -605,6 +634,8 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         const current = playModeRef.current;
         const nextMode = TV_PLAY_MODES[(TV_PLAY_MODES.indexOf(current) + 1) % TV_PLAY_MODES.length];
         playModeRef.current = nextMode;
+        plannedShuffleNextRef.current = null;
+        carPrefetchRef.current = null;
         setPlayModeState(nextMode);
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(TV_PLAY_MODE_STORAGE_KEY, nextMode);
@@ -715,12 +746,15 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     }, [transport.status]);
 
     useEffect(() => {
-        if (!isCar || playMode !== 'list' || currentIndex < 0
+        if (!isCar || (playMode !== 'list' && playMode !== 'shuffle') || currentIndex < 0
             || queue.length < 2 || transport.duration <= CAR_PREFETCH_WINDOW_SECONDS) return;
-        const nextIndex = currentIndex + 1 < queue.length ? currentIndex + 1 : 0;
-        if (nextIndex === 0 && personalFmRef.current !== null) return;
+        const nextIndex = playMode === 'shuffle' && personalFmRef.current === null
+            ? resolvePlannedShuffleNext(queue, currentIndex)
+            : (currentIndex + 1 < queue.length ? currentIndex + 1 : 0);
+        if (playMode === 'list' && nextIndex === 0 && personalFmRef.current !== null) return;
         const next = queue[nextIndex];
-        if (!isOnlinePlaybackSong(next)) return;
+        if (!next || !isOnlinePlaybackSong(next)) return;
+        const nextSongKey = getPlaybackSongKey(next);
 
         const controller = new AbortController();
         const requestId = requestIdRef.current;
@@ -731,12 +765,20 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             const cached = carPrefetchRef.current;
             if (requested || currentStatusRef.current !== 'playing' || !navigator.onLine || connection?.saveData
                 || remaining > CAR_PREFETCH_WINDOW_SECONDS || remaining <= 0) return;
-            if (cached?.song === next && cached.account === prefetchAccount
+            if (cached?.songKey === nextSongKey && cached.account === prefetchAccount
+                && cached.quality === audioQuality
                 && Date.now() - cached.audioUrlFetchedAt < CAR_PREFETCH_MAX_AGE_MS) return;
             requested = true;
             void resolvePrefetchAudioUrl(next, audioQuality, controller.signal).then(audio => {
                 if (!audio || controller.signal.aborted || requestIdRef.current !== requestId) return;
-                carPrefetchRef.current = { song: next, account: prefetchAccount, audio, audioUrlFetchedAt: Date.now() };
+                carPrefetchRef.current = {
+                    song: next,
+                    songKey: nextSongKey,
+                    quality: audioQuality,
+                    account: prefetchAccount,
+                    audio,
+                    audioUrlFetchedAt: Date.now(),
+                };
             });
         };
         const unsubscribe = currentTime.on('change', prefetch);
@@ -745,7 +787,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             controller.abort();
             unsubscribe();
         };
-    }, [audioQuality, currentIndex, currentTime, isCar, playMode, prefetchAccount, queue, transport.duration]);
+    }, [audioQuality, currentIndex, currentTime, isCar, playMode, prefetchAccount, queue, resolvePlannedShuffleNext, transport.duration]);
 
     const canEditCarQueue = isCar && !personalFmActive && !recovering
         && currentIndex >= 0 && queue.length > currentIndex + 1
@@ -755,6 +797,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         const songs = editUpcomingCarQueue(queue, indexRef.current, edit);
         if (songs === queue) return;
         carPrefetchRef.current = null;
+        plannedShuffleNextRef.current = null;
         commitQueue(songs, indexRef.current);
         void saveToCache('last_queue', songs).catch(() => undefined);
     };

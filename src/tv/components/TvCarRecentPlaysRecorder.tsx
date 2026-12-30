@@ -1,6 +1,6 @@
 import type { ObservedMedia } from '../../services/mediaShim';
 import type { RefObject } from 'react';
-import { useRecentPlaysRecorder } from '../../components/app/home/explore/useRecentPlaysRecorder';
+import { useMediaRecentPlaysRecorder } from '../../components/app/home/explore/recentPlaysMediaRecorder';
 import type { SongResult } from '../../types';
 
 // src/tv/components/TvCarRecentPlaysRecorder.tsx
@@ -15,7 +15,7 @@ export const TvCarRecentPlaysRecorder = ({
     currentSong: SongResult | null;
     nativeMedia?: ObservedMedia | null;
 }) => {
-    useRecentPlaysRecorder({
+    useMediaRecentPlaysRecorder({
         audioRef,
         currentSong,
         activeDeck: 'car-audio',

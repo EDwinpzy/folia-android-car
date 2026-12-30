@@ -1,11 +1,15 @@
 // src/tv/components/TvQueueOverlay.tsx
 
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
-import { ListMusic, Music2, Play } from 'lucide-react';
+import { BookmarkPlus, GripVertical, ListMusic, Music2, Play, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useCarQueueWindow } from '../../car/useCarQueueWindow';
-import type { CarQueueEdit } from '../../car/carQueueEdit';
+import {
+    filterCarQueueIndices,
+    formatCarQueueDuration,
+    type CarQueueEdit,
+} from '../../car/carQueueEdit';
 import { getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
 import type { SongResult } from '../../types';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
@@ -17,6 +21,7 @@ type QueueProps = {
     currentIndex: number;
     onPlay: (index: number) => void;
     onEdit?: (edit: CarQueueEdit) => void;
+    onSaveAsPlaylist?: (name: string) => Promise<{ kind: 'online' | 'local'; count: number }>;
     canScheduleNext?: boolean;
     onClose?: () => void;
     showCloseButton?: boolean;
@@ -29,6 +34,7 @@ const QueueContents = ({
     currentIndex,
     onPlay,
     onEdit,
+    onSaveAsPlaylist,
     canScheduleNext,
     onClose,
     showCloseButton = true,
@@ -42,12 +48,69 @@ const QueueContents = ({
     const editActionsRef = useRef<HTMLDivElement>(null);
     const [editing, setEditing] = useState(false);
     const [selection, setSelection] = useState<{ queue: SongResult[]; index: number }>();
+    const [searchQuery, setSearchQuery] = useState('');
+    const [dragState, setDragState] = useState<{ from: number; over: number } | null>(null);
+    const [savingOpen, setSavingOpen] = useState(false);
+    const [playlistName, setPlaylistName] = useState('');
+    const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
     const editMode = Boolean(car) && editing;
     const selected = selection?.queue === queue && selection.index > currentIndex ? selection.index : undefined;
+    const isFiltering = Boolean(car) && searchQuery.trim().length > 0;
+    const totalDuration = useMemo(() => (car ? formatCarQueueDuration(queue) : ''), [car, queue]);
+    const filteredIndices = useMemo(
+        () => (isFiltering ? filterCarQueueIndices(queue, searchQuery, getSongArtistLabel) : null),
+        [isFiltering, queue, searchQuery],
+    );
     const applyEdit = (action: CarQueueEdit) => {
         editButtonRef.current?.focus();
         onEdit?.(action);
         setSelection(undefined);
+    };
+
+    const openSavePlaylist = () => {
+        setSavingOpen(value => !value);
+        setSaveStatus('idle');
+        if (!playlistName.trim()) {
+            const stamp = new Date().toISOString().slice(0, 10);
+            setPlaylistName(t('tv.car.queueSaveDefaultName', { date: stamp }));
+        }
+    };
+
+    const submitSavePlaylist = async () => {
+        if (!onSaveAsPlaylist || saveStatus === 'saving') return;
+        const trimmed = playlistName.trim();
+        if (!trimmed) return;
+        setSaveStatus('saving');
+        try {
+            await onSaveAsPlaylist(trimmed);
+            setSaveStatus('saved');
+            setSavingOpen(false);
+        } catch {
+            setSaveStatus('error');
+        }
+    };
+
+    const resolveDropIndex = (clientY: number, fallback: number): number => {
+        const list = listRef.current;
+        if (!list) return fallback;
+        const firstEditable = currentIndex + 1;
+        const maxIndex = queue.length - 1;
+        if (firstEditable > maxIndex) return fallback;
+        const rows = list.querySelectorAll<HTMLElement>('[data-car-queue-index]');
+        let closestIndex = fallback;
+        let closestDistance = Number.POSITIVE_INFINITY;
+        rows.forEach(node => {
+            const raw = Number(node.dataset.carQueueIndex);
+            if (!Number.isInteger(raw) || raw < firstEditable || raw > maxIndex) return;
+            const rect = node.getBoundingClientRect();
+            const center = rect.top + rect.height / 2;
+            const distance = Math.abs(clientY - center);
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                closestIndex = raw;
+            }
+        });
+        return closestIndex;
     };
 
     useLayoutEffect(() => {
@@ -68,10 +131,18 @@ const QueueContents = ({
         positionedRef.current = true;
     }, [car, currentIndex, queue]);
 
-    const { trackRef, indices, onFocus, onBlur } = useCarQueueWindow(listRef, car ? queue.length : 0, currentIndex);
-    const windowed = indices !== null;
+    const { trackRef, indices, onFocus, onBlur } = useCarQueueWindow(
+        listRef,
+        car && !isFiltering ? queue.length : 0,
+        currentIndex,
+    );
+    const windowed = !isFiltering && indices !== null;
+    const canDragRows = editMode && !isFiltering && Boolean(onEdit);
     const renderRow = (song: SongResult, index: number) => {
         const current = index === currentIndex;
+        const canDragThis = canDragRows && index > currentIndex;
+        const isDragging = dragState?.from === index;
+        const isDropTarget = dragState !== null && dragState.from !== index && dragState.over === index;
         const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.row);
         const cover = coverUrl
             ? <img src={coverUrl} alt="" loading="lazy" decoding="async" />
@@ -80,7 +151,7 @@ const QueueContents = ({
             <button
                 key={`${song.id}-${index}`}
                 type="button"
-                className={`tv-track-row${current ? ' is-current' : ''}`}
+                className={`tv-track-row${current ? ' is-current' : ''}${isDragging ? ' is-dragging' : ''}${isDropTarget ? ' is-drop-target' : ''}`}
                 data-tv-focusable="true"
                 data-car-queue-index={car ? index : undefined}
                 style={windowed ? { top: `calc(${index} * var(--queue-row-step))` } : undefined}
@@ -109,10 +180,45 @@ const QueueContents = ({
                     <strong>{song.name}</strong>
                     <small>{getSongArtistLabel(song) || '—'}</small>
                 </span>
+                {canDragThis && (
+                    <span
+                        className="car-queue-drag-handle"
+                        role="presentation"
+                        aria-label={t('tv.car.queueDragReorder')}
+                        onClick={event => event.stopPropagation()}
+                        onPointerDown={event => {
+                            event.stopPropagation();
+                            event.currentTarget.setPointerCapture?.(event.pointerId);
+                            setSelection({ queue, index });
+                            setDragState({ from: index, over: index });
+                        }}
+                        onPointerMove={event => {
+                            if (!dragState || dragState.from !== index) return;
+                            event.stopPropagation();
+                            const nextOver = resolveDropIndex(event.clientY, dragState.over);
+                            if (nextOver !== dragState.over) {
+                                setDragState({ from: index, over: nextOver });
+                            }
+                        }}
+                        onPointerUp={event => {
+                            if (!dragState || dragState.from !== index) return;
+                            event.stopPropagation();
+                            const target = resolveDropIndex(event.clientY, dragState.over);
+                            setDragState(null);
+                            if (target !== index) applyEdit({ type: 'move', from: index, to: target });
+                        }}
+                        onPointerCancel={() => setDragState(null)}
+                    >
+                        <GripVertical size={18} />
+                    </span>
+                )}
             </button>
         );
     };
-    const rows = indices ? indices.map(index => renderRow(queue[index], index)) : queue.map(renderRow);
+    const visibleIndices = filteredIndices ?? indices;
+    const rows = visibleIndices
+        ? visibleIndices.map(index => renderRow(queue[index], index))
+        : queue.map(renderRow);
 
     return (
         <>
@@ -121,18 +227,87 @@ const QueueContents = ({
                     {!car && <span className="tv-overlay-icon"><ListMusic size={22} /></span>}
                     <span>
                         <h2 id="tv-queue-title">{t('tv.player.queue')}</h2>
-                        {car && <small>{t('tv.common.trackCount', { count: queue.length })}</small>}
+                        {car && (
+                            <small>
+                                {totalDuration
+                                    ? `${t('tv.common.trackCount', { count: queue.length })} · ${totalDuration}`
+                                    : t('tv.common.trackCount', { count: queue.length })}
+                            </small>
+                        )}
                     </span>
                 </div>
+                {car && onSaveAsPlaylist && queue.length > 0 && (
+                    <button
+                        type="button"
+                        className="car-queue-edit-button car-queue-save-button"
+                        data-tv-focusable="true"
+                        data-tv-focus-key="queue-save-playlist"
+                        aria-pressed={savingOpen}
+                        onClick={openSavePlaylist}
+                    >
+                        <BookmarkPlus size={16} />
+                        <span>{t('tv.car.queueSavePlaylist')}</span>
+                    </button>
+                )}
                 {(onEdit || editMode) && (
                     <button ref={editButtonRef} type="button" className="car-queue-edit-button"
                         data-tv-focusable="true" data-tv-focus-key="queue-edit" aria-pressed={editMode}
-                        onClick={() => { setEditing(value => !value); setSelection(undefined); }}>
+                        onClick={() => { setEditing(value => !value); setSelection(undefined); setDragState(null); }}>
                         {t(editMode ? 'tv.car.queueEditingDone' : 'tv.car.queueEditing')}
                     </button>
                 )}
                 {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
             </header>
+            {car && savingOpen && onSaveAsPlaylist && (
+                <div className="car-queue-save-bar">
+                    <input
+                        type="text"
+                        value={playlistName}
+                        onChange={event => setPlaylistName(event.target.value)}
+                        onKeyDown={event => {
+                            if (event.key === 'Enter') void submitSavePlaylist();
+                            if (event.key === 'Escape') setSavingOpen(false);
+                        }}
+                        placeholder={t('tv.car.queueSaveNamePlaceholder')}
+                        aria-label={t('tv.car.queueSaveNamePlaceholder')}
+                    />
+                    <button
+                        type="button"
+                        className="car-queue-edit-button"
+                        disabled={!playlistName.trim() || saveStatus === 'saving'}
+                        onClick={() => { void submitSavePlaylist(); }}
+                    >
+                        {t(saveStatus === 'saving' ? 'tv.car.queueSaving' : 'tv.car.queueSaveConfirm')}
+                    </button>
+                </div>
+            )}
+            {car && (saveStatus === 'saved' || saveStatus === 'error') && (
+                <div className={`car-queue-save-feedback${saveStatus === 'error' ? ' is-error' : ''}`}>
+                    {t(saveStatus === 'saved' ? 'tv.car.queueSaved' : 'tv.car.queueSaveFailed')}
+                </div>
+            )}
+            {car && queue.length > 0 && (
+                <div className="car-queue-search">
+                    <Search size={16} aria-hidden="true" />
+                    <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={event => setSearchQuery(event.target.value)}
+                        placeholder={t('tv.car.queueSearchPlaceholder')}
+                        aria-label={t('tv.car.queueSearchPlaceholder')}
+                    />
+                    {searchQuery && (
+                        <button
+                            type="button"
+                            className="car-queue-search-clear"
+                            aria-label={t('tv.car.queueSearchClear')}
+                            onClick={() => setSearchQuery('')}
+                        >
+                            <X size={16} />
+                        </button>
+                    )}
+                </div>
+            )}
             {editMode && (
                 <div ref={editActionsRef} className="car-queue-edit-actions" data-tv-focus-group="queue-edits">
                     {(['next', 'up', 'down', 'remove'] as const).map(type => (
@@ -163,6 +338,9 @@ const QueueContents = ({
             >
                 {queue.length === 0 && (
                     <div className="tv-overlay-empty">{t('tv.player.queueEmpty')}</div>
+                )}
+                {queue.length > 0 && isFiltering && rows.length === 0 && (
+                    <div className="tv-overlay-empty">{t('tv.car.queueSearchEmpty')}</div>
                 )}
                 {car ? (
                     <div
