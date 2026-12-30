@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { useTvAudioAnalyser } from '../tv/hooks/useTvAudioAnalyser';
 import type { TvPlaybackStatus } from '../tv/model/tvTypes';
-import { CAR_PERFORMANCE_CHANGE, getCarTargetFps } from './carPerformance';
+import { getCarTargetFps } from './carPerformance';
 
 // Sound-reactive wavy photon progress visualization for the violetLyrics car preset.
 
@@ -300,7 +300,6 @@ export const CarPhotonWaveCanvas = ({
         };
 
         wakeRef.current = scheduleFrame;
-        window.addEventListener(CAR_PERFORMANCE_CHANGE, updateFrameInterval);
         resizeObserver?.observe(canvas);
         if (typeof document !== 'undefined') {
             document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -310,7 +309,6 @@ export const CarPhotonWaveCanvas = ({
             wakeRef.current = null;
             if (frameId) window.cancelAnimationFrame(frameId);
             resizeObserver?.disconnect();
-            window.removeEventListener(CAR_PERFORMANCE_CHANGE, updateFrameInterval);
             if (typeof document !== 'undefined') {
                 document.removeEventListener('visibilitychange', handleVisibilityChange);
             }

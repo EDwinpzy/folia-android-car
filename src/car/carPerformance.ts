@@ -1,30 +1,11 @@
 // src/car/carPerformance.ts
-// Dynamic performance tiering for car head units (auto / high / balanced / eco).
+// Automatic performance tiering for car head units; manual preference is retired.
 
-import { getStoredString, setStoredString } from '../stores/storagePrimitives';
+import { removeStoredKey } from '../stores/storagePrimitives';
 
-export type CarPerformancePreference = 'auto' | 'high' | 'balanced' | 'eco';
 export type CarPerformanceTier = 'high' | 'balanced' | 'eco';
 
 export const CAR_PERFORMANCE_TIER_KEY = 'folia_car_performance_tier';
-export const CAR_PERFORMANCE_CHANGE = 'folia-car-performance-change';
-export const CAR_PERFORMANCE_PREFERENCES = ['auto', 'high', 'balanced', 'eco'] as const;
-
-const VALID_PREFERENCES = new Set<CarPerformancePreference>(CAR_PERFORMANCE_PREFERENCES);
-
-export const readCarPerformancePreference = (): CarPerformancePreference => {
-    const raw = getStoredString(CAR_PERFORMANCE_TIER_KEY, 'auto');
-    if (raw && VALID_PREFERENCES.has(raw as CarPerformancePreference)) {
-        return raw as CarPerformancePreference;
-    }
-    return 'auto';
-};
-
-export const writeCarPerformancePreference = (preference: CarPerformancePreference): void => {
-    setStoredString(CAR_PERFORMANCE_TIER_KEY, preference);
-    applyCarPerformanceAttribute(resolveCarPerformanceTier(preference));
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event(CAR_PERFORMANCE_CHANGE));
-};
 
 export const detectCarHardwareTier = (): CarPerformanceTier => {
     if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'balanced';
@@ -43,11 +24,7 @@ export const detectCarHardwareTier = (): CarPerformanceTier => {
     return 'balanced';
 };
 
-export const resolveCarPerformanceTier = (
-    preference: CarPerformancePreference = readCarPerformancePreference(),
-): CarPerformanceTier => (
-    preference === 'auto' ? detectCarHardwareTier() : preference
-);
+export const resolveCarPerformanceTier = (): CarPerformanceTier => detectCarHardwareTier();
 
 export const getCarTargetFps = (tier: CarPerformanceTier = resolveCarPerformanceTier()): number => {
     if (tier === 'high') return 60;
@@ -57,5 +34,6 @@ export const getCarTargetFps = (tier: CarPerformanceTier = resolveCarPerformance
 
 export const applyCarPerformanceAttribute = (tier: CarPerformanceTier = resolveCarPerformanceTier()): void => {
     if (typeof document === 'undefined') return;
+    removeStoredKey(CAR_PERFORMANCE_TIER_KEY);
     document.documentElement.dataset.carPerf = tier;
 };

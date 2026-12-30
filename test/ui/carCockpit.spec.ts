@@ -1001,6 +1001,12 @@ test('car rejects invalid audio, exhausts the online retry budget and skips once
 
 test('car rail puts search above settings, settings offer folder browser, recommend target, and auto-resume', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+        localStorage.setItem('folia_car_performance_tier', 'high');
+        localStorage.setItem('folia_car_nav_audio_mode', 'duck');
+        localStorage.setItem('folia_car_loudness_balance', 'true');
+    });
     await seedCarAudio(page);
     await page.goto('/car.html');
     const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
@@ -1020,13 +1026,13 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     await key('settings-recommend-daily').tap();
     expect(await page.evaluate(() => localStorage.getItem('folia_car_recommend_target'))).toBe('daily');
 
-    const performance = key('settings-performance');
-    await performance.tap();
-    await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'high');
-    await performance.tap();
-    await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'balanced');
-    await performance.tap();
+    await expect(key('settings-performance')).toHaveCount(0);
+    await expect(key('settings-nav-audio')).toHaveCount(0);
+    await expect(key('settings-audio-fx')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'eco');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('folia_car_performance_tier'))).toBeNull();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('folia_car_nav_audio_mode'))).toBeNull();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('folia_car_loudness_balance'))).toBeNull();
 
     await key('settings-auto-resume').tap();
     expect(await page.evaluate(() => localStorage.getItem('folia_car_auto_resume'))).toBe('true');
@@ -1054,7 +1060,7 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(11.5, 0);
 });
 
-test('car split-screen layouts, compact queue chrome, audio FX center, and navigation focus persist', async ({ page }) => {
+test('car split-screen layouts keep settings compact and the queue chrome minimal', async ({ page }) => {
     const key = (name: string) => page.locator(`[data-tv-focus-key="${name}"]`);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 720, height: 540 });
@@ -1099,19 +1105,12 @@ test('car split-screen layouts, compact queue chrome, audio FX center, and navig
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(key('car-section-settings')).toBeVisible();
 
-    // Verify audio FX center and navigation audio focus persistence in split-screen size.
+    // Verify retired audio/performance settings stay absent in split-screen size.
     await key('car-section-settings').tap();
-    await key('settings-nav-audio').tap();
-    expect(await page.evaluate(() => localStorage.getItem('folia_car_nav_audio_mode'))).toBe('duck');
-    await key('settings-nav-audio').tap();
-    expect(await page.evaluate(() => localStorage.getItem('folia_car_nav_audio_mode'))).toBe('pause');
-
-    await key('settings-audio-fx').tap();
-    await expect(page.locator('.car-audio-fx-panel')).toBeVisible();
-    await page.locator('.car-audio-fx-toggles button').first().tap();
-    expect(await page.evaluate(() => localStorage.getItem('folia_car_loudness_balance'))).toBe('true');
-    await page.locator('.car-audio-fx-presets button').nth(1).tap();
-    await expect(key('settings-audio-fx')).toContainText('重低音');
+    await expect(key('settings-performance')).toHaveCount(0);
+    await expect(key('settings-nav-audio')).toHaveCount(0);
+    await expect(key('settings-audio-fx')).toHaveCount(0);
+    await expect(key('settings-effects')).toBeVisible();
 
     // Open queue in narrow split-screen (640x720) and verify the compact chrome.
     await page.setViewportSize({ width: 640, height: 720 });

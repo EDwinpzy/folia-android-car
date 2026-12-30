@@ -9,6 +9,7 @@ import { useOnlineProviderAccountStore } from '../stores/useOnlineProviderAccoun
 import { TvApp } from '../tv/TvApp';
 import { hydrateTvProviderAccount } from '../tv/services/tvProviderData';
 import { applyCarPerformanceAttribute } from './carPerformance';
+import { clearRetiredCarAudioPreferences } from '../stores/useCarPlaybackSettingsStore';
 import '../tv/tv.css';
 import './car.css';
 import './carApple.css';
@@ -41,6 +42,7 @@ if (isAndroidCapacitor) {
 
 const syncSystemLanguage = () => changeAppLanguage(detectSystemLanguage());
 applyCarPerformanceAttribute();
+clearRetiredCarAudioPreferences();
 window.addEventListener('languagechange', () => { void syncSystemLanguage(); });
 
 void installNativeAndroidBridge({ installPlaybackBridge: false });
