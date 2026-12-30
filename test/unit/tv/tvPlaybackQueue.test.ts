@@ -406,11 +406,11 @@ describe('TV Personal FM queue', () => {
     });
 });
 
-it('system play advances a pending car skip and keeps its failure budget', async () => {
+it('car auto-skips unplayable songs by default and system play advances a pending skip', async () => {
     const transport = createTransport();
     transport.audioRef.current = document.createElement('audio');
     const enabled = useAudioSettingsStore.getState().autoSkipUnplayable;
-    useAudioSettingsStore.setState({ autoSkipUnplayable: true });
+    useAudioSettingsStore.setState({ autoSkipUnplayable: false });
     try {
         mocks.loadTvSongAudio.mockRejectedValue(Object.assign(new TvPlaybackSourceError('taken-down'), {
             reason: 'taken-down', failure: { case: 'taken-down', operation: 'audio', facts: {} },

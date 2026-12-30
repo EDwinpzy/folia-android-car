@@ -35,6 +35,10 @@ export const useTvAccount = ({ onProviderSwitch }: { onProviderSwitch?: () => vo
         controller,
         snapshot => snapshot.lastLoginCompletion,
     );
+    const logoutPending = useLibraryAccountSelector(
+        controller,
+        snapshot => snapshot.logout.status === 'pending',
+    );
     const activeAccount = useOnlineProviderAccountStore(state => state.accounts[state.activeProviderId]);
     const activeProvider = useMemo(
         () => providers.find(provider => provider.providerId === activeProviderId) ?? null,
@@ -97,9 +101,9 @@ export const useTvAccount = ({ onProviderSwitch }: { onProviderSwitch?: () => vo
         await controller.restartLocalService();
     }, [controller]);
 
-    const logout = useCallback(async () => {
-        await controller.logout(activeProviderId);
-    }, [activeProviderId, controller]);
+    const logout = useCallback(async (providerId: OnlineProviderId = activeProviderId) => (
+        controller.logout(providerId)
+    ), [activeProviderId, controller]);
 
     return {
         controller,
@@ -110,6 +114,7 @@ export const useTvAccount = ({ onProviderSwitch }: { onProviderSwitch?: () => vo
         login,
         pendingSwitch,
         lastLoginCompletion,
+        logoutPending,
         isAuthenticated: Boolean(activeAccount?.user),
         providerLabel: activeProvider?.shortName || activeProvider?.displayName || activeProviderId,
         startLogin,

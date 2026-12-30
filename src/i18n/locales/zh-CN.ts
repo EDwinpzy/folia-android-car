@@ -232,6 +232,7 @@ export default {
       "liquidMesh": "01 液态流光",
       "cinemaFull": "04 沉浸全屏",
       "filmWidescreen": "08 胶片宽银幕",
+      "driving": "驾驶模式",
       "color": "主题颜色",
       "preset": "跟随预设",
       "sand": "沙金",

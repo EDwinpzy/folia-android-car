@@ -343,7 +343,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await openThemeSettings();
     const player = page.locator('.car-themed-player');
     const presets = page.locator('.car-preset-grid button');
-    await expect(presets).toHaveCount(6);
+    await expect(presets).toHaveCount(7);
     await expect(page.locator('[data-tv-focus-key^="car-background-"], [data-tv-focus-key^="car-theme-"], input[type="file"]')).toHaveCount(0);
     await keyTap('car-dock-warmCover');
     await expect(page.locator('[data-tv-focus-key="car-dock-warmCover"]')).toHaveAttribute('aria-pressed', 'true');
@@ -432,10 +432,10 @@ test('recent songs open the full player and return to the library', async ({ pag
     expect(cinemaLyricsBox && Math.abs((cinemaLyricsBox.x + cinemaLyricsBox.width / 2) - 640) < 16
         && cinemaLyricsBox.y > 360).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('cinema-full.png') });
-    await keyTap('car-driving-toggle');
+    await expect(page.locator('[data-tv-focus-key="car-driving-toggle"]')).toHaveCount(0);
+    await pickThemeAndReturn('car-dock-driving');
+    await expect(player).toHaveAttribute('data-car-dock', 'driving');
     await expect(player).toHaveAttribute('data-car-driving', 'true');
-    await keyTap('car-driving-toggle');
-    await expect(player).toHaveAttribute('data-car-dock', 'cinemaFull');
     await pickThemeAndReturn('car-dock-filmWidescreen');
     await expect(player).toHaveAttribute('data-car-dock', 'filmWidescreen');
     await page.screenshot({ path: testInfo.outputPath('film-widescreen.png') });
@@ -484,7 +484,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     }
 });
 
-test('car driving mode keeps the current track and offers touch and D-pad controls', async ({ page }, testInfo) => {
+test('car driving theme keeps the current track and offers touch and D-pad controls', async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedCarAudio(page);
     await page.route('**/folia-car-fixture*', route => route.abort());
@@ -496,21 +496,24 @@ test('car driving mode keeps the current track and offers touch and D-pad contro
     const playerTitle = () => player.locator('h1:visible, .tv-control-main > .tv-control-song strong:visible');
     await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
     await expect(key('controls-effects')).toHaveCount(0);
+    await expect(key('car-driving-toggle')).toHaveCount(0);
     await key('controls-next').tap();
     await expect(playerTitle()).toHaveText('日落公路');
-    const toggle = key('car-driving-toggle');
     const play = key('controls-play');
     await expect(play).toHaveAccessibleName('暂停');
     await play.tap();
     const audio = page.locator('audio').first();
     await expect.poll(() => audio.evaluate(element => (element as HTMLAudioElement).paused)).toBe(true);
     const position = await audio.evaluate(element => (element as HTMLAudioElement).currentTime);
-    await key('car-player-back').focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(toggle).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await expect(toggle).toBeFocused();
+    await key('car-player-back').tap();
+    await key('car-section-settings').tap();
+    await key('settings-effects').tap();
+    await key('car-dock-driving').tap();
+    await expect(key('car-dock-driving')).toHaveAttribute('aria-pressed', 'true');
+    await key('overlay-close').tap();
+    await key('car-open-player').tap();
+    await expect(player).toHaveAttribute('data-car-dock', 'driving');
+    await expect(player).toHaveAttribute('data-car-driving', 'true');
     await expect(playerTitle()).toHaveText('日落公路');
     expect(await audio.evaluate(element => (element as HTMLAudioElement).currentTime)).toBe(position);
     await expect(page.locator('.car-driving-line')).toHaveText('天色慢慢亮起来');
@@ -522,7 +525,7 @@ test('car driving mode keeps the current track and offers touch and D-pad contro
 
     for (const [width, height] of [[800, 480], [1280, 720]]) {
         await page.setViewportSize({ width, height });
-        for (const id of ['controls-prev', 'controls-play', 'controls-next', 'controls-queue', 'car-driving-toggle']) {
+        for (const id of ['controls-prev', 'controls-play', 'controls-next', 'controls-queue', 'car-player-back']) {
             await expect(key(id)).toBeInViewport({ ratio: 1 });
             const bounds = await key(id).boundingBox();
             if (!bounds) throw new Error(`Missing driving control: ${id}`);
@@ -536,22 +539,7 @@ test('car driving mode keeps the current track and offers touch and D-pad contro
     await key('queue-current').focus();
     await page.keyboard.press('Escape');
     await expect(page.locator('#tv-layer-queue')).toBeHidden();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await play.focus();
-    for (let step = 0; step < 3; step += 1) {
-        const focused = await page.locator(':focus').getAttribute('data-tv-focus-key');
-        if (focused === 'car-driving-toggle') break;
-        await page.keyboard.press(focused === 'car-player-back' ? 'ArrowRight' : 'ArrowUp');
-    }
-    if (await key('car-player-back').evaluate(el => el === document.activeElement)) {
-        await page.keyboard.press('ArrowRight');
-    }
-    await expect(toggle).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
-    await expect(playerTitle()).toHaveText('日落公路');
-    await page.keyboard.press('Enter');
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(player).toHaveAttribute('data-car-driving', 'true');
 
     const stage = await page.locator('.car-driving-copy').boundingBox();
     if (!stage) throw new Error('Missing driving stage');
@@ -885,14 +873,8 @@ test('car limits automatic skips, preserves login failures and cancels on pause'
     await seedCarAudio(page, true);
     await page.goto('/car.html');
     const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
-    const toggle = key('settings-skip-unplayable');
     await key('car-section-settings').tap();
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await toggle.tap();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    await page.reload();
-    await key('car-section-settings').tap();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(key('settings-skip-unplayable')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('skip-setting.png') });
     const fail = (reason: string) => page.evaluate(value => sessionStorage.setItem('failure', value), reason);
     const detail = page.locator('.car-song-copy small');
@@ -917,7 +899,6 @@ test('car limits automatic skips, preserves login failures and cancels on pause'
 
 test('car skips missing local tracks and allows cancelling decoder errors', async ({ page }) => {
     await seedCarAudio(page);
-    await page.addInitScript(() => localStorage.setItem('folia_auto_skip_unplayable', 'true'));
     await page.goto('/car.html');
     const play = page.locator('[data-tv-focus-key="car-play"]');
     const detail = page.locator('.car-song-copy small');

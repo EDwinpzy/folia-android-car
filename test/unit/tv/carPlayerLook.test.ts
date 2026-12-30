@@ -22,8 +22,8 @@ describe('car player presets', () => {
         expect(parseCarPlayerLook({ dock: 'vinyl', color: '#abc' })).toEqual({ dock: 'vinyl' });
     });
 
-    it('accepts and round-trips the three new car presets', () => {
-        for (const dock of ['liquidMesh', 'cinemaFull', 'filmWidescreen'] as const) {
+    it('accepts and round-trips the newer car presets including driving mode', () => {
+        for (const dock of ['liquidMesh', 'cinemaFull', 'filmWidescreen', 'driving'] as const) {
             const carPlayerLook = { dock };
             expect(parseCarPlayerLook(carPlayerLook)).toEqual(carPlayerLook);
             expect(decompressConfig(compressConfig({ carPlayerLook }))).toEqual({ carPlayerLook });
