@@ -19,15 +19,21 @@ afterEach(() => {
 });
 
 it('automatically checks every hour and starts the verified download by default', async () => {
+    let resolveDownload: (result: object) => void = () => undefined;
+    let emitNativeState: (status: object) => void = () => undefined;
     const checkNow = vi.fn().mockResolvedValue({
         state: 'available', versionName: '0.7.27-android.457', tag: 'v0.7.27-android.457', percent: 0,
     });
-    const downloadAndInstall = vi.fn().mockResolvedValue({
-        state: 'ready', versionName: '0.7.27-android.457', tag: 'v0.7.27-android.457', percent: 100,
-    });
+    const downloadAndInstall = vi.fn().mockImplementation(() => new Promise(resolve => {
+        resolveDownload = resolve;
+    }));
     const setAutoEnabled = vi.fn().mockResolvedValue(undefined);
     const module = await loadUpdater({
         getStatus: vi.fn().mockResolvedValue({ state: 'idle', currentVersion: '0.7.27-android.456' }),
+        addListener: vi.fn((_event: string, listener: typeof emitNativeState) => {
+            emitNativeState = listener;
+            return Promise.resolve({ remove: () => undefined });
+        }),
         checkNow, downloadAndInstall, setAutoEnabled,
     });
     const seen: string[] = [];
@@ -39,14 +45,69 @@ it('automatically checks every hour and starts the verified download by default'
     expect(setAutoEnabled).toHaveBeenCalledWith({ enabled: true });
     expect(checkNow).toHaveBeenCalledWith({ manual: false, intervalMs: 60 * 60 * 1000 });
     expect(downloadAndInstall).toHaveBeenCalledExactlyOnceWith({ auto: true });
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
+
+    emitNativeState({ state: 'downloading', versionName: '0.7.27-android.457', tag: 'v0.7.27-android.457', percent: 55 });
+    expect(module.carAppUpdater.getSnapshot().state).toBe('downloading');
+    expect(module.carAppUpdater.getSnapshot().percent).toBe(55);
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
+
+    resolveDownload({
+        state: 'ready', versionName: '0.7.27-android.457', tag: 'v0.7.27-android.457', percent: 100,
+    });
+    await Promise.resolve();
+    await Promise.resolve();
     expect(module.carAppUpdater.getSnapshot().state).toBe('ready');
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
     expect(seen).toContain('available');
+    expect(seen).toContain('downloading');
 
     module.carAppUpdater.dismissPrompt();
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
 
     unsubscribe();
+});
+
+it('starts background download when startup status already reports an available update', async () => {
+    let resolveDownload: (result: object) => void = () => undefined;
+    const downloadAndInstall = vi.fn().mockImplementation(() => new Promise(resolve => {
+        resolveDownload = resolve;
+    }));
+    const module = await loadUpdater({
+        getStatus: vi.fn().mockResolvedValue({
+            state: 'available', versionName: '0.7.27-android.477', tag: 'v0.7.27-android.477', percent: 0,
+        }),
+        checkNow: vi.fn().mockResolvedValue({ state: 'downloading', skipped: true }),
+        downloadAndInstall,
+    });
+
+    await module.initCarAppUpdater(true);
+    expect(downloadAndInstall).toHaveBeenCalledExactlyOnceWith({ auto: true });
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
+
+    resolveDownload({
+        state: 'ready', versionName: '0.7.27-android.477', tag: 'v0.7.27-android.477', percent: 100,
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(module.carAppUpdater.getSnapshot().state).toBe('ready');
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
+});
+
+it('starts background download automatically when manual check finds an update with auto-update enabled', async () => {
+    const release = { state: 'available', versionName: '0.7.27-android.477', tag: 'v0.7.27-android.477', percent: 0 };
+    const downloadAndInstall = vi.fn().mockResolvedValue({ ...release, state: 'ready', percent: 100 });
+    const module = await loadUpdater({
+        getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
+        checkNow: vi.fn().mockResolvedValue(release),
+        downloadAndInstall,
+    });
+
+    await module.initCarAppUpdater(true);
+    await module.carAppUpdater.manualCheck();
+    expect(downloadAndInstall).toHaveBeenCalledExactlyOnceWith({ auto: true });
+    expect(module.carAppUpdater.getSnapshot().state).toBe('ready');
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
 });
 
 it('checks with automatic downloads disabled and honors the command palette toggle', async () => {

@@ -150,7 +150,12 @@ const runDownload = (automatic: boolean): Promise<CarUpdateSnapshot> => {
     }
     const result = plugin.downloadAndInstall({ auto: automatic })
         .then(result => {
-            emit(result);
+            const nextState = UPDATE_STATES.has(result.state as CarUpdateState)
+                ? (result.state as CarUpdateState)
+                : snapshot.state;
+            const shouldPrompt = nextState === 'permission-required'
+                || (nextState === 'ready' && (!automatic || result.alreadyPrompted !== true));
+            emit(result, shouldPrompt ? true : undefined);
             return snapshot;
         })
         .catch((error: unknown) => {
@@ -183,11 +188,17 @@ const runCheck = async (manual: boolean): Promise<CarUpdateSnapshot> => {
             ? (result.state as CarUpdateState)
             : snapshot.state;
         const canPrompt = manual || result.alreadyPrompted !== true;
+        const shouldAutoDownload = autoEnabled
+            && Boolean(result.tag)
+            && (manual
+                ? nextState === 'available'
+                : canPrompt && (nextState === 'ready' || nextState === 'available'));
         const shouldPrompt = canPrompt && isPromptableState(nextState)
-            && (result.skipped !== true || nextState === 'ready');
+            && (manual
+                ? true
+                : nextState === 'ready' || (!shouldAutoDownload && result.skipped !== true));
         emit(result, shouldPrompt ? true : undefined);
-        if (!manual && autoEnabled && canPrompt && result.tag
-            && (nextState === 'ready' || (nextState === 'available' && result.skipped !== true))) {
+        if (shouldAutoDownload) {
             return await runDownload(true);
         }
     } catch (error) {
@@ -238,7 +249,11 @@ export const initCarAppUpdater = async (enabled = true): Promise<void> => {
         const currentState = UPDATE_STATES.has(current.state as CarUpdateState)
             ? (current.state as CarUpdateState)
             : snapshot.state;
-        emit(current, current.alreadyPrompted !== true && isPromptableState(currentState) ? true : undefined);
+        const canPrompt = current.alreadyPrompted !== true;
+        const shouldAutoDownload = autoEnabled && canPrompt && Boolean(current.tag) && currentState === 'available';
+        const shouldPrompt = canPrompt && isPromptableState(currentState) && !shouldAutoDownload;
+        emit(current, shouldPrompt ? true : undefined);
+        if (shouldAutoDownload) void runDownload(true);
     } catch {
         // Status is hydrated by checkNow.
     }
