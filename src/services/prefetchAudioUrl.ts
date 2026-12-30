@@ -28,13 +28,14 @@ export const resolvePrefetchAudioUrl = async (
 ): Promise<PrefetchedAudioUrl | null> => {
     const sourceRef = getPlaybackSourceRef(song);
     const providerId = sourceRef.kind === 'online' ? sourceRef.providerId : undefined;
+    const isAborted = () => signal.aborted;
     // The provider's own player fetches what it plays; there is no URL for this app to prefetch.
     if (omni.canPlayExternally(song)) return null;
     try {
         // A copy fetched at another level than the one asked for does not count: playback will
         // pass it over, so the song gets a URL here like one with no copy.
         const audioExists = await hasCachedSongAudio(song, providerId ? omni.resolveAudioQuality(providerId, audioQuality) : undefined);
-        if (signal.aborted) return null;
+        if (isAborted()) return null;
         if (audioExists) {
             console.log(`[Prefetch] Audio already cached for: ${song.name}`);
             return { audioUrl: 'CACHED_IN_DB' };
@@ -47,7 +48,7 @@ export const resolvePrefetchAudioUrl = async (
         }
 
         const audioSource = await omni.getAudioSource(song, audioQuality);
-        if (signal.aborted) return null;
+        if (isAborted()) return null;
         const url = toPlayableAudioUrl(audioSource?.url);
         if (!url) return null;
         console.log(`[Prefetch] Got audio URL for: ${song.name} (quality: ${audioQuality})`);

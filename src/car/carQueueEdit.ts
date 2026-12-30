@@ -44,7 +44,7 @@ export const editUpcomingCarQueue = (
 export const formatCarQueueDuration = (songs: readonly SongResult[]): string => {
     let totalMs = 0;
     for (const song of songs) {
-        const durationMs = Number(song.durationMs);
+        const durationMs = song.durationMs;
         if (Number.isFinite(durationMs) && durationMs > 0) totalMs += durationMs;
     }
     const totalSeconds = Math.floor(totalMs / 1000);
@@ -68,7 +68,8 @@ export const filterCarQueueIndices = (
     const matches: number[] = [];
     for (let index = 0; index < songs.length; index += 1) {
         const song = songs[index];
-        const haystack = `${song.name ?? ''} ${getArtist(song)} ${song.album?.name ?? ''}`.toLowerCase();
+        const albumName = typeof song.album.name === 'string' ? song.album.name : '';
+        const haystack = `${song.name} ${getArtist(song)} ${albumName}`.toLowerCase();
         if (haystack.includes(needle)) matches.push(index);
     }
     return matches;

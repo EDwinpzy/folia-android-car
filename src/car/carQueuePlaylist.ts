@@ -28,7 +28,7 @@ export const saveCarQueueAsPlaylist = async (
     }
     const localIds = songs
         .filter(isLocalPlaybackSong)
-        .map(song => song.localRef?.songId)
+        .map(song => song.localRef.songId)
         .filter((id): id is string => Boolean(id));
     const loaded = await Promise.all(localIds.map(id => getLocalSong(id)));
     const localSongs = loaded.filter((song): song is LocalSong => Boolean(song));

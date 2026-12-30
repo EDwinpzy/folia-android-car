@@ -59,9 +59,9 @@ describe('editing the car queue', () => {
             makeSong('Morning Coffee', 180_000, 'Sunbeam', 'Acoustic'),
             makeSong('Night Rain', 240_000, 'Neon Pulse', 'City Lights'),
         ];
-        expect(filterCarQueueIndices(catalog, '', song => song.artists?.[0]?.name ?? '')).toEqual([0, 1, 2]);
-        expect(filterCarQueueIndices(catalog, 'neon', song => song.artists?.[0]?.name ?? '')).toEqual([0, 2]);
-        expect(filterCarQueueIndices(catalog, 'ACOUSTIC', song => song.artists?.[0]?.name ?? '')).toEqual([1]);
-        expect(filterCarQueueIndices(catalog, 'missing', song => song.artists?.[0]?.name ?? '')).toEqual([]);
+        expect(filterCarQueueIndices(catalog, '', song => song.artists[0]?.name ?? '')).toEqual([0, 1, 2]);
+        expect(filterCarQueueIndices(catalog, 'neon', song => song.artists[0]?.name ?? '')).toEqual([0, 2]);
+        expect(filterCarQueueIndices(catalog, 'ACOUSTIC', song => song.artists[0]?.name ?? '')).toEqual([1]);
+        expect(filterCarQueueIndices(catalog, 'missing', song => song.artists[0]?.name ?? '')).toEqual([]);
     });
 });

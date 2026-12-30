@@ -188,7 +188,9 @@ const QueueContents = ({
                         onClick={event => event.stopPropagation()}
                         onPointerDown={event => {
                             event.stopPropagation();
-                            event.currentTarget.setPointerCapture?.(event.pointerId);
+                            if (typeof event.currentTarget.setPointerCapture === 'function') {
+                                event.currentTarget.setPointerCapture(event.pointerId);
+                            }
                             setSelection({ queue, index });
                             setDragState({ from: index, over: index });
                         }}
@@ -312,13 +314,13 @@ const QueueContents = ({
                 <div ref={editActionsRef} className="car-queue-edit-actions" data-tv-focus-group="queue-edits">
                     {(['next', 'up', 'down', 'remove'] as const).map(type => (
                         type === 'next' && !canScheduleNext ? null :
-                        <button type="button" key={type} className="car-queue-edit-button"
-                            data-tv-focusable="true" data-tv-focus-key={`queue-edit-${type}`}
-                            disabled={!onEdit || selected === undefined || (type === 'down' && selected === queue.length - 1)
-                                || ((type === 'up' || type === 'next') && selected === currentIndex + 1)}
-                            onClick={() => { if (selected !== undefined) applyEdit({ type, index: selected }); }}>
-                            {t(`tv.car.queueEditActions.${type}`)}
-                        </button>
+                            <button type="button" key={type} className="car-queue-edit-button"
+                                data-tv-focusable="true" data-tv-focus-key={`queue-edit-${type}`}
+                                disabled={!onEdit || selected === undefined || (type === 'down' && selected === queue.length - 1)
+                                    || ((type === 'up' || type === 'next') && selected === currentIndex + 1)}
+                                onClick={() => { if (selected !== undefined) applyEdit({ type, index: selected }); }}>
+                                {t(`tv.car.queueEditActions.${type}`)}
+                            </button>
                     ))}
                     <button type="button" className="car-queue-edit-button"
                         data-tv-focusable="true" data-tv-focus-key="queue-edit-clear"

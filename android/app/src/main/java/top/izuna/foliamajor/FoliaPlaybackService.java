@@ -881,6 +881,12 @@ public class FoliaPlaybackService extends MediaBrowserService {
         return carAudio.readSpectrumSamples();
     }
 
+    void setCarAudioEffects(boolean eqEnabled, double[] gainsDb, double loudnessGainDb, boolean fadeEnabled) {
+        if (carAudio != null) {
+            carAudio.setEffects(eqEnabled, gainsDb, loudnessGainDb, fadeEnabled);
+        }
+    }
+
     static void releaseCarAudioAfterRendererLoss() {
         FoliaPlaybackService service = foregroundInstance;
         if (service != null) service.stopCarAudio(service.carAudioRequest);

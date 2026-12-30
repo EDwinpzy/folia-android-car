@@ -53,6 +53,10 @@ export type TvNativePlaybackPlugin = {
         songKey?: string;
         play?: boolean;
         position?: number;
+        eqEnabled?: boolean;
+        gains?: number[];
+        loudnessGainDb?: number;
+        fadeEnabled?: boolean;
     }) => Promise<{
         accepted: boolean;
         state?: 'loading' | 'playing' | 'paused' | 'ended' | 'error';

@@ -7,6 +7,7 @@ import androidx.media3.common.Player;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PluginCall;
+import org.json.JSONArray;
 
 /** Dispatches car audio bridge calls to the active playback service. */
 final class CarAudioBridge {
@@ -24,6 +25,22 @@ final class CarAudioBridge {
             double seconds = call.getDouble("position", 0.0);
             if (service == null || request.isEmpty() || request.length() > 80) {
                 call.resolve(new JSObject().put("accepted", false));
+                return;
+            }
+            if ("effects".equals(action)) {
+                boolean eqEnabled = Boolean.TRUE.equals(call.getBoolean("eqEnabled", false));
+                double loudnessGainDb = call.getDouble("loudnessGainDb", 0.0);
+                boolean fadeEnabled = !Boolean.FALSE.equals(call.getBoolean("fadeEnabled", true));
+                JSONArray gainsArray = call.getArray("gains");
+                double[] gains = new double[CarAudioEffectsProcessor.BAND_FREQUENCIES_HZ.length];
+                if (gainsArray != null) {
+                    int count = Math.min(gains.length, gainsArray.length());
+                    for (int i = 0; i < count; i++) {
+                        gains[i] = gainsArray.optDouble(i, 0.0);
+                    }
+                }
+                service.setCarAudioEffects(eqEnabled, gains, loudnessGainDb, fadeEnabled);
+                call.resolve(new JSObject().put("accepted", true));
                 return;
             }
             long position = Double.isFinite(seconds) ? (long) (Math.max(0.0, seconds) * 1000.0) : 0L;

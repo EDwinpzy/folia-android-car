@@ -24,6 +24,7 @@ import androidx.media3.exoplayer.audio.TeeAudioProcessor;
 @UnstableApi
 final class CarAudioEngine {
     private final ExoPlayer player;
+    private final CarAudioEffectsProcessor effectsProcessor = new CarAudioEffectsProcessor();
     private final SpectrumTap spectrumTap = new SpectrumTap();
 
     CarAudioEngine(Context context, Player.Listener listener) {
@@ -34,7 +35,7 @@ final class CarAudioEngine {
                 return new DefaultAudioSink.Builder(environment)
                     .setEnableFloatOutput(floatOutput)
                     .setEnableAudioTrackPlaybackParams(playbackParameters)
-                    .setAudioProcessors(new AudioProcessor[] { new TeeAudioProcessor(spectrumTap) })
+                    .setAudioProcessors(new AudioProcessor[] { effectsProcessor, new TeeAudioProcessor(spectrumTap) })
                     .build();
             }
         };
@@ -54,13 +55,19 @@ final class CarAudioEngine {
         player.setMediaItem(new MediaItem.Builder().setUri(uri).setMediaId(trackId).build(),
             Math.max(0L, positionMs));
         player.prepare();
+        if (play) effectsProcessor.triggerFadeIn();
         player.setPlayWhenReady(play);
     }
 
     void play() {
         if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
         if (player.getPlaybackState() == Player.STATE_ENDED) player.seekToDefaultPosition();
+        effectsProcessor.triggerFadeIn();
         player.play();
+    }
+
+    void setEffects(boolean eqEnabled, double[] gainsDb, double loudnessGainDb, boolean fadeEnabled) {
+        effectsProcessor.setEffects(eqEnabled, gainsDb, loudnessGainDb, fadeEnabled);
     }
 
     void pause() {

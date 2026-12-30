@@ -96,7 +96,7 @@ export const useMediaRecentPlaysRecorder = ({
             // The account at that moment: a listener can sign out or in during the song. A Navidrome
             // song's is the user at its server; a local file has none.
             const accountId = source.kind === 'online'
-                ? String(useOnlineProviderAccountStore.getState().accounts[source.providerId]?.user?.id ?? '')
+                ? String(useOnlineProviderAccountStore.getState().accounts[source.providerId].user?.id ?? '')
                 : source.kind === 'navidrome' ? navidromePlayAccount(getNavidromeConfig()) : '';
             if (reports === 0) noteSongPlayed(heard, accountId);
             else noteSongListened(heard, accountId, lengthOf(audio, heard) * 1000, reports > 1);

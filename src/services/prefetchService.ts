@@ -5,9 +5,8 @@
  * Handles URL expiration (1200s TTL) and re-prefetches on queue changes.
  */
 
-import { ReplayGainInfo, SongResult, LyricData, OnlineLyricsState, type LyricProviderSource } from '../types';
+import { SongResult, LyricData, OnlineLyricsState } from '../types';
 import { migrateLyricDataRenderHints } from '../utils/lyrics/renderHints';
-import { isPureMusicLyricText } from '../utils/lyrics/pureMusic';
 import { autoMatchBestLyric } from '../utils/lyrics/autoMatchBestLyric';
 import { getPlatformLyricSource } from '../utils/lyrics/lyricSources';
 import { settlesOnOwnWordTiming } from '../utils/lyrics/ownWordTiming';
@@ -16,12 +15,10 @@ import type { AudioQualityPreference, MediaId } from '../types/onlineMusic';
 import { getPlaybackSongKey, getPlaybackSourceRef, resolveNavidromePlaybackCarrier } from '../utils/appPlaybackGuards';
 import { nextTransitionSong, queueIndexOf } from '../utils/playbackNeighbors';
 import { omni } from './onlineMusic/omni';
-import { getSongResourceCacheKey } from './onlineMusic/resourceKeys';
-import { getSongCacheWithLegacyMigration, hasCachedSongAudio } from './onlineMusic/resourceCache';
-import { toPlayableAudioUrl, toSafePlaybackUrl } from '../utils/appPlaybackHelpers';
+import { getSongCacheWithLegacyMigration } from './onlineMusic/resourceCache';
+import { toSafePlaybackUrl } from '../utils/appPlaybackHelpers';
 import { resolvePrefetchAudioUrl, type PrefetchedAudioUrl } from './prefetchAudioUrl';
 import {
-    PREFETCH_URL_TTL_MS,
     getPrefetchSongKey,
     isUrlValid,
     prefetchCache,
@@ -38,8 +35,6 @@ import { modeNeedsBeatGrid } from './automix/transitionStrategy';
 import { useLyricSettingsStore } from '../stores/useLyricSettingsStore';
 import { useAutomixSettingsStore } from '../stores/useAutomixSettingsStore';
 import { useAudioSettingsStore } from '../stores/useAudioSettingsStore';
-import { onlineFailureOf } from './onlineMusic/failure/onlineFailureCase';
-import { noteOnlineRequestCooldown, onlineRequestCooldown } from './onlineMusic/failure/onlineRequestCooldown';
 import { usePlaybackStore } from '../stores/usePlaybackStore';
 import { getExternalSong, isExternalPlaybackReadyForPrefetch, subscribeExternalPlayback } from './onlineMusic/externalPlayback';
 
@@ -59,7 +54,6 @@ export { isUrlValid, updatePrefetchedAudioUrl, type PrefetchedSongData };
 // one-ahead value was protecting was already protected a layer down.
 const PREFETCH_COUNT_NEXT = 2;  // The next two songs' light resources (URL + lyrics + cover)
 const PREFETCH_COUNT_PREV = 1;  // One behind, so "previous" is instant rather than a refetch
-const URL_TTL_MS = PREFETCH_URL_TTL_MS;
 const MAX_PREFETCH_CACHE_SIZE = 200; // Evict least recently used entries beyond this limit
 
 /**

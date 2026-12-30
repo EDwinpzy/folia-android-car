@@ -2,6 +2,11 @@
 
 import { carFailureNext } from '../../car/carFailureSkip';
 import { watchCarNetwork } from '../../car/carNetworkRecovery';
+import {
+    applyCarWebAudioEffects,
+    computeCarAudioEffectsParams,
+    syncCarNativeAudioEffects,
+} from '../../car/carAudioEffects';
 import { editUpcomingCarQueue, type CarQueueEdit } from '../../car/carQueueEdit';
 import { matchCarQueue, readCarPosition, saveCarPosition, trackCarPosition } from '../../car/carPlaybackPosition';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -113,6 +118,9 @@ export type TvPlaybackQueueModel = {
  */
 export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): TvPlaybackQueueModel => {
     const audioQuality = useAudioSettingsStore(state => isCar ? 'hires' : state.audioQuality);
+    const audioEqualizerSettings = useAudioSettingsStore(state => state.audioEqualizerSettings);
+    const playbackFadeEnabled = useAudioSettingsStore(state => state.playbackFadeEnabled);
+    const loudnessBalanceEnabled = useCarPlaybackSettingsStore(state => state.loudnessBalanceEnabled);
     const activeProviderId = useOnlineProviderAccountStore(state => state.activeProviderId);
     const userId = useOnlineProviderAccountStore(state => {
         const providerId = state.activeProviderId;
@@ -362,7 +370,8 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                 }
                 let savedPosition = startSeconds;
                 const look = useCarPlayerSettingsStore.getState().carPlayerLook;
-                const requiresWebSpectrum = (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics';
+                const requiresWebSpectrum = look.spectrum === undefined
+                    && (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics';
                 const carNative = isCar && (isLocalPlaybackSong(song) || (attempt === 0
                     && !requiresWebSpectrum
                     && resolved.audioSrc.startsWith('http://127.0.0.1:')
@@ -746,6 +755,28 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     }, [transport.status]);
 
     useEffect(() => {
+        if (!isCar) return;
+        const params = computeCarAudioEffectsParams({
+            equalizer: audioEqualizerSettings,
+            loudnessEnabled: loudnessBalanceEnabled,
+            replayGain: tvSong?.replayGain,
+            fadeEnabled: playbackFadeEnabled,
+        });
+        syncCarNativeAudioEffects(params);
+        if (!transport.nativeMedia) {
+            applyCarWebAudioEffects(audioRef.current, params);
+        }
+    }, [
+        audioEqualizerSettings,
+        audioRef,
+        isCar,
+        loudnessBalanceEnabled,
+        playbackFadeEnabled,
+        transport.nativeMedia,
+        tvSong?.replayGain,
+    ]);
+
+    useEffect(() => {
         if (!isCar || (playMode !== 'list' && playMode !== 'shuffle') || currentIndex < 0
             || queue.length < 2 || transport.duration <= CAR_PREFETCH_WINDOW_SECONDS) return;
         const nextIndex = playMode === 'shuffle' && personalFmRef.current === null
@@ -753,7 +784,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             : (currentIndex + 1 < queue.length ? currentIndex + 1 : 0);
         if (playMode === 'list' && nextIndex === 0 && personalFmRef.current !== null) return;
         const next = queue[nextIndex];
-        if (!next || !isOnlinePlaybackSong(next)) return;
+        if (!isOnlinePlaybackSong(next)) return;
         const nextSongKey = getPlaybackSongKey(next);
 
         const controller = new AbortController();

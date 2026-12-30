@@ -4,6 +4,7 @@ import { getStoredBoolean, getStoredString, setStoredBoolean, setStoredString } 
 // Car-only startup resume and recommend-tab target preferences.
 const CAR_AUTO_RESUME_STORAGE_KEY = 'folia_car_auto_resume';
 const CAR_RECOMMEND_TARGET_STORAGE_KEY = 'folia_car_recommend_target';
+const CAR_LOUDNESS_BALANCE_STORAGE_KEY = 'folia_car_loudness_balance';
 
 export type CarRecommendTarget = 'guess-you-like' | 'personal-fm' | 'daily';
 
@@ -25,11 +26,14 @@ const readRecommendTarget = (): CarRecommendTarget => {
 export const useCarPlaybackSettingsStore = create<{
     autoResumeOnLaunch: boolean;
     recommendTarget: CarRecommendTarget;
+    loudnessBalanceEnabled: boolean;
     setAutoResumeOnLaunch: (enabled: boolean) => void;
     setRecommendTarget: (target: CarRecommendTarget) => void;
+    setLoudnessBalanceEnabled: (enabled: boolean) => void;
 }>(set => ({
     autoResumeOnLaunch: getStoredBoolean(CAR_AUTO_RESUME_STORAGE_KEY, false),
     recommendTarget: readRecommendTarget(),
+    loudnessBalanceEnabled: getStoredBoolean(CAR_LOUDNESS_BALANCE_STORAGE_KEY, false),
     setAutoResumeOnLaunch: enabled => {
         setStoredBoolean(CAR_AUTO_RESUME_STORAGE_KEY, enabled);
         set({ autoResumeOnLaunch: enabled });
@@ -37,5 +41,9 @@ export const useCarPlaybackSettingsStore = create<{
     setRecommendTarget: target => {
         setStoredString(CAR_RECOMMEND_TARGET_STORAGE_KEY, target);
         set({ recommendTarget: target });
+    },
+    setLoudnessBalanceEnabled: enabled => {
+        setStoredBoolean(CAR_LOUDNESS_BALANCE_STORAGE_KEY, enabled);
+        set({ loudnessBalanceEnabled: enabled });
     },
 }));

@@ -513,12 +513,13 @@ it('car keeps only the latest song audio and lyrics after 100 rapid track switch
             }),
         });
     }));
-    mocks.loadTvSongLyrics.mockImplementation(async ({ song, onLyrics }) => {
-        onLyrics({ lines: [{ startTime: 0, endTime: 1, content: `Lyric ${song.id}` }] } as never);
+    mocks.loadTvSongLyrics.mockImplementation(({ song, onLyrics }: { song: SongResult; onLyrics: (lyrics: unknown) => void }) => {
+        onLyrics({ lines: [{ startTime: 0, endTime: 1, content: `Lyric ${song.id}` }] });
+        return Promise.resolve();
     });
 
     await renderQueue(transport, true);
-    await act(async () => {
+    act(() => {
         queue.playQueue(catalog, 0);
         for (let i = 1; i <= 100; i += 1) {
             queue.playQueueItem(i);
@@ -542,7 +543,7 @@ it('car keeps only the latest song audio and lyrics after 100 rapid track switch
     expect(transport.loadSource).toHaveBeenCalledWith('https://cdn.example.com/100.mp3', true, 0);
     expect(queue.currentIndex).toBe(100);
     expect(queue.currentSong?.id).toBe('rapid-100');
-    expect((queue.lyrics?.lines?.[0] as unknown as { content?: string })?.content).toBe('Lyric rapid-100');
+    expect((queue.lyrics?.lines[0] as unknown as { content?: string }).content).toBe('Lyric rapid-100');
 });
 
 it('car preserves entitlement-required failure without silent quality downgrade', async () => {
