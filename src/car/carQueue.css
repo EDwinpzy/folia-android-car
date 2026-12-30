@@ -108,26 +108,30 @@
     border-radius: 8px;
     color: var(--apple-primary);
     background: var(--apple-fill);
+    white-space: nowrap;
 }
 
 .car-queue-edit-button:disabled { opacity: 0.45; }
 .car-queue-sidebar .tv-track-row[aria-pressed="true"] { outline: 2px solid var(--car-accent); outline-offset: -2px; }
 
 .tv-app.is-car .car-queue-sidebar .tv-overlay-header {
+    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: var(--queue-gap);
-    padding: var(--queue-gap) var(--queue-gap) var(--queue-gap) calc(2 * var(--queue-gap));
+    row-gap: 6px;
+    padding: var(--queue-gap) calc(2 * var(--queue-gap));
     touch-action: auto;
 }
 
-.tv-app.is-car .car-queue-sidebar .tv-overlay-header h2 {
-    padding: 0;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.tv-app.is-car .car-queue-sidebar .tv-overlay-header small {
-    font-size: clamp(12px, 1.8vh, 21px);
-    color: var(--apple-secondary);
+.tv-app.is-car .car-queue-toolbar > .car-queue-edit-button {
+    width: auto;
+    height: 44px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 14px;
 }
 
 .tv-app.is-car .car-queue-sidebar .tv-overlay-list {
@@ -249,7 +253,6 @@ html.legacy-flex-gap .car-queue-track.is-windowed { --queue-row-gap: 0px; }
     gap: 6px;
 }
 
-.tv-app.is-car .car-queue-search,
 .tv-app.is-car .car-queue-save-bar {
     display: flex;
     align-items: center;
@@ -262,7 +265,6 @@ html.legacy-flex-gap .car-queue-track.is-windowed { --queue-row-gap: 0px; }
     border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.tv-app.is-car .car-queue-search input,
 .tv-app.is-car .car-queue-save-bar input {
     flex: 1;
     min-width: 0;
@@ -271,18 +273,6 @@ html.legacy-flex-gap .car-queue-track.is-windowed { --queue-row-gap: 0px; }
     background: transparent;
     color: inherit;
     font-size: 14px;
-}
-
-.tv-app.is-car .car-queue-search-clear {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    border: 0;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
-    color: inherit;
 }
 
 .tv-app.is-car .car-queue-save-feedback {
@@ -322,6 +312,11 @@ html.legacy-flex-gap .car-queue-track.is-windowed { --queue-row-gap: 0px; }
 }
 
 @media (max-width: 660px) {
+    .tv-app.is-car .car-queue-toolbar > .car-queue-edit-button {
+        gap: 4px;
+        padding-inline: 8px;
+        font-size: 13px;
+    }
     .tv-app.is-car.is-queue-open .tv-control-buttons { grid-template-columns: 1fr; }
     .tv-app.is-car.is-queue-open .tv-control-transport,
     .tv-app.is-car.is-queue-open .tv-control-utilities {

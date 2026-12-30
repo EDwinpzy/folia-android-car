@@ -2,11 +2,6 @@
 
 import { carFailureNext } from '../../car/carFailureSkip';
 import { watchCarNetwork } from '../../car/carNetworkRecovery';
-import {
-    applyCarWebAudioEffects,
-    computeCarAudioEffectsParams,
-    syncCarNativeAudioEffects,
-} from '../../car/carAudioEffects';
 import { editUpcomingCarQueue, type CarQueueEdit } from '../../car/carQueueEdit';
 import { matchCarQueue, readCarPosition, saveCarPosition, trackCarPosition } from '../../car/carPlaybackPosition';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -118,10 +113,6 @@ export type TvPlaybackQueueModel = {
  */
 export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): TvPlaybackQueueModel => {
     const audioQuality = useAudioSettingsStore(state => isCar ? 'hires' : state.audioQuality);
-    const audioEqualizerSettings = useAudioSettingsStore(state => state.audioEqualizerSettings);
-    const playbackFadeEnabled = useAudioSettingsStore(state => state.playbackFadeEnabled);
-    const loudnessBalanceEnabled = useCarPlaybackSettingsStore(state => state.loudnessBalanceEnabled);
-    const navigationAudioMode = useCarPlaybackSettingsStore(state => state.navigationAudioMode);
     const activeProviderId = useOnlineProviderAccountStore(state => state.activeProviderId);
     const userId = useOnlineProviderAccountStore(state => {
         const providerId = state.activeProviderId;
@@ -754,29 +745,6 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     useEffect(() => {
         currentStatusRef.current = transport.status;
     }, [transport.status]);
-
-    useEffect(() => {
-        if (!isCar) return;
-        const params = computeCarAudioEffectsParams({
-            equalizer: audioEqualizerSettings,
-            loudnessEnabled: loudnessBalanceEnabled,
-            replayGain: tvSong?.replayGain,
-            fadeEnabled: playbackFadeEnabled,
-        });
-        syncCarNativeAudioEffects(params, navigationAudioMode);
-        if (!transport.nativeMedia) {
-            applyCarWebAudioEffects(audioRef.current, params);
-        }
-    }, [
-        audioEqualizerSettings,
-        audioRef,
-        isCar,
-        loudnessBalanceEnabled,
-        navigationAudioMode,
-        playbackFadeEnabled,
-        transport.nativeMedia,
-        tvSong?.replayGain,
-    ]);
 
     useEffect(() => {
         if (!isCar || (playMode !== 'list' && playMode !== 'shuffle') || currentIndex < 0

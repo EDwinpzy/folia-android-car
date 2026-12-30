@@ -345,6 +345,8 @@ test('recent songs open the full player and return to the library', async ({ pag
     const presets = page.locator('.car-preset-grid button');
     await expect(presets).toHaveCount(4);
     await expect(page.locator('.car-preset-grid .car-preset-svg')).toHaveCount(4);
+    await expect(page.locator('.car-look-quick')).toHaveCount(1);
+    await expect(page.locator('.car-color-grid strong')).toHaveCount(0);
     await expect(page.locator('[data-tv-focus-key^="car-background-"], [data-tv-focus-key^="car-theme-"], input[type="file"]')).toHaveCount(0);
     await keyTap('car-dock-vinyl');
     await expect(page.locator('[data-tv-focus-key="car-dock-vinyl"]')).toHaveAttribute('aria-pressed', 'true');
@@ -404,7 +406,9 @@ test('recent songs open the full player and return to the library', async ({ pag
         expect(lmPrev && lmNext && lmMode && lmLike && lmMode.x < lmPrev.x && lmLike.x > lmNext.x && lmLike.y > 360).toBe(true);
         expect(lmQueue && lmQueue.x + lmQueue.width >= 1276 && Math.abs((lmQueue.y + lmQueue.height / 2) - 360) <= 24).toBe(true);
         expect(lmBack && lmCover && lmCover.y >= lmBack.y + lmBack.height).toBe(true);
-        expect(lmActiveLyric && Math.abs((lmActiveLyric.y + lmActiveLyric.height / 2) - 360) <= 60).toBe(true);
+        expect(lmActiveLyric && Math.abs((lmActiveLyric.y + lmActiveLyric.height / 2) - 360) <= 8).toBe(true);
+        const artwork = await player.locator('.car-theme-art').boundingBox();
+        expect(artwork && Math.abs(artwork.y + artwork.height / 2 - 360) <= 2).toBe(true);
         // Focusing the back button must never shift its vertical position.
         await page.locator('[data-tv-focus-key="car-player-back"]').focus();
         const focusedBack = await page.locator('[data-tv-focus-key="car-player-back"]').boundingBox();
@@ -416,8 +420,9 @@ test('recent songs open the full player and return to the library', async ({ pag
     await page.screenshot({ path: testInfo.outputPath('film-widescreen.png') });
     await pickThemeAndReturn('car-dock-violetLyrics', 'car-color-ice');
     await expect(page.locator('.tv-app')).toHaveAttribute('data-car-color', 'ice');
-    await expect(page.locator('.car-rail')).toHaveCSS('--apple-accent', '#a7eff8');
-    await expect(page.locator('.car-rail')).toHaveCSS('--apple-action', '#a7eff8');
+    await expect(page.locator('.car-rail')).toHaveCSS('--apple-accent', '#ead5ff');
+    await expect(player.locator('.car-theme-current')).toHaveCSS('color', 'rgb(167, 239, 248)');
+    await expect(play).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     const photonCanvas = page.locator('.car-seek.is-photon-wave .car-photon-wave-canvas');
     await expect(photonCanvas).toBeVisible();
     const canvasBox = await photonCanvas.boundingBox();
@@ -569,10 +574,11 @@ test('car lighting switches manually, follows the system and restores its schedu
     await key('car-lighting-day').tap();
     await expect(app).toHaveAttribute('data-car-lighting', 'day');
     await key('car-dock-filmWidescreen').tap();
+    await key('car-color-ice').tap();
     await returnToPlayer();
     await expect(playerTitle()).toHaveCSS('color', 'rgb(23, 38, 54)');
     await expect(player.locator('.tv-control-dock')).toHaveCSS('background-color', 'rgb(231, 237, 243)');
-    await expect(player.locator('.car-theme-current')).toHaveCSS('-webkit-text-fill-color', 'rgb(23, 38, 54)');
+    await expect(player.locator('.car-theme-current')).toHaveCSS('-webkit-text-fill-color', 'rgb(22, 89, 117)');
     await openTheme();
     await key('car-dock-violetLyrics').tap();
     await key('car-lighting-night').tap();
@@ -627,6 +633,14 @@ test('car spectrum options persist and reserve space beside the open queue', asy
     const closeTheme = () => page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
     await openTheme();
     await expect(page.locator('.car-spectrum-grid button')).toHaveCount(12);
+    await expect(page.locator('.car-spectrum-grid .car-spectrum-thumb')).toHaveCount(12);
+    expect(await page.locator('.car-spectrum-grid button').evaluateAll(
+        buttons => buttons.map(button => button.textContent?.trim()),
+    )).toEqual(Array.from({ length: 12 }, () => ''));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('.car-spectrum-bars span').first()).toHaveCSS('animation-name', 'car-spectrum-bar');
+    await expect(page.locator('.car-spectrum-ribbon-primary')).toHaveCSS('animation-name', 'car-spectrum-flow');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(key('car-spectrum-preset')).toHaveAttribute('aria-pressed', 'true');
     await key('car-spectrum-scope').tap();
     await expect(key('car-spectrum-scope')).toHaveAttribute('aria-pressed', 'true');
@@ -643,8 +657,10 @@ test('car spectrum options persist and reserve space beside the open queue', asy
     await key('controls-play').tap();
     await expect(player).toHaveAttribute('data-car-playing', 'true');
     await expect.poll(waveform).not.toBe(resting);
-    for (const dock of ['vinyl', 'violetLyrics', 'liquidMesh', 'filmWidescreen']) {
-        await page.setViewportSize({ width: 800, height: dock === 'liquidMesh' ? 320 : 480 });
+    for (const [dock, height] of [
+        ['vinyl', 480], ['violetLyrics', 480], ['liquidMesh', 320], ['liquidMesh', 280], ['filmWidescreen', 480],
+    ] as const) {
+        await page.setViewportSize({ width: 800, height });
         await key('car-player-back').tap();
         await openTheme();
         await key(`car-dock-${dock}`).tap();
@@ -660,9 +676,20 @@ test('car spectrum options persist and reserve space beside the open queue', asy
             const panel = document.querySelector('#tv-layer-queue')?.getBoundingClientRect();
             const art = bounds('.car-theme-art');
             const buttons = Array.from(element.querySelectorAll('.tv-control-buttons button'));
+            const playerBounds = element.getBoundingClientRect();
+            const spectrumAtBottom = element.getAttribute('data-car-dock') === 'liquidMesh';
             return Boolean(spectrum && seek && controls && panel && art && spectrum.width > 0
                 && seek.bottom <= controls.top + 1
                 && art.bottom <= spectrum.top + 1
+                && (!spectrumAtBottom || (
+                    Math.abs(spectrum.bottom - playerBounds.bottom) <= 1
+                    && Math.abs(spectrum.width - playerBounds.width) <= 1
+                    && controls.bottom <= spectrum.top + 1
+                    && art.bottom <= seek.top + 1
+                    && art.width >= 140
+                    && (playerBounds.height < 320
+                        || Math.abs(art.y + art.height / 2 - (playerBounds.y + playerBounds.height / 2)) <= 2)
+                ))
                 && spectrum.right <= panel.left + 1
                 && buttons.every(button => button.getBoundingClientRect().right <= panel.left + 1));
         })).toBe(true);
@@ -991,6 +1018,12 @@ test('car rejects invalid audio, exhausts the online retry budget and skips once
 
 test('car rail puts search above settings, settings offer folder browser, recommend target, and auto-resume', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+        localStorage.setItem('folia_car_performance_tier', 'high');
+        localStorage.setItem('folia_car_nav_audio_mode', 'duck');
+        localStorage.setItem('folia_car_loudness_balance', 'true');
+    });
     await seedCarAudio(page);
     await page.goto('/car.html');
     const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
@@ -1003,20 +1036,20 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     await key('car-section-settings').tap();
     await key('settings-local-dirs').tap();
     await expect(page.locator('.car-settings-dirs input[type="text"]')).toHaveCount(0);
-    await key('settings-dir-browse').tap();
+    await expect(key('settings-dir-browse')).toHaveCount(0);
     await expect(page.getByTestId('car-dir-browser')).toBeVisible();
 
     await key('settings-recommend-target').tap();
     await key('settings-recommend-daily').tap();
     expect(await page.evaluate(() => localStorage.getItem('folia_car_recommend_target'))).toBe('daily');
 
-    const performance = key('settings-performance');
-    await performance.tap();
-    await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'high');
-    await performance.tap();
-    await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'balanced');
-    await performance.tap();
+    await expect(key('settings-performance')).toHaveCount(0);
+    await expect(key('settings-nav-audio')).toHaveCount(0);
+    await expect(key('settings-audio-fx')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('data-car-perf', 'eco');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('folia_car_performance_tier'))).toBeNull();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('folia_car_nav_audio_mode'))).toBeNull();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('folia_car_loudness_balance'))).toBeNull();
 
     await key('settings-auto-resume').tap();
     expect(await page.evaluate(() => localStorage.getItem('folia_car_auto_resume'))).toBe('true');
@@ -1044,7 +1077,7 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(11.5, 0);
 });
 
-test('car split-screen layouts, queue search/duration, audio FX center, and navigation focus persist', async ({ page }) => {
+test('car split-screen layouts keep settings compact and the queue chrome minimal', async ({ page }) => {
     const key = (name: string) => page.locator(`[data-tv-focus-key="${name}"]`);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 720, height: 540 });
@@ -1089,28 +1122,18 @@ test('car split-screen layouts, queue search/duration, audio FX center, and navi
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await expect(key('car-section-settings')).toBeVisible();
 
-    // Verify audio FX center and navigation audio focus persistence in split-screen size.
+    // Verify retired audio/performance settings stay absent in split-screen size.
     await key('car-section-settings').tap();
-    await key('settings-nav-audio').tap();
-    expect(await page.evaluate(() => localStorage.getItem('folia_car_nav_audio_mode'))).toBe('duck');
-    await key('settings-nav-audio').tap();
-    expect(await page.evaluate(() => localStorage.getItem('folia_car_nav_audio_mode'))).toBe('pause');
+    await expect(key('settings-performance')).toHaveCount(0);
+    await expect(key('settings-nav-audio')).toHaveCount(0);
+    await expect(key('settings-audio-fx')).toHaveCount(0);
+    await expect(key('settings-effects')).toBeVisible();
 
-    await key('settings-audio-fx').tap();
-    await expect(page.locator('.car-audio-fx-panel')).toBeVisible();
-    await page.locator('.car-audio-fx-toggles button').first().tap();
-    expect(await page.evaluate(() => localStorage.getItem('folia_car_loudness_balance'))).toBe('true');
-    await page.locator('.car-audio-fx-presets button').nth(1).tap();
-    await expect(key('settings-audio-fx')).toContainText('重低音');
-
-    // Open queue in narrow split-screen (640x720) and verify duration + search filtering.
+    // Open queue in narrow split-screen (640x720) and verify the compact chrome.
     await page.setViewportSize({ width: 640, height: 720 });
     await key('car-open-player').click();
     await key('controls-queue').click();
     await expect(page.locator('#tv-layer-queue')).toBeVisible();
-    await expect(page.locator('#tv-layer-queue header small')).toContainText('7:05');
-    const searchInput = page.locator('.car-queue-search input');
-    await searchInput.fill('夜行者');
-    await expect(page.locator('#tv-layer-queue .tv-track-row')).toHaveCount(1);
-    await expect(page.locator('#tv-layer-queue .tv-track-row').first()).toHaveAttribute('data-car-queue-index', '1');
+    await expect(page.locator('#tv-layer-queue header h2, #tv-layer-queue header small, #tv-layer-queue .tv-overlay-close, #tv-layer-queue input[type="search"]')).toHaveCount(0);
+    await expect(page.locator('#tv-layer-queue .tv-track-row')).toHaveCount(2);
 });

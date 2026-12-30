@@ -91,15 +91,15 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
-    color: var(--car-accent);
+    color: var(--car-lyric-color, var(--car-accent));
 }
 
 @supports (-webkit-background-clip: text) {
     .car-lyric-line.is-active .car-theme-current {
         background-image: linear-gradient(
             90deg,
-            var(--car-accent) 0%,
-            var(--car-accent) var(--car-lyric-progress, 0%),
+            var(--car-lyric-color, var(--car-accent)) 0%,
+            var(--car-lyric-color, var(--car-accent)) var(--car-lyric-progress, 0%),
             var(--car-lyric-unsung, rgba(245, 241, 235, 0.42)) calc(var(--car-lyric-progress, 0%) + 7%),
             var(--car-lyric-unsung, rgba(245, 241, 235, 0.42)) 100%
         );
