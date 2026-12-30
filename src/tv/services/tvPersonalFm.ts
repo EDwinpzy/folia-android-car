@@ -14,6 +14,7 @@ export const loadTvPersonalFmBatch = async (
     launch: PersonalFmLaunch,
     queuedSongs: readonly SongResult[],
     isCurrent: () => boolean,
+    batchOptions?: { firstBatchOnly?: boolean },
 ): Promise<SongResult[]> => {
     const options = toPersonalFmRequestOptions(launch, launch.station);
     const songs: SongResult[] = [];
@@ -31,6 +32,7 @@ export const loadTvPersonalFmBatch = async (
         if (!isCurrent()) return [];
         const fresh = freshFmSongs([...queuedSongs, ...songs], batch);
         songs.push(...fresh.slice(0, TV_PERSONAL_FM_BATCH_SIZE - songs.length));
+        if (batchOptions?.firstBatchOnly && songs.length > 0) break;
         requestsWithoutNewSongs = fresh.length === 0 ? requestsWithoutNewSongs + 1 : 0;
         if (songs.length === TV_PERSONAL_FM_BATCH_SIZE || requestsWithoutNewSongs >= MAX_REQUESTS_WITHOUT_NEW_SONGS) break;
     }

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
-import { useMotionValueEvent } from 'framer-motion';
+import { motion, useMotionValueEvent, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, Play } from 'lucide-react';
 import { carPlaybackNotice } from './carPlaybackNotice';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
-import { getOnlineProviderIdForSong } from '../utils/appPlaybackGuards';
+import { getOnlineProviderIdForSong, getPlaybackSongKey } from '../utils/appPlaybackGuards';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import { TvControlDock } from '../tv/components/TvControlDock';
 import { useTvSongLike } from '../tv/hooks/useTvSongLike';
@@ -18,6 +18,7 @@ import type { SongResult } from '../types';
 import type { CarPlayerLook } from '../types/carPlayerLook';
 import type { OnlineProviderId } from '../types/onlineMusic';
 import { useCarPlayerEntrance } from './carMotion';
+import { CarCrossfadeImage, useCarDockSoftTransitions } from './CarCrossfadeCover';
 import { CarPlayerCover } from './CarPlayerCover';
 import { CarSpectrumCanvas } from './CarSpectrumCanvas';
 
@@ -59,6 +60,7 @@ export const CarPlayer = ({
     const spectrumStyle = look.spectrum && look.spectrum !== 'off' ? look.spectrum : undefined;
     const bottomSpectrum = look.dock === 'liquidMesh' ? spectrumStyle : undefined;
     useCarPlayerEntrance(pageRef, artRef, copyRef);
+    useCarDockSoftTransitions(pageRef, look.dock, song ? getPlaybackSongKey(song) : '');
     const status = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.player.loading')
         : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '') || like.notice?.text;
     const errorNotice = getTvPlaybackErrorNotice(player, t);
@@ -143,7 +145,7 @@ export const CarPlayer = ({
                 <ChevronLeft size={22} strokeWidth={2.6} />
             </button>
             <TvControlDock player={player} like={like} constrained car blocked={inert}
-                photonWave={look.spectrum === undefined && (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics'}
+                photonWave={look.spectrum === undefined && look.dock === 'violetLyrics'}
                 spectrumStyle={bottomSpectrum ? undefined : spectrumStyle}
                 hideUtilities
                 onOpenQueue={onOpenQueue}
@@ -176,6 +178,7 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
     const isFilmWidescreen = look.dock === 'filmWidescreen';
     const hasCoverBackdrop = isLiquidMesh || isFilmWidescreen;
     const backdropUrl = cover || coverPreview;
+    const reducedMotion = useReducedMotion();
     const [cursor, setCursor] = useState(() => ({
         lines, index: lines ? findTvActiveLineIndex(lines, player.currentTime.get()) : -1,
     }));
@@ -483,10 +486,25 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
         <>
             {hasCoverBackdrop && (
                 <div className="car-player-backdrop" aria-hidden="true">
-                    {backdropUrl && (
-                        <img className="car-backdrop-img" src={backdropUrl} alt="" decoding="async" />
-                    )}
-                    <div className="car-backdrop-tint" />
+                    <motion.div
+                        className="car-backdrop-presence"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: reducedMotion ? 0 : 0.46, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                        {isFilmWidescreen ? (
+                            <CarCrossfadeImage
+                                src={backdropUrl}
+                                fallbackSrc={cover && coverPreview !== cover ? coverPreview : null}
+                                className="car-crossfade-backdrop-stack"
+                                imgClassName="car-backdrop-img"
+                                fadeMs={560}
+                            />
+                        ) : (
+                            backdropUrl && <img className="car-backdrop-img" src={backdropUrl} alt="" decoding="async" />
+                        )}
+                        <div className="car-backdrop-tint" />
+                    </motion.div>
                 </div>
             )}
             <section className="car-theme-stage"

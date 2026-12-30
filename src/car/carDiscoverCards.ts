@@ -11,6 +11,9 @@ import type { TvOnlineHomeModel } from '../tv/hooks/useTvOnlineHome';
 import type { SongResult } from '../types';
 import type { ProviderCollection } from '../types/onlineMusic';
 import type { PersonalFmLaunch } from '../types/personalFm';
+import dailyIconUrl from './carDailyRecommendIcon.webp';
+import guessIconUrl from './carGuessYouLikeIcon.webp';
+import fmIconUrl from './carPersonalFmIcon.webp';
 
 // Helpers for the car playlists leading recommendation cards and one-tap recommend playback.
 export const CAR_GUESS_YOU_LIKE_STATION = 'guess-you-like';
@@ -19,6 +22,7 @@ export type CarPlaylistRecommendEntry = {
     target: CarRecommendTarget;
     kind: TvOnlineCardKind;
     focusKey: string;
+    iconUrl: string;
     card: LibraryHomeCard;
 };
 
@@ -44,6 +48,7 @@ export const buildCarPlaylistRecommendationCards = (
             target: 'guess-you-like',
             kind: 'personal-fm',
             focusKey: 'playlist-rec-guess-you-like',
+            iconUrl: guessIconUrl,
             card: guessCard ?? {
                 id: 'car_guess_you_like',
                 name: t('tv.car.recommendTargetGuessYouLike'),
@@ -63,6 +68,7 @@ export const buildCarPlaylistRecommendationCards = (
             target: 'personal-fm',
             kind: 'personal-fm',
             focusKey: 'playlist-rec-personal-fm',
+            iconUrl: fmIconUrl,
             card: fmCard ?? {
                 id: PERSONAL_FM_CARD_ID,
                 name: t('tv.car.recommendTargetPersonalFm'),
@@ -76,6 +82,7 @@ export const buildCarPlaylistRecommendationCards = (
             target: 'daily',
             kind: 'daily',
             focusKey: 'playlist-rec-daily',
+            iconUrl: dailyIconUrl,
             card: dailyCard ?? {
                 id: DAILY_RECOMMENDATIONS_CARD_ID,
                 name: t('tv.car.recommendTargetDaily'),

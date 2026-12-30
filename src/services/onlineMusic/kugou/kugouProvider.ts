@@ -1499,27 +1499,69 @@ export const kugouProvider: OnlineMusicProvider = {
                 }
             }
 
+            // Cloud-drive tracks resolve directly via `/user/cloud/url` (no quality parameter).
+            if (sourceRef?.variant === 'cloud') {
+                try {
+                    const response = await requestKugou('user_cloud_url', {
+                        hash,
+                        id: String(sourceRef.providerData?.fileId || ''),
+                        album_audio_id: albumAudioId,
+                        name: song.name || '',
+                    });
+                    const data = dataOf(response);
+                    const payload = Array.isArray(data) ? data[0] : data;
+                    const url = audioUrlOf(
+                        valueOf(payload, 'play_url', 'playUrl', 'url')
+                        ?? valueOf(data?.[0], 'url', 'play_url')
+                        ?? valueOf(response, 'play_url', 'url'),
+                    );
+                    const loggedInRaw = (valueOf(response, 'loggedIn') ?? valueOf(payload, 'loggedIn')) as unknown;
+                    if (typeof loggedInRaw === 'boolean') bridgeLoggedIn = loggedInRaw;
+                    if (url && !isKugouEncryptedAudioUrl(url)) {
+                        const replayGain = replayGainOf(payload);
+                        const actualQuality = actualKugouQuality(payload, quality);
+                        console.info('[KuGouProvider] playback:url-resolved-cloud', {
+                            hash,
+                            resolvedQuality: actualQuality,
+                        });
+                        return {
+                            url,
+                            fetchedAt: Date.now(),
+                            quality: actualQuality,
+                            ...(replayGain ? { replayGain } : {}),
+                        };
+                    }
+                    noUrlSeen = {
+                        status: valueOf(data, 'status') ?? valueOf(response, 'status'),
+                        errorCode: valueOf(data, 'errcode', 'error_code') ?? valueOf(response, 'errcode', 'error_code'),
+                    };
+                } catch (error) {
+                    if (error instanceof OnlineProviderError && error.code === 'auth-required') throw error;
+                    firstFailure ??= error;
+                    console.warn('[KuGouProvider] playback:cloud-failed', {
+                        hash,
+                        ...errorFields(error),
+                    });
+                }
+            }
+
             // Tries the preferred KuGou quality first and degrades until a playable URL is returned.
             for (const candidateQuality of qualities) {
                 if (songUrlChainStopped) break;
-                const requestVariants = sourceRef?.variant === 'cloud'
-                    ? [{ name: 'cloud', operation: 'user_cloud_url' as const, params: {
-                        hash, id: String(sourceRef.providerData?.fileId || ''),
-                    } }]
-                    : [
-                        { name: 'metadata', operation: 'song_url' as const, params: {
-                            hash,
-                            quality: qualityValue(candidateQuality),
-                            album_id: albumId,
-                            album_audio_id: albumAudioId,
-                        } },
-                        ...((albumId || albumAudioId) ? [{ name: 'hash-only', operation: 'song_url' as const, params: {
-                            hash,
-                            quality: qualityValue(candidateQuality),
-                            album_id: '',
-                            album_audio_id: '',
-                        } }] : []),
-                    ];
+                const requestVariants = [
+                    { name: 'metadata', operation: 'song_url' as const, params: {
+                        hash,
+                        quality: qualityValue(candidateQuality),
+                        album_id: albumId,
+                        album_audio_id: albumAudioId,
+                    } },
+                    ...((albumId || albumAudioId) ? [{ name: 'hash-only', operation: 'song_url' as const, params: {
+                        hash,
+                        quality: qualityValue(candidateQuality),
+                        album_id: '',
+                        album_audio_id: '',
+                    } }] : []),
+                ];
 
                 // Search metadata can contain album IDs that do not belong to the returned hash, so retry the same quality by hash alone first.
                 for (const requestVariant of requestVariants) {

@@ -11,7 +11,8 @@ export const useCarPlayerSettingsStore = create<{
 }>(set => ({
     carPlayerLook: parseCarPlayerLook(getStoredJson<unknown>(CAR_PLAYER_LOOK_KEY, null)) ?? { dock: 'vinyl' },
     setCarPlayerLook: carPlayerLook => {
-        setStoredString(CAR_PLAYER_LOOK_KEY, JSON.stringify(carPlayerLook));
-        set({ carPlayerLook });
+        const next = parseCarPlayerLook(carPlayerLook) ?? { dock: 'vinyl' };
+        setStoredString(CAR_PLAYER_LOOK_KEY, JSON.stringify(next));
+        set({ carPlayerLook: next });
     },
 }));

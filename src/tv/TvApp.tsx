@@ -8,10 +8,13 @@ import { useNativeBackButton } from '../hooks/useNativeBackButton';
 import { canRetryLogin } from '../library/core/account/accountRules';
 import { useCarInitialFocus } from '../car/useCarInitialFocus';
 import { useCarInputModality } from '../car/useCarInputModality';
-import { useCarLighting } from '../car/useCarLighting';
 import { useCarMediaCatalog } from '../car/useCarMediaCatalog';
 import { CarHome, initialCarView } from '../car/CarHome';
+import { CarRecommendQueue } from '../car/CarRecommendQueue';
+import { playCarRecommendTarget } from '../car/carDiscoverCards';
 import { CarUpdateOverlay } from '../car/CarUpdateOverlay';
+import { useCarPlaybackSettingsStore } from '../stores/useCarPlaybackSettingsStore';
+import type { CarRecommendTarget } from '../stores/useCarPlaybackSettingsStore';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import {
     DAILY_RECOMMENDATIONS_CARD_ID,
@@ -23,7 +26,6 @@ import type { PersonalFmLaunch } from '../types/personalFm';
 import { TvChunkFailureOverlay } from './components/TvChunkFailureOverlay';
 import { TvChunkLoadBoundary } from './components/TvChunkLoadBoundary';
 import { TvCarRecentPlaysRecorder } from './components/TvCarRecentPlaysRecorder';
-import { canSaveCarQueueAsPlaylist, saveCarQueueAsPlaylist } from '../car/carQueuePlaylist';
 import { TvQueueOverlay } from './components/TvQueueOverlay';
 import { useTvAccount } from './hooks/useTvAccount';
 import { useTvControlsAutoHide } from './hooks/useTvControlsAutoHide';
@@ -113,7 +115,6 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const carUpdate = useSyncExternalStore(carAppUpdater.subscribe, carAppUpdater.getSnapshot);
     const carUpdateOpen = isCar && carUpdate.promptOpen;
     const carLook = useCarPlayerSettingsStore(state => state.carPlayerLook);
-    const carLighting = useCarLighting(isCar, carLook);
     const carDock = carLook.dock;
     const nativePlayback = useTvNativePlayback(player, isCar ? 'car' : 'tv');
     const performanceProfile = useTvPerformanceProfile();
@@ -130,6 +131,13 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const pendingChromeRevealTimerRef = useRef<number | null>(null);
     const [carSeeking, setCarSeeking] = useState(false);
     const [carView, setCarView] = useState(initialCarView);
+    const [carRecommendTarget, setCarRecommendTarget] = useState<CarRecommendTarget>(
+        () => useCarPlaybackSettingsStore.getState().recommendTarget,
+    );
+    const [carRecommendLoading, setCarRecommendLoading] = useState(false);
+    const [carRecommendQueueReady, setCarRecommendQueueReady] = useState(false);
+    const carRecommendRequestIdRef = useRef(0);
+    const recommendFocusFrameRef = useRef<number | null>(null);
     const [route, setRoute] = useState<TvRoute>(TV_HOME_ROUTE);
     const [collection, setCollection] = useState<ProviderCollection | null>(null);
     const [loginError, setLoginError] = useState<string | null>(null);
@@ -145,7 +153,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const homeOverlay = isCar && route.page === 'player' ? carHomeReturn.current.overlay : route.overlay;
     const inlineCollection = isCar && homeOverlay === 'collection' ? collection : null;
     const carSearch = isCar && homeOverlay === 'search';
-    const carDetailOpen = carSearch || Boolean(inlineCollection);
+    const carRecommendQueueOpen = isCar && homeOverlay === 'recommend-queue';
+    const carDetailOpen = carSearch || Boolean(inlineCollection) || carRecommendQueueOpen;
     const carQueueOpen = isCar && route.overlay === 'queue';
     const activeLayer = chunkFailure ? 'failure' : carUpdateOpen ? 'update' : carQueueOpen ? 'car-player'
         : route.page === 'home' && carDetailOpen ? 'home'
@@ -251,7 +260,13 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         touchControls();
     }, [revealPlayerChrome, touchControls]);
     const defaultFocus = useMemo(() => ({
-        home: carSearch ? 'search-input' : inlineCollection ? 'overlay-close' : isCar ? 'car-play' : 'home-hero',
+        home: carSearch
+            ? 'search-input'
+            : inlineCollection
+                ? 'overlay-close'
+                : carRecommendQueueOpen
+                    ? 'car-section-radio'
+                    : isCar ? 'car-play' : 'home-hero',
         controls: 'controls-play',
         'car-player': player.currentIndex >= 0 ? 'queue-current' : 'overlay-close',
         effects: isCar ? `car-dock-${carDock}` : `effects-lyrics-${player.visualizerMode}`,
@@ -284,11 +299,12 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         isCar,
         inlineCollection,
         carSearch,
+        carRecommendQueueOpen,
         player.currentIndex,
         player.queue[0]?.id,
         player.visualizerMode,
     ]);
-    const { moveFocus } = useTvFocus(
+    const { moveFocus, focusKey } = useTvFocus(
         activeLayer,
         `${route.page}:${route.overlay}:${carUpdateOpen}:${collection?.id ?? ''}:${player.currentIndex}:${
             account.login?.phase ?? ''
@@ -437,6 +453,12 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     }, [route.page]);
 
     useEffect(() => () => cancelPendingChromeReveal(), [cancelPendingChromeReveal]);
+    useEffect(() => () => {
+        if (recommendFocusFrameRef.current !== null) {
+            window.cancelAnimationFrame(recommendFocusFrameRef.current);
+            recommendFocusFrameRef.current = null;
+        }
+    }, []);
 
     const openAccount = useCallback(() => {
         cancelRadioPlayback();
@@ -470,7 +492,9 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         }
         if (isCar && routeRef.current.page === 'home') {
             const { overlay } = routeRef.current;
-            carHomeReturn.current = overlay === 'search' || overlay === 'collection'
+            carHomeReturn.current = overlay === 'search'
+                || overlay === 'collection'
+                || overlay === 'recommend-queue'
                 ? routeRef.current : TV_HOME_ROUTE;
         }
         setRoute(current => ({ ...current, page: 'player', overlay: isCar ? 'controls' : null }));
@@ -549,6 +573,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     ) => {
         if (songs.length === 0) return;
         player.playPersonalFm(songs, launch);
+        player.prefetchPersonalFmBatch();
         if (!isCar) setCollection(null);
         openPlayer();
     }, [isCar, openPlayer, player]);
@@ -686,6 +711,57 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         setRoute(current => ({ ...current, overlay: 'collection' }));
     }, [cancelRadioPlayback]);
 
+    const activateCarRecommend = useCallback(() => {
+        const focusRecommendMenu = () => {
+            focusKey('home', 'car-section-radio');
+            if (recommendFocusFrameRef.current !== null) {
+                window.cancelAnimationFrame(recommendFocusFrameRef.current);
+            }
+            recommendFocusFrameRef.current = window.requestAnimationFrame(() => {
+                recommendFocusFrameRef.current = null;
+                focusKey('home', 'car-section-radio');
+            });
+        };
+
+        if (!account.isAuthenticated) {
+            cancelRadioPlayback();
+            if (routeRef.current.overlay !== null) setRoute(TV_HOME_ROUTE);
+            setCarView({ section: 'radio', limit: initialCarView.limit });
+            focusRecommendMenu();
+            return;
+        }
+
+        const target = useCarPlaybackSettingsStore.getState().recommendTarget;
+        const requestId = ++carRecommendRequestIdRef.current;
+        setCarRecommendTarget(target);
+        setCarRecommendQueueReady(false);
+        setCarRecommendLoading(true);
+        setRoute({ page: 'home', overlay: 'recommend-queue' });
+        focusRecommendMenu();
+
+        void playCarRecommendTarget({
+            target,
+            online,
+            onPlayPersonalFm: (songs, launch) => {
+                if (requestId !== carRecommendRequestIdRef.current) return;
+                cancelRadioPlayback();
+                player.playPersonalFm(songs, launch);
+                player.prefetchPersonalFmBatch();
+                setCarRecommendQueueReady(true);
+            },
+            onPlayTracks: (songs, startIndex) => {
+                if (requestId !== carRecommendRequestIdRef.current) return;
+                cancelRadioPlayback();
+                player.playQueue(songs, startIndex);
+                setCarRecommendQueueReady(true);
+            },
+        }).finally(() => {
+            if (requestId === carRecommendRequestIdRef.current) {
+                setCarRecommendLoading(false);
+            }
+        });
+    }, [account.isAuthenticated, cancelRadioPlayback, focusKey, online, player]);
+
     return (
         <div
             className={`tv-app${route.page === 'player' ? ' is-player' : ''}${
@@ -695,8 +771,6 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             data-tv-performance-tier={performanceProfile.tier}
             data-tv-variant={variant}
             data-car-preset={isCar ? carDock : undefined}
-            data-car-color={isCar ? carLook.color ?? 'preset' : undefined}
-            data-car-lighting={carLighting}
         >
             <audio
                 ref={player.audioRef}
@@ -731,6 +805,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                             if (carDetailOpen) goBack();
                             setCarView(view);
                         }}
+                        onActivateRecommend={activateCarRecommend}
+                        recommendQueueActive={carRecommendQueueOpen}
                         onActivateHero={() => {
                             const songs = library.recentPlayedSongs.length ? library.recentPlayedSongs : library.likedSongs;
                             if (songs.length) playTracks(songs, 0, true);
@@ -744,12 +820,21 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                                 <TvSearchOverlay car onClose={goBack}
                                     onPlayTracks={(songs, index) => playTracks(songs, index, true)} />
                             </Suspense>
-                        ) : inlineCollection && (
+                        ) : inlineCollection ? (
                             <Suspense fallback={null}>
                                 <TvCollectionOverlay collection={inlineCollection} car paginate onClose={goBack}
                                     onPlayTracks={(songs, index) => playTracks(songs, index, true)} />
                             </Suspense>
-                        )}
+                        ) : carRecommendQueueOpen ? (
+                            <CarRecommendQueue
+                                target={carRecommendTarget}
+                                queue={carRecommendQueueReady ? player.queue : []}
+                                currentIndex={carRecommendQueueReady ? player.currentIndex : -1}
+                                loading={carRecommendLoading}
+                                error={Boolean(online.radioActionError)}
+                                onPlayIndex={index => player.playQueueItem(index)}
+                            />
+                        ) : null}
                         onOpenAccount={openAccount}
                         onOpenSearch={openSearch}
                         onPlayTracks={(songs, index) => playTracks(songs, index, true)}
@@ -808,15 +893,6 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         queue={player.queue}
                         currentIndex={player.currentIndex}
                         car={isCar}
-                        onEdit={player.editCarQueue}
-                        onSaveAsPlaylist={isCar && canSaveCarQueueAsPlaylist(player.queue)
-                            ? async name => {
-                                const saved = await saveCarQueueAsPlaylist(player.queue, name);
-                                if (saved.kind === 'local') void library.refreshLocalSongs();
-                                return saved;
-                            }
-                            : undefined}
-                        canScheduleNext={player.playMode === 'list'}
                         onClose={isCar ? goBack : undefined}
                         onPlay={index => {
                             cancelRadioPlayback();

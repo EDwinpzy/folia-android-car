@@ -212,30 +212,12 @@ export default {
       "trackCount_other": "{{count}} 首"
     },
     "carThemes": {
-      "lightingEarlier": "{{label}}提前 15 分钟",
-      "lightingLater": "{{label}}推迟 15 分钟",
-      "lighting": "日夜模式",
-      "lightingMode": {
-        "preset": "原主题",
-        "day": "日间",
-        "night": "夜间",
-        "system": "跟随系统",
-        "schedule": "定时切换",
-        "black": "纯黑"
-      },
-      "dayStart": "日间开始",
-      "nightStart": "夜间开始",
       "presets": "主题设置",
       "vinyl": "右置黑胶",
       "violetLyrics": "紫色大字歌词",
       "liquidMesh": "液态流光",
       "filmWidescreen": "胶片宽银幕",
-      "color": "歌词颜色设置",
       "preset": "跟随预设",
-      "sand": "沙金",
-      "rose": "暖玫瑰",
-      "ice": "冰蓝",
-      "violet": "浅紫",
       "spectrum": "音乐频谱",
       "spectrumStyle": {
         "off": "关闭",

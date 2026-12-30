@@ -17,6 +17,33 @@
 .car-backdrop-tint {
     position: absolute;
     inset: 0;
+    z-index: 10;
+    pointer-events: none;
+}
+
+.car-backdrop-presence {
+    position: absolute;
+    inset: 0;
+}
+
+.car-crossfade-backdrop-stack {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.car-crossfade-image-layer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .car-player-backdrop,
+    .car-backdrop-tint {
+        transition: none !important;
+    }
 }
 
 .car-themed-player[data-car-dock="liquidMesh"] .car-theme-stage,

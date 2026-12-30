@@ -42,7 +42,7 @@
 .car-lyric-line {
     appearance: none;
     border: 0;
-    background: transparent;
+    background: transparent !important;
     font-family: inherit;
     text-align: left;
     width: 100%;

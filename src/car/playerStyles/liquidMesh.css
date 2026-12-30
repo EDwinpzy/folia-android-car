@@ -36,7 +36,7 @@
     grid-column: 1;
     align-self: center;
     justify-self: center;
-    top: min(0px, calc(var(--liquid-half-clearance) - 48px));
+    top: min(-4.5vh, calc(var(--liquid-half-clearance) - 48px));
     width: min(86%, max(148px, 41vh));
     aspect-ratio: auto;
     display: flex;

@@ -6,30 +6,12 @@ export default {
       "trackCount_other": "{{count}} lagu"
     },
     "carThemes": {
-      "lightingEarlier": "Majukan {{label}} 15 menit",
-      "lightingLater": "Mundurkan {{label}} 15 menit",
-      "lighting": "Mode siang dan malam",
-      "lightingMode": {
-        "preset": "Tema asli",
-        "day": "Siang",
-        "night": "Malam",
-        "system": "Ikuti sistem",
-        "schedule": "Terjadwal",
-        "black": "Hitam pekat"
-      },
-      "dayStart": "Mulai siang",
-      "nightStart": "Mulai malam",
       "presets": "Pengaturan tema",
       "vinyl": "Vinil di kanan",
       "violetLyrics": "Lirik ungu",
       "liquidMesh": "Cahaya cair",
       "filmWidescreen": "Layar lebar film",
-      "color": "Warna lirik",
       "preset": "Ikuti preset",
-      "sand": "Pasir",
-      "rose": "Mawar",
-      "ice": "Es",
-      "violet": "Ungu",
       "spectrum": "Spektrum audio",
       "spectrumStyle": {
         "off": "Mati",

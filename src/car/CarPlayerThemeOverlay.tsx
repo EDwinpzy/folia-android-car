@@ -1,25 +1,14 @@
-import { Check, ChevronLeft, ChevronRight, Circle, Clock, Monitor, Moon, Palette, Sparkles, Sun } from 'lucide-react';
+import { Check, Palette } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import {
-    CAR_DAY_START, CAR_LIGHTING_MODES, CAR_NIGHT_START, CAR_PLAYER_COLORS, CAR_PLAYER_PRESETS, CAR_SPECTRUM_STYLES,
-    parseCarLightingTime, type CarLightingMode, type CarPlayerPreset,
+    CAR_PLAYER_PRESETS, CAR_SPECTRUM_STYLES, type CarPlayerPreset,
 } from '../types/carPlayerLook';
 import { TvOverlayCloseButton } from '../tv/components/TvOverlayCloseButton';
 import { dismissTvOverlayOnBackdrop } from '../tv/components/tvOverlayDismiss';
 import { useCarModalPresentation } from './carMotion';
-import { adjustCarLightingTime } from './carLighting';
 import { CarSpectrumPreview } from './CarSpectrumPreview';
-
-const renderLightingGlyph = (mode: CarLightingMode) => {
-    if (mode === 'day') return <Sun size={16} />;
-    if (mode === 'night') return <Moon size={16} />;
-    if (mode === 'system') return <Monitor size={16} />;
-    if (mode === 'schedule') return <Clock size={16} />;
-    if (mode === 'black') return <Circle size={14} fill="currentColor" />;
-    return <Sparkles size={15} />;
-};
 
 // Miniature visual thumbnail illustrating each car player theme layout and palette.
 const CarPresetPreview = ({ preset }: { preset: CarPlayerPreset }) => {
@@ -212,76 +201,6 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
                             );
                         })}
                     </div>
-                    <div className="car-look-quick">
-                        <section className="car-look-group" aria-labelledby="car-color-title">
-                            <h3 id="car-color-title" className="car-color-heading">{t('tv.carThemes.color')}</h3>
-                            <div className="tv-effects-grid car-color-grid" data-tv-focus-group="car-colors">
-                                {CAR_PLAYER_COLORS.map(color => {
-                                    const active = (look.color ?? 'preset') === color;
-                                    const label = t(`tv.carThemes.${color}`);
-                                    return (
-                                        <button key={color} type="button" data-color={color}
-                                            className={active ? 'tv-effects-option is-selected' : 'tv-effects-option'}
-                                            data-tv-focusable="true" data-tv-focus-key={`car-color-${color}`}
-                                            aria-label={label} title={label} aria-pressed={active}
-                                            onClick={() => setLook({ ...look, color: color === 'preset' ? undefined : color })}>
-                                            <span className="car-color-swatch" data-color={color} aria-hidden="true" />
-                                            {active && <span className="car-quick-check" aria-hidden="true"><Check size={12} /></span>}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </section>
-                        <section className="car-look-group" aria-labelledby="car-lighting-title">
-                            <h3 id="car-lighting-title" className="car-color-heading">{t('tv.carThemes.lighting')}</h3>
-                            <div className="tv-effects-grid car-color-grid" data-tv-focus-group="car-lighting">
-                                {CAR_LIGHTING_MODES.map(mode => {
-                                    const active = (look.lighting ?? 'preset') === mode;
-                                    const label = t(`tv.carThemes.lightingMode.${mode}`);
-                                    return (
-                                        <button key={mode} type="button"
-                                            className={active ? 'tv-effects-option is-selected' : 'tv-effects-option'}
-                                            data-tv-focusable="true" data-tv-focus-key={`car-lighting-${mode}`}
-                                            aria-label={label} title={label} aria-pressed={active}
-                                            onClick={() => setLook({ ...look, lighting: mode === 'preset' ? undefined : mode })}>
-                                            <span className="car-lighting-glyph" aria-hidden="true">{renderLightingGlyph(mode)}</span>
-                                            {active && <span className="car-quick-check" aria-hidden="true"><Check size={12} /></span>}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </section>
-                    </div>
-                    {look.lighting === 'schedule' && (
-                        <div className="car-lighting-times">
-                            {(['dayStart', 'nightStart'] as const).map(field => {
-                                const label = t(`tv.carThemes.${field}`);
-                                const time = look[field] ?? (field === 'dayStart' ? CAR_DAY_START : CAR_NIGHT_START);
-                                return (
-                                    <div key={field} className="car-lighting-time">
-                                        <label htmlFor={`car-lighting-${field}`}>{label}</label>
-                                        <button type="button" data-tv-focusable="true"
-                                            data-tv-focus-key={`car-lighting-${field}-earlier`}
-                                            aria-label={t('tv.carThemes.lightingEarlier', { label })}
-                                            onClick={() => setLook({ ...look, [field]: adjustCarLightingTime(time, -15) })}>
-                                            <ChevronLeft size={20} />
-                                        </button>
-                                        <input type="time" id={`car-lighting-${field}`} value={time}
-                                            onChange={event => {
-                                                const value = parseCarLightingTime(event.target.value);
-                                                if (value) setLook({ ...look, [field]: value });
-                                            }} />
-                                        <button type="button" data-tv-focusable="true"
-                                            data-tv-focus-key={`car-lighting-${field}-later`}
-                                            aria-label={t('tv.carThemes.lightingLater', { label })}
-                                            onClick={() => setLook({ ...look, [field]: adjustCarLightingTime(time, 15) })}>
-                                            <ChevronRight size={20} />
-                                        </button>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
                     <div className="tv-effects-grid car-spectrum-grid" data-tv-focus-group="car-spectrum"
                         role="group" aria-label={t('tv.carThemes.spectrum')}>
                         {(['preset', ...CAR_SPECTRUM_STYLES] as const).map(style => {

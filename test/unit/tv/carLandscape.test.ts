@@ -132,6 +132,7 @@ const menuProps = (section: ComponentProps<typeof CarHome>['view']['section']) =
     onOpenCollection: vi.fn(),
     onPlayPersonalFm: vi.fn(),
     onPlayTracks: vi.fn(),
+    onActivateRecommend: vi.fn(),
     online: {
         cancelRadioPlayback: vi.fn(),
         canUseRadio: true, radioStatus: 'ready', radioCards: [{ id: DAILY_RECOMMENDATIONS_CARD_ID, name: 'Daily' }],
@@ -156,8 +157,7 @@ it('keeps search above settings and orders the car rail sections', async () => {
         expect(props.onViewChange).toHaveBeenCalledWith({ section, limit: CAR_HOME_ROW_SIZE });
     }
     await act(async () => click('car-section-radio'));
-    expect(props.online.playPersonalFm).toHaveBeenCalledOnce();
-    expect(props.onPlayPersonalFm).toHaveBeenCalledOnce();
+    expect(props.onActivateRecommend).toHaveBeenCalledOnce();
     click('car-play');
     expect(props.online.cancelRadioPlayback).toHaveBeenCalledOnce();
     click('home-search');
