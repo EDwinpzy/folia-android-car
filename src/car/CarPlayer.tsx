@@ -186,6 +186,8 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
     const settleTimerRef = useRef<number | null>(null);
     const lastLinesRef = useRef(lines);
     const lastDockRef = useRef<string | null>(null);
+    const rowCentersRef = useRef<number[]>([]);
+    const lastProgressCssRef = useRef<{ element: HTMLSpanElement; value: string } | null>(null);
 
     const clearSettleTimer = useCallback(() => {
         if (settleTimerRef.current !== null) {
@@ -202,7 +204,11 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
         const nextStart = lines[lineIndex + 1]?.startTime;
         const rawEnd = line.endTime > start ? line.endTime : (nextStart && nextStart > start ? nextStart : start + 4);
         const ratio = clampProgress((time - start) / Math.max(0.25, rawEnd - start));
-        activeText.style.setProperty('--car-lyric-progress', `${(ratio * 100).toFixed(1)}%`);
+        const nextValue = `${(ratio * 100).toFixed(1)}%`;
+        if (lastProgressCssRef.current?.element !== activeText || lastProgressCssRef.current.value !== nextValue) {
+            lastProgressCssRef.current = { element: activeText, value: nextValue };
+            activeText.style.setProperty('--car-lyric-progress', nextValue);
+        }
     }, [lines]);
 
     const updateCursor = (time: number) => {
@@ -223,7 +229,7 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
         }
         if (lastLinesRef.current !== lines) {
             lastLinesRef.current = lines;
-            rowRefs.current = [];
+            lastProgressCssRef.current = null;
             userScrubbingRef.current = false;
             scrubIndexRef.current = null;
             setScrubIndex(null);
@@ -233,6 +239,31 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
     }, [clearSettleTimer, lines, player.currentTime, syncLyricProgress]);
 
     useEffect(() => () => clearSettleTimer(), [clearSettleTimer]);
+
+    const refreshRowCenters = useCallback(() => {
+        const count = lines?.length ?? 0;
+        if (count === 0) {
+            rowCentersRef.current = [];
+            return;
+        }
+        const centers = new Array<number>(count);
+        for (let lineIndex = 0; lineIndex < count; lineIndex += 1) {
+            const row = rowRefs.current[lineIndex];
+            centers[lineIndex] = row ? row.offsetTop + row.offsetHeight * 0.5 : Number.NaN;
+        }
+        rowCentersRef.current = centers;
+    }, [lines]);
+
+    useLayoutEffect(() => {
+        refreshRowCenters();
+        const viewport = viewportRef.current;
+        if (!viewport || typeof ResizeObserver === 'undefined') return undefined;
+        const observer = new ResizeObserver(refreshRowCenters);
+        observer.observe(viewport);
+        const track = viewport.firstElementChild;
+        if (track) observer.observe(track);
+        return () => observer.disconnect();
+    }, [refreshRowCenters]);
 
     const index = cursor.lines === lines ? cursor.index : -1;
     const lyricAnchorRatio = isLiquidMesh ? 0.5 : LYRIC_ANCHOR_RATIO;
@@ -256,20 +287,31 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
         const viewport = viewportRef.current;
         if (!viewport || !lines?.length) return -1;
         const anchorY = viewport.scrollTop + viewport.clientHeight * lyricAnchorRatio;
-        let bestIndex = 0;
-        let bestDistance = Number.POSITIVE_INFINITY;
-        for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
-            const row = rowRefs.current[lineIndex];
-            if (!row) continue;
-            const rowCenter = row.offsetTop + row.offsetHeight * 0.5;
-            const distance = Math.abs(rowCenter - anchorY);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                bestIndex = lineIndex;
+        let centers = rowCentersRef.current;
+        if (centers.length !== lines.length || Number.isNaN(centers[0])) {
+            refreshRowCenters();
+            centers = rowCentersRef.current;
+        }
+        let low = 0;
+        let high = lines.length - 1;
+        while (low < high) {
+            const mid = (low + high) >>> 1;
+            const center = centers[mid];
+            if (Number.isNaN(center) || center < anchorY) {
+                low = mid + 1;
+            } else {
+                high = mid;
             }
         }
-        return bestIndex;
-    }, [lines, lyricAnchorRatio]);
+        if (low > 0) {
+            const prevCenter = centers[low - 1];
+            const currCenter = centers[low];
+            if (!Number.isNaN(prevCenter) && (Number.isNaN(currCenter) || Math.abs(prevCenter - anchorY) <= Math.abs(currCenter - anchorY))) {
+                return low - 1;
+            }
+        }
+        return low;
+    }, [lines, lyricAnchorRatio, refreshRowCenters]);
 
     const commitScrubLine = useCallback((targetIndex: number) => {
         clearSettleTimer();

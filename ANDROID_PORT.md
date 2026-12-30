@@ -29,11 +29,12 @@ Android 启动时会在 `src/index.tsx` 安装原生桥，模拟浏览器扩展�
 - Android SDK 36.1
 - Android Build Tools 36.x
 
-本机已验证路径：
+环境变量示例（替换为本机实际路径）：
 
 ```text
-JDK 21:      C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot
-Android SDK: C:\Users\whycf\Android\Sdk
+JAVA_HOME:       <JDK 21 路径>
+ANDROID_HOME:    <Android SDK 路径>
+ANDROID_SDK_ROOT: <Android SDK 路径>
 ```
 
 ## 安装 JS 依赖
@@ -62,9 +63,15 @@ npx cap sync android
 Windows：
 
 ```powershell
-$env:ANDROID_HOME='C:\Users\whycf\Android\Sdk'
-$env:ANDROID_SDK_ROOT='C:\Users\whycf\Android\Sdk'
-$env:JAVA_HOME='C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot'
+$env:ANDROID_HOME='<Android SDK 路径>'
+$env:ANDROID_SDK_ROOT=$env:ANDROID_HOME
+$env:JAVA_HOME='<JDK 21 路径>'
+
+# 推荐：一键构建车机调试 APK 并校验产物
+npm run build:android:car:debug
+npm run verify:android
+
+# 或手工进入 android 目录调用 Gradle
 cd android
 .\gradlew.bat assembleDebug
 ```

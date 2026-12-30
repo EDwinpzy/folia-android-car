@@ -1,0 +1,188 @@
+/* Centered dark-glass car dialogs with themed specular accents. */
+.tv-app.is-car .tv-overlay {
+    display: grid;
+    place-items: center;
+    align-items: center;
+    justify-content: center;
+    padding: 3.2vh 3.2vw;
+    background: radial-gradient(ellipse at 50% 42%, rgba(10, 12, 18, 0.56), rgba(0, 0, 0, 0.74));
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    animation: none;
+}
+
+.tv-app.is-car .tv-overlay-panel.is-car-sheet,
+.tv-app.is-car .tv-overlay-panel {
+    position: relative;
+    width: min(1140px, 100%);
+    max-height: 82vh;
+    border-radius: 3vh;
+    border: 1px solid var(--car-edge, rgba(255, 255, 255, 0.14));
+    background: linear-gradient(160deg, rgba(34, 37, 46, 0.96), rgba(20, 22, 29, 0.97));
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(24px) saturate(150%);
+    box-shadow:
+        0 36px 100px rgba(0, 0, 0, 0.62),
+        0 0 0 1px var(--tv-accent-soft),
+        0 0 64px var(--tv-accent-soft),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    border-color: color-mix(in srgb, var(--car-accent, var(--apple-accent)) 32%, var(--car-edge, rgba(255, 255, 255, 0.14)));
+    box-shadow:
+        0 36px 100px rgba(0, 0, 0, 0.62),
+        0 0 0 1px color-mix(in srgb, var(--car-accent, var(--apple-accent)) 16%, transparent),
+        0 0 64px color-mix(in srgb, var(--car-accent, var(--apple-accent)) 12%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    animation: none;
+}
+
+.tv-app.is-car .tv-overlay-panel::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 8%;
+    left: 8%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--car-accent, var(--apple-accent)), transparent);
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+.tv-app.is-car .tv-overlay-header {
+    min-height: 7.2vh;
+    padding: 1vh 2vw 1.4vh;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--car-accent, var(--apple-accent)) 7%, transparent), transparent);
+    touch-action: auto;
+}
+
+.tv-app.is-car .tv-overlay-header > div {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.tv-app.is-car .tv-overlay-header > div > span:last-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.tv-app.is-car .tv-overlay-header h2 {
+    padding-right: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-icon {
+    width: 5.4vh;
+    height: 5.4vh;
+    min-width: 38px;
+    min-height: 38px;
+    border: 0;
+    border-radius: 1.4vh;
+    background: var(--tv-accent-soft);
+    color: var(--car-accent, var(--apple-accent));
+}
+
+.tv-app.is-car .tv-overlay-header h2 {
+    font-size: clamp(19px, 2.65vh, 32px);
+    font-weight: 650;
+    letter-spacing: -0.022em;
+}
+
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-header > button,
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-close {
+    width: var(--hit);
+    height: var(--hit);
+    flex: 0 0 var(--hit);
+    min-width: 36px;
+    min-height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.09);
+    color: var(--apple-secondary);
+}
+
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-header > button:hover,
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-close:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: var(--car-accent, var(--apple-accent));
+}
+
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-exit-option:hover {
+    border-color: color-mix(in srgb, var(--car-accent, var(--apple-accent)) 55%, transparent);
+    box-shadow: 0 0 24px color-mix(in srgb, var(--car-accent, var(--apple-accent)) 14%, transparent);
+}
+
+.tv-app.is-car .tv-overlay-list {
+    padding: 1.2vh 1.6vw 2.2vh;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4vh;
+}
+
+.tv-app.is-car .tv-track-row {
+    min-height: max(60px, 8vh);
+    flex-shrink: 0;
+    padding: 0.65vh 1vw;
+    border: 0;
+    border-radius: 1.4vh;
+    background: transparent !important;
+    color: var(--apple-label);
+}
+
+.tv-app.is-car .tv-track-row:hover {
+    background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.tv-app.is-car .tv-track-row:active {
+    background: rgba(255, 255, 255, 0.11) !important;
+}
+
+.tv-app.is-car .tv-track-row.is-current {
+    background: var(--tv-accent-soft) !important;
+}
+
+.tv-app.is-car .tv-track-row img,
+.tv-app.is-car .tv-track-cover-fallback {
+    width: 5.4vh;
+    height: 5.4vh;
+    flex-basis: 5.4vh;
+    border-radius: 1.15vh;
+}
+
+.tv-app.is-car .tv-track-cover-fallback {
+    background: rgba(255, 255, 255, 0.07) !important;
+    filter: none !important;
+}
+
+.tv-app.is-car .tv-track-index {
+    color: var(--apple-tertiary);
+    font-variant-numeric: tabular-nums;
+}
+
+.tv-app.is-car .tv-track-row.is-current .tv-track-index {
+    color: var(--apple-accent);
+}
+
+.tv-app.is-car .tv-track-copy strong {
+    font-size: clamp(15px, 2.2vh, 27px);
+    font-weight: 550;
+    letter-spacing: -0.01em;
+}
+
+.tv-app.is-car .tv-track-copy small {
+    font-size: clamp(12px, 1.8vh, 22px);
+    color: var(--apple-secondary);
+}
+
+.tv-app.is-car .tv-play-all {
+    align-self: flex-start;
+    min-height: 5.6vh;
+    margin: 1.4vh 2vw 0.8vh;
+    padding: 0 1.6vw;
+    border: 0 !important;
+    border-radius: 1.3vh !important;
+    background: var(--apple-action) !important;
+    color: #15151b !important;
+    font-size: clamp(14px, 2.1vh, 25px);
+    font-weight: 600;
+}

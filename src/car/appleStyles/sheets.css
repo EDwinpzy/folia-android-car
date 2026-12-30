@@ -1,0 +1,268 @@
+/* Search sheet */
+.tv-app.is-car .tv-search-bar {
+    display: flex;
+    align-items: center;
+    gap: 1vw;
+    padding: 0.4vh 0 1.6vh;
+}
+
+.tv-app.is-car .tv-search-field {
+    flex: 1;
+    height: 6.4vh;
+    min-height: var(--hit);
+    display: flex;
+    align-items: center;
+    gap: 0.9vw;
+    padding: 0 .6vw 0 1.6vw;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid color-mix(in srgb, var(--apple-accent) 24%, rgba(255, 255, 255, 0.14));
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.045));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.18);
+    color: var(--apple-secondary);
+    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.tv-app.is-car .tv-search-field:focus-within {
+    border-color: var(--apple-accent);
+    border-color: color-mix(in srgb, var(--apple-accent) 55%, rgba(255, 255, 255, 0.25));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.tv-app.is-car .tv-search-field input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--apple-label);
+    font-size: clamp(15px, 2.2vh, 27px);
+}
+
+.tv-app.is-car .tv-search-field input:focus,
+.tv-app.is-car .tv-search-field input:focus-visible,
+.tv-app.is-car:not(.is-touch-input) .tv-search-field input:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-search-field input:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-color: transparent !important;
+}
+
+.tv-app.is-car .tv-search-field > svg {
+    color: var(--apple-accent);
+    opacity: .9;
+}
+
+.tv-app.is-car .tv-search-submit {
+    min-height: var(--hit);
+    height: 6.4vh;
+    padding: 0 1.8vw;
+    border: 0;
+    border-radius: 999px;
+    background: var(--apple-action);
+    background: linear-gradient(135deg,
+        color-mix(in srgb, var(--apple-accent) 88%, white),
+        var(--apple-action));
+    box-shadow: 0 8px 22px var(--tv-accent-soft);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--apple-accent) 28%, transparent);
+    color: #15151b;
+    font-size: clamp(14px, 2.1vh, 25px);
+    font-weight: 700;
+    letter-spacing: .01em;
+}
+
+.tv-app.is-car .tv-search-submit:hover {
+    filter: brightness(1.08);
+}
+
+.tv-app.is-car .tv-overlay-empty button,
+.tv-app.is-car .tv-account-intro > button,
+.tv-app.is-car .tv-account-intro-actions button,
+.tv-app.is-car .tv-account-pending-actions button {
+    min-height: var(--hit);
+    padding: 0 1.6vw;
+    border: 0;
+    border-radius: 1.2vh;
+    background: var(--apple-action);
+    color: #15151b;
+    font-weight: 600;
+}
+
+.tv-app.is-car .tv-account-intro-actions .tv-account-logout-btn {
+    background: var(--apple-fill);
+    color: var(--apple-label);
+    border: 1px solid var(--apple-hairline);
+}
+
+/* Login sheet */
+.tv-app.is-car .tv-account-layout {
+    min-height: 46vh;
+    grid-template-columns: 26vw minmax(0, 1fr);
+}
+
+.tv-app.is-car .tv-account-providers {
+    padding: 1.6vh 1vw 2vh;
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(0, 0, 0, 0.12);
+}
+
+.tv-app.is-car .tv-account-providers-title {
+    display: block;
+    padding: 0 0.8vw 1vh;
+    color: var(--apple-tertiary);
+    font-size: clamp(11px, 1.6vh, 18px);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.tv-app.is-car .tv-account-provider-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5vh;
+}
+
+.tv-app.is-car .tv-provider-option {
+    display: flex;
+    align-items: center;
+    gap: 0.8vw;
+    min-height: max(60px, 8vh);
+    flex-shrink: 0;
+    padding: 0.7vh 0.8vw;
+    border: 0;
+    border-radius: 1.4vh;
+    background: transparent;
+    color: var(--apple-label);
+    text-align: left;
+}
+
+.tv-app.is-car .tv-provider-option:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.tv-app.is-car .tv-provider-option.is-active {
+    background: var(--tv-accent-soft) !important;
+    border: 0 !important;
+}
+
+.tv-app.is-car .tv-provider-mark {
+    width: 4.6vh;
+    height: 4.6vh;
+    min-width: 32px;
+    min-height: 32px;
+    border-radius: 1.2vh;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--apple-label);
+    font-weight: 650;
+}
+
+.tv-app.is-car .tv-provider-option.is-signed-in .tv-provider-mark {
+    background: var(--tv-accent-soft);
+    color: var(--apple-accent);
+}
+
+.tv-app.is-car .tv-provider-copy strong {
+    color: var(--apple-label);
+    font-weight: 550;
+}
+
+.tv-app.is-car .tv-provider-copy small,
+.tv-app.is-car .tv-provider-action {
+    color: var(--apple-secondary);
+}
+
+.tv-app.is-car .tv-login-body {
+    justify-content: center;
+    gap: 3vw;
+}
+
+.tv-app.is-car .tv-login-qr {
+    width: 27vh;
+    height: 27vh;
+    flex-basis: 27vh;
+    min-width: 180px;
+    min-height: 180px;
+    padding: 2vh;
+    border-radius: 2.6vh;
+    background: #fff;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
+}
+
+.tv-app.is-car .tv-login-status > strong {
+    color: var(--apple-label);
+    font-size: clamp(16px, 2.3vh, 28px);
+    font-weight: 600;
+}
+
+/* Effects sheet: pill options with accent selection tint */
+.tv-app.is-car .tv-effects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(max(155px, 20vh), 1fr));
+    gap: 1vh 0.8vw;
+}
+
+.tv-app.is-car .tv-effects-option {
+    position: relative;
+    min-height: max(48px, 6.8vh);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.65vw;
+    padding: 0.8vh 1vw;
+    border: 1px solid rgba(255, 255, 255, 0.07) !important;
+    border-radius: 1.4vh !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: var(--apple-label) !important;
+}
+
+.tv-app.is-car .tv-effects-option > svg:last-child {
+    position: absolute;
+    top: 0.75vh;
+    right: 0.65vw;
+    width: 15px;
+    height: 15px;
+}
+
+.tv-app.is-car .tv-effects-option strong {
+    flex: 1;
+    min-width: 0;
+    padding-right: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.tv-app.is-car .tv-effects-option .tv-effects-glyph {
+    width: 2.8vh;
+    min-width: 24px;
+    flex: 0 0 auto;
+}
+
+.tv-app.is-car .tv-effects-option:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+}
+
+.tv-app.is-car .tv-effects-option.is-selected {
+    border-color: var(--car-accent, var(--apple-accent)) !important;
+    border-color: color-mix(in srgb, var(--car-accent, var(--apple-accent)) 65%, transparent) !important;
+    background: var(--tv-accent-soft) !important;
+    background: color-mix(in srgb, var(--car-accent, var(--apple-accent)) 18%, transparent) !important;
+    box-shadow: 0 0 24px var(--tv-accent-soft) !important;
+    box-shadow: 0 0 24px color-mix(in srgb, var(--car-accent, var(--apple-accent)) 14%, transparent) !important;
+}
+
+.tv-app.is-car .tv-effects-option.is-selected > svg:last-child {
+    color: var(--car-accent, var(--apple-accent));
+}
+
+.tv-app.is-car .tv-effects-glyph {
+    color: var(--apple-secondary);
+}
+
+.tv-app.is-car .tv-effects-option.is-selected .tv-effects-glyph {
+    color: var(--apple-accent);
+}
+
+.tv-app.is-car .tv-effects-option strong {
+    font-size: clamp(13px, 1.95vh, 23px);
+    font-weight: 550;
+}

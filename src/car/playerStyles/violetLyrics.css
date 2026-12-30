@@ -1,0 +1,11 @@
+[data-car-dock="violetLyrics"] .car-theme-art { width: min(100%, 43vh); justify-self: center; }
+[data-car-dock="violetLyrics"] .car-lyrics-shell { height: auto; flex: 1 1 auto; }
+[data-car-dock="violetLyrics"] .car-lyric-track { padding: 22% 0; gap: 1.3vh; }
+[data-car-dock="violetLyrics"] .car-lyric-line.is-active {
+    font-size: clamp(26px, min(5.4vw, 8.4vh), 122px);
+    font-size: clamp(26px, min(5.8cqw, 8.4vh), 122px);
+}
+[data-car-dock="violetLyrics"] .car-lyric-line.is-near {
+    font-size: clamp(17px, min(2.7vw, 3.9vh), 56px);
+    font-size: clamp(17px, min(2.9cqw, 3.9vh), 56px);
+}

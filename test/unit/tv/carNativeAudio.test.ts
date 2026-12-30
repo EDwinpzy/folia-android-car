@@ -21,10 +21,21 @@ afterEach(() => {
 });
 const url = 'http://127.0.0.1:39211/audio/1';
 
-it('leaves remote streams and blobs in the WebView', () => {
+it('leaves direct remote streams and blobs in the WebView', () => {
     expect(openCarNativeAudio('blob:test', 'x', true, 0, vi.fn(), vi.fn())).toBeNull();
     expect(openCarNativeAudio('https://example.test/audio/1', 'x', true, 0, vi.fn(), vi.fn())).toBeNull();
     expect(bridge).not.toHaveBeenCalled();
+});
+
+it('offers a loopback remote stream to Media3 with the current song key and position', async () => {
+    const proxiedUrl = 'http://127.0.0.1:39211/remote-audio/token';
+    bridge.mockResolvedValue({ accepted: true, state: 'playing', position: 12 });
+    const session = openCarNativeAudio(proxiedUrl, 'online:qq:1', true, 12, vi.fn(), vi.fn());
+    await vi.advanceTimersByTimeAsync(1);
+    expect(bridge).toHaveBeenCalledWith(expect.objectContaining({
+        action: 'load', songKey: 'online:qq:1', url: proxiedUrl, position: 12,
+    }));
+    session?.dispose();
 });
 
 it('honors pause and seek while native load is pending', async () => {
@@ -40,6 +51,22 @@ it('honors pause and seek while native load is pending', async () => {
     expect(bridge).toHaveBeenCalledWith(expect.objectContaining({ action: 'load', position: 2, play: true }));
     expect(bridge).toHaveBeenCalledWith(expect.objectContaining({ action: 'pause' }));
     expect(bridge).toHaveBeenCalledWith(expect.objectContaining({ action: 'seek', position: 7 }));
+    session?.dispose();
+});
+
+it('ignores an ended snapshot returned after the user seeks', async () => {
+    let finishPoll!: (value: { accepted: boolean; state: string; position: number }) => void;
+    bridge.mockResolvedValueOnce({ accepted: true })
+        .mockReturnValueOnce(new Promise(resolve => { finishPoll = resolve; }))
+        .mockResolvedValue({ accepted: true, state: 'playing', position: 7 });
+    const onState = vi.fn();
+    const session = openCarNativeAudio(url, 'local:1', true, 0, onState, vi.fn());
+    await vi.advanceTimersByTimeAsync(1);
+    session?.seekTo(7);
+    finishPoll({ accepted: true, state: 'ended', position: 30 });
+    await vi.advanceTimersByTimeAsync(210);
+    expect(onState).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'ended' }));
+    expect(onState).toHaveBeenCalledWith(expect.objectContaining({ state: 'playing', position: 7 }));
     session?.dispose();
 });
 

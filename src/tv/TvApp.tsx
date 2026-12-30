@@ -11,8 +11,6 @@ import { useCarInputModality } from '../car/useCarInputModality';
 import { useCarLighting } from '../car/useCarLighting';
 import { useCarMediaCatalog } from '../car/useCarMediaCatalog';
 import { CarHome, initialCarView } from '../car/CarHome';
-import { CarPlayer } from '../car/CarPlayer';
-import { CarPlayerThemeOverlay } from '../car/CarPlayerThemeOverlay';
 import { CarUpdateOverlay } from '../car/CarUpdateOverlay';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import {
@@ -25,11 +23,8 @@ import type { PersonalFmLaunch } from '../types/personalFm';
 import { TvChunkFailureOverlay } from './components/TvChunkFailureOverlay';
 import { TvChunkLoadBoundary } from './components/TvChunkLoadBoundary';
 import { TvCarRecentPlaysRecorder } from './components/TvCarRecentPlaysRecorder';
-import { TvCollectionOverlay } from './components/TvCollectionOverlay';
-import { TvExitOverlay } from './components/TvExitOverlay';
-import { TvLoginOverlay } from './components/TvLoginOverlay';
+import { canSaveCarQueueAsPlaylist, saveCarQueueAsPlaylist } from '../car/carQueuePlaylist';
 import { TvQueueOverlay } from './components/TvQueueOverlay';
-import { TvSearchOverlay } from './components/TvSearchOverlay';
 import { useTvAccount } from './hooks/useTvAccount';
 import { useTvControlsAutoHide } from './hooks/useTvControlsAutoHide';
 import { useTvFocus } from './hooks/useTvFocus';
@@ -62,7 +57,8 @@ import {
     TV_HOME_ROUTE,
     type TvRoute,
 } from './model/tvRoute';
-import { TvHome } from './pages/TvHome';
+
+const IS_CAR_ONLY_BUILD = typeof __FOLIA_CAR_ONLY__ !== 'undefined' && __FOLIA_CAR_ONLY__;
 
 let playerImportPromise: Promise<typeof import('./pages/TvPlayer')> | null = null;
 let effectsImportPromise: Promise<typeof import('./components/TvEffectsOverlay')> | null = null;
@@ -70,10 +66,12 @@ let effectsImportPromise: Promise<typeof import('./components/TvEffectsOverlay')
 // Reuse the in-flight import so a user action cannot start a second Vite preload that skips
 // the CSS dependency still being loaded by the idle prefetch.
 const loadTvPlayer = () => {
+    if (IS_CAR_ONLY_BUILD) return Promise.reject(new Error('TV player disabled in car-only build'));
     playerImportPromise ??= import('./pages/TvPlayer');
     return playerImportPromise;
 };
 const loadTvEffectsOverlay = () => {
+    if (IS_CAR_ONLY_BUILD) return Promise.reject(new Error('TV effects overlay disabled in car-only build'));
     effectsImportPromise ??= import('./components/TvEffectsOverlay');
     return effectsImportPromise;
 };
@@ -82,6 +80,21 @@ const TvPlayer = lazy(() => loadTvPlayer().then(module => ({ default: module.TvP
 const TvEffectsOverlay = lazy(() => (
     loadTvEffectsOverlay().then(module => ({ default: module.TvEffectsOverlay }))
 ));
+const TvHome = lazy(() => (
+    IS_CAR_ONLY_BUILD
+        ? Promise.reject(new Error('TV home disabled in car-only build'))
+        : import('./pages/TvHome').then(module => ({ default: module.TvHome }))
+));
+const TvExitOverlay = lazy(() => (
+    IS_CAR_ONLY_BUILD
+        ? Promise.reject(new Error('TV exit overlay disabled in car-only build'))
+        : import('./components/TvExitOverlay').then(module => ({ default: module.TvExitOverlay }))
+));
+const CarPlayer = lazy(() => import('../car/CarPlayer').then(module => ({ default: module.CarPlayer })));
+const CarPlayerThemeOverlay = lazy(() => import('../car/CarPlayerThemeOverlay').then(module => ({ default: module.CarPlayerThemeOverlay })));
+const TvCollectionOverlay = lazy(() => import('./components/TvCollectionOverlay').then(module => ({ default: module.TvCollectionOverlay })));
+const TvSearchOverlay = lazy(() => import('./components/TvSearchOverlay').then(module => ({ default: module.TvSearchOverlay })));
+const TvLoginOverlay = lazy(() => import('./components/TvLoginOverlay').then(module => ({ default: module.TvLoginOverlay })));
 
 const RESET_FOCUS_MEMORY_LAYERS = [
     'exit',
@@ -661,6 +674,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     ]);
 
     useTvVoicePlay({
+        currentSongKey,
         onPlayTracks: playTracks,
         onResume: activateHero,
         onPlayEntry: playVoiceEntry,
@@ -726,11 +740,15 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         hidden={route.page !== 'home'}
                         searchActive={carSearch}
                         detail={carSearch ? (
-                            <TvSearchOverlay car onClose={goBack}
-                                onPlayTracks={(songs, index) => playTracks(songs, index, true)} />
+                            <Suspense fallback={null}>
+                                <TvSearchOverlay car onClose={goBack}
+                                    onPlayTracks={(songs, index) => playTracks(songs, index, true)} />
+                            </Suspense>
                         ) : inlineCollection && (
-                            <TvCollectionOverlay collection={inlineCollection} car paginate onClose={goBack}
-                                onPlayTracks={(songs, index) => playTracks(songs, index, true)} />
+                            <Suspense fallback={null}>
+                                <TvCollectionOverlay collection={inlineCollection} car paginate onClose={goBack}
+                                    onPlayTracks={(songs, index) => playTracks(songs, index, true)} />
+                            </Suspense>
                         )}
                         onOpenAccount={openAccount}
                         onOpenSearch={openSearch}
@@ -740,31 +758,35 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     />
                 )}
                 {route.page === 'home' && !isCar && (
-                    <TvHome
-                        account={account}
-                        library={library}
-                        online={online}
-                        player={player}
-                        onActivateHero={activateHero}
-                        onOpenAccount={openAccount}
-                        onOpenSearch={openSearch}
-                        onPlayTracks={playTracks}
-                        onPlayPersonalFm={playPersonalFm}
-                        onOpenCollection={openCollection}
-                        inert={route.overlay !== null}
-                    />
+                    <Suspense fallback={<div className="tv-page tv-home-page" aria-busy="true" />}>
+                        <TvHome
+                            account={account}
+                            library={library}
+                            online={online}
+                            player={player}
+                            onActivateHero={activateHero}
+                            onOpenAccount={openAccount}
+                            onOpenSearch={openSearch}
+                            onPlayTracks={playTracks}
+                            onPlayPersonalFm={playPersonalFm}
+                            onOpenCollection={openCollection}
+                            inert={route.overlay !== null}
+                        />
+                    </Suspense>
                 )}
                 {route.page === 'player' && (isCar ? (
-                    <CarPlayer
-                        player={player}
-                        inert={carUpdateOpen || (!carQueueOpen && route.overlay !== null && route.overlay !== 'controls')}
-                        queueOpen={carQueueOpen}
-                        onBack={() => setRoute(carHomeReturn.current)}
-                        onSeekingChange={setCarSeeking}
-                        onOpenQueue={() => setRoute(current => ({ ...current, overlay: carQueueOpen ? 'controls' : 'queue' }))}
-                        onSongLikeChanged={library.applyLikedSongChange}
-                        onOpenAccount={openLoginFor}
-                    />
+                    <Suspense fallback={<div className="tv-page tv-player-page" aria-busy="true" />}>
+                        <CarPlayer
+                            player={player}
+                            inert={carUpdateOpen || (!carQueueOpen && route.overlay !== null && route.overlay !== 'controls')}
+                            queueOpen={carQueueOpen}
+                            onBack={() => setRoute(carHomeReturn.current)}
+                            onSeekingChange={setCarSeeking}
+                            onOpenQueue={() => setRoute(current => ({ ...current, overlay: carQueueOpen ? 'controls' : 'queue' }))}
+                            onSongLikeChanged={library.applyLikedSongChange}
+                            onOpenAccount={openLoginFor}
+                        />
+                    </Suspense>
                 ) : (
                     <Suspense fallback={<div className="tv-page tv-player-page" aria-busy="true" />}>
                         <TvPlayer
@@ -786,6 +808,15 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         queue={player.queue}
                         currentIndex={player.currentIndex}
                         car={isCar}
+                        onEdit={player.editCarQueue}
+                        onSaveAsPlaylist={isCar && canSaveCarQueueAsPlaylist(player.queue)
+                            ? async name => {
+                                const saved = await saveCarQueueAsPlaylist(player.queue, name);
+                                if (saved.kind === 'local') void library.refreshLocalSongs();
+                                return saved;
+                            }
+                            : undefined}
+                        canScheduleNext={player.playMode === 'list'}
                         onClose={isCar ? goBack : undefined}
                         onPlay={index => {
                             cancelRadioPlayback();
@@ -795,7 +826,9 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     />
                 )}
                 {route.overlay === 'effects' && (isCar ? (
-                    <CarPlayerThemeOverlay onClose={goBack} abovePlayer={route.page === 'player'} />
+                    <Suspense fallback={null}>
+                        <CarPlayerThemeOverlay onClose={goBack} abovePlayer={route.page === 'player'} />
+                    </Suspense>
                 ) : (
                     <TvChunkLoadBoundary onChunkError={reportChunkFailure}>
                         <Suspense fallback={null}>
@@ -809,30 +842,38 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     </TvChunkLoadBoundary>
                 ))}
                 {!isCar && route.overlay === 'collection' && collection && (
-                    <TvCollectionOverlay collection={collection} onPlayTracks={playTracks} />
+                    <Suspense fallback={null}>
+                        <TvCollectionOverlay collection={collection} onPlayTracks={playTracks} />
+                    </Suspense>
                 )}
                 {!isCar && route.overlay === 'search' && (
-                    <TvSearchOverlay onPlayTracks={playTracks} />
+                    <Suspense fallback={null}>
+                        <TvSearchOverlay onPlayTracks={playTracks} />
+                    </Suspense>
                 )}
                 {route.overlay === 'login' && (
-                    <TvLoginOverlay
-                        car={isCar}
-                        account={account}
-                        loginProviderId={account.login?.providerId ?? loginTargetProviderId}
-                        startError={loginError}
-                        onSwitchConfirmed={closeAccount}
-                        onClose={isCar ? goBack : undefined}
-                    />
+                    <Suspense fallback={null}>
+                        <TvLoginOverlay
+                            car={isCar}
+                            account={account}
+                            loginProviderId={account.login?.providerId ?? loginTargetProviderId}
+                            startError={loginError}
+                            onSwitchConfirmed={closeAccount}
+                            onClose={isCar ? goBack : undefined}
+                        />
+                    </Suspense>
                 )}
                 {route.overlay === 'exit' && !isCar && (
-                    <TvExitOverlay
-                        isPlaying={player.status === 'playing'}
-                        canBackground={nativePlayback.canBackground}
-                        canExit={nativePlayback.canExit}
-                        onBackground={leaveInBackground}
-                        onExit={exitTvApp}
-                        onClose={isCar ? goBack : undefined}
-                    />
+                    <Suspense fallback={null}>
+                        <TvExitOverlay
+                            isPlaying={player.status === 'playing'}
+                            canBackground={nativePlayback.canBackground}
+                            canExit={nativePlayback.canExit}
+                            onBackground={leaveInBackground}
+                            onExit={exitTvApp}
+                            onClose={isCar ? goBack : undefined}
+                        />
+                    </Suspense>
                 )}
             </TvChunkLoadBoundary>
             {carUpdateOpen && (

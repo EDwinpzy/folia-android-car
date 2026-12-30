@@ -3,11 +3,12 @@
 import { Buffer } from 'buffer';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import i18n, { detectSystemLanguage } from '../i18n/config';
+import { changeAppLanguage, detectSystemLanguage } from '../i18n/config';
 import { installNativeAndroidBridge } from '../services/nativeAndroidBridge';
 import { useOnlineProviderAccountStore } from '../stores/useOnlineProviderAccountStore';
 import { TvApp } from '../tv/TvApp';
 import { hydrateTvProviderAccount } from '../tv/services/tvProviderData';
+import { applyCarPerformanceAttribute } from './carPerformance';
 import '../tv/tv.css';
 import './car.css';
 import './carApple.css';
@@ -38,9 +39,9 @@ if (isAndroidCapacitor) {
     }
 }
 
-const syncSystemLanguage = () => void i18n.changeLanguage(detectSystemLanguage());
-syncSystemLanguage();
-window.addEventListener('languagechange', syncSystemLanguage);
+const syncSystemLanguage = () => changeAppLanguage(detectSystemLanguage());
+applyCarPerformanceAttribute();
+window.addEventListener('languagechange', () => { void syncSystemLanguage(); });
 
 void installNativeAndroidBridge({ installPlaybackBridge: false });
 void hydrateTvProviderAccount(useOnlineProviderAccountStore.getState().activeProviderId)
@@ -49,8 +50,10 @@ void hydrateTvProviderAccount(useOnlineProviderAccountStore.getState().activePro
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Could not find car root element');
 
-ReactDOM.createRoot(rootElement).render(
-    <React.StrictMode>
-        <TvApp variant="car" />
-    </React.StrictMode>,
-);
+void syncSystemLanguage().finally(() => {
+    ReactDOM.createRoot(rootElement).render(
+        <React.StrictMode>
+            <TvApp variant="car" />
+        </React.StrictMode>,
+    );
+});

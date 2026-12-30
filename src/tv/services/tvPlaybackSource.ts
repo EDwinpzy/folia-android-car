@@ -55,6 +55,7 @@ export const loadTvSongAudio = async (
     audioQuality: AudioQualityPreference,
     isCurrent: () => boolean,
     carAttempt?: number,
+    prefetched: Parameters<typeof loadOnlineSongAudioSource>[2] = null,
 ): Promise<TvResolvedAudioSource> => {
     if (isLocalPlaybackSong(song)) {
         const localSongId = song.localRef?.songId;
@@ -70,7 +71,7 @@ export const loadTvSongAudio = async (
         };
     }
 
-    const result = await loadOnlineSongAudioSource(song, audioQuality, null, {
+    const result = await loadOnlineSongAudioSource(song, audioQuality, prefetched, {
         // Car recovery owns the retry budget and waits for connectivity.
         retry: carAttempt === undefined ? { isCurrent } : undefined,
         bypassMediaCache: carAttempt !== undefined && carAttempt > 0,

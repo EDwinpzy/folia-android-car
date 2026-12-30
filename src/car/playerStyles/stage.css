@@ -1,0 +1,152 @@
+.tv-app.is-car[data-car-preset] {
+    --apple-accent: var(--car-accent);
+    --apple-action: var(--car-accent);
+    --apple-red: var(--car-accent);
+    --tv-accent: var(--car-accent);
+    --tv-accent-strong: var(--car-accent);
+}
+
+.tv-app.is-car[data-car-preset="violetLyrics"] {
+    --car-bg: #221c36;
+    --car-deep: #100e1b;
+    --car-glow: #543b74;
+    --car-panel: #29213b;
+    --car-accent: #ead5ff;
+    --tv-accent-soft: rgba(234, 213, 255, 0.18);
+}
+
+.tv-app.is-car[data-car-preset="liquidMesh"] {
+    --car-bg: #0c1020;
+    --car-deep: #090c18;
+    --car-glow: #3b63b8;
+    --car-panel: #141b30;
+    --car-ink: #f6f8ff;
+    --car-muted: rgba(246, 248, 255, 0.68);
+    --car-accent: #ff8f6b;
+    --tv-accent-soft: rgba(255, 143, 107, 0.2);
+}
+
+.tv-app.is-car[data-car-preset="filmWidescreen"] {
+    --car-bg: #0c0b0a;
+    --car-deep: #0b0a09;
+    --car-glow: #423322;
+    --car-panel: #171512;
+    --car-ink: #f4ebd8;
+    --car-muted: #bfb39b;
+    --car-accent: #d8a35d;
+    --tv-accent-soft: rgba(216, 163, 93, 0.2);
+}
+
+.tv-app.is-car[data-car-color="preset"] {
+    --apple-accent: var(--car-accent);
+    --apple-action: var(--car-accent);
+    --apple-red: var(--car-accent);
+    --tv-accent: var(--car-accent);
+    --tv-accent-strong: var(--car-accent);
+}
+
+.tv-app.is-car[data-car-color="sand"] {
+    --car-accent: #efc5a1;
+    --car-glow: #544639;
+    --tv-accent-soft: rgba(239, 197, 161, 0.18);
+}
+.tv-app.is-car[data-car-color="rose"] {
+    --car-accent: #ff9b91;
+    --car-glow: #684435;
+    --tv-accent-soft: rgba(255, 155, 145, 0.18);
+}
+.tv-app.is-car[data-car-color="ice"] {
+    --car-accent: #a7eff8;
+    --car-glow: #2a4e5e;
+    --tv-accent-soft: rgba(167, 239, 248, 0.18);
+}
+.tv-app.is-car[data-car-color="violet"] {
+    --car-accent: #ead5ff;
+    --car-glow: #543b74;
+    --tv-accent-soft: rgba(234, 213, 255, 0.18);
+}
+
+.tv-app.is-car:not([data-car-color="preset"]) {
+    --apple-accent: var(--car-accent);
+    --apple-action: var(--car-accent);
+    --apple-red: var(--car-accent);
+    --tv-accent: var(--car-accent);
+    --tv-accent-strong: var(--car-accent);
+}
+
+.tv-app.is-car .car-themed-player,
+.tv-app.is-car.is-queue-open .car-themed-player {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    background: radial-gradient(ellipse at 26% 37%, var(--car-glow), transparent 68%),
+        linear-gradient(156deg, var(--car-bg), var(--car-deep));
+    color: var(--car-ink);
+    container-type: inline-size;
+}
+
+.tv-app.is-car.is-queue-open {
+    --car-control-width: 6vw;
+    --car-primary-width: 11vw;
+    --car-transport-side-width: 7.4vw;
+}
+
+.car-theme-stage {
+    display: grid;
+    grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 5%;
+    align-items: center;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    padding: calc(max(2.2vh, env(safe-area-inset-top)) + clamp(54px, 7.6vh, 90px) + .6vh) 5% 2vh;
+    touch-action: pan-y;
+}
+
+.car-themed-player .car-theme-art {
+    position: relative;
+    width: min(100%, 52vh);
+    max-height: 100%;
+    aspect-ratio: 1;
+    align-self: center;
+    justify-self: center;
+    display: grid;
+    place-items: center;
+}
+
+.car-theme-cover {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 6%;
+    border: 1px solid var(--car-edge);
+    background: var(--car-bg);
+    box-shadow: 0 2vh 5vh #0005;
+}
+
+.car-theme-cover img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; }
+.car-cover-base { opacity: 0; }
+.car-cover-base[data-ready] { opacity: 1; }
+.car-cover-detail { opacity: 0; transition: opacity 180ms ease-out; }
+.car-cover-detail[data-ready] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+    .car-cover-detail { transition: none; }
+}
+.car-theme-cover svg { grid-area: 1 / 1; width: 23%; height: auto; color: var(--car-muted); }
+.car-theme-copy {
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.car-theme-copy > p {
+    flex: none;
+    font-size: clamp(14px, 2.4vh, 34px);
+    color: var(--car-muted);
+    margin: 0 0 1vh;
+}

@@ -50,6 +50,30 @@ describe('TV native playback bridge', () => {
         })]);
     });
 
+    it('keeps absolute queue indices when browsing past the first 300 songs', () => {
+        const queue = Array.from({ length: 1000 }, (_, index) => ({ ...song, id: index }));
+        const build = (currentIndex: number, positionSeconds: number) => {
+            const payload = buildTvNativePlaybackPayload({
+                song: queue[currentIndex],
+                queue,
+                currentIndex,
+                status: 'playing',
+                positionSeconds,
+                durationSeconds: 215,
+                launchTarget: 'car',
+            });
+            if (!payload) throw new Error('Missing native playback payload');
+            return payload;
+        };
+        const middle = build(500, 0);
+
+        expect(middle.queue).toHaveLength(300);
+        expect(middle.queue[150].index).toBe(500);
+        expect(build(500, 1).queue).toBe(middle.queue);
+        expect(build(0, 0).queue[0].index).toBe(0);
+        expect(build(999, 0).queue[299].index).toBe(999);
+    });
+
     it('includes lyrics in the payload and identity so late lyrics still sync to widgets', () => {
         const withoutLyrics = buildTvNativePlaybackPayload({
             song,

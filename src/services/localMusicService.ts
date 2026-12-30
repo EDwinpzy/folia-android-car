@@ -3,7 +3,7 @@ import { saveLocalSong, saveLocalSongs, deleteLocalSong as dbDeleteLocalSong, de
 import { removeSongsFromAllLocalPlaylists } from './localPlaylistService';
 import { parseEmbeddedMetadataAsync, type EmbeddedMetadataResult } from '../utils/localMetadataWorkerClient';
 import { autoMatchBestLyric } from '../utils/lyrics/autoMatchBestLyric';
-import { normalizeLyricMatchText } from '../utils/lyrics/matchScore';
+import { normalizeLyricMatchText, warmLyricMatchConverter } from '../utils/lyrics/matchScore';
 import { createSafeObjectUrl } from '../utils/blobGuards';
 import { repairFlacMetadata } from '../utils/flacMetadataRepair';
 import { resolveExplicitFileTimedLyricFormat, type ExplicitFileTimedLyricFormat } from '../utils/lyrics/formatDetection';
@@ -1335,6 +1335,7 @@ export async function matchLyrics(song: LocalSong): Promise<LyricData | null> {
     if (song.markedPureMusic || (song.matchedIsPureMusic && !shouldRefreshLocalSongLyricsFromMetadata(song))) {
         return null;
     }
+    await warmLyricMatchConverter();
     try {
         const catalog = await getLocalLibraryCatalogSnapshot();
         const resolvedMetadata = resolveLocalSongMetadata(song.id, catalog);

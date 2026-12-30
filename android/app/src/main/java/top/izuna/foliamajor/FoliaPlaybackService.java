@@ -90,6 +90,9 @@ public class FoliaPlaybackService extends MediaBrowserService {
     private volatile long cachedPositionMs = 0L;
     private volatile boolean cachedPlaying = false;
     private volatile List<QueuedTrack> cachedQueue = Collections.emptyList();
+    private static final java.util.concurrent.atomic.AtomicLong QUEUE_IDS =
+        new java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.elapsedRealtime() * 1000L + 1);
+    private String cachedQueueJson;
     private static volatile boolean running = false;
     private static volatile boolean hasCurrentTrack = false;
     private PowerManager.WakeLock wakeLock;
@@ -125,6 +128,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     };
 
     private static final class QueuedTrack {
+        final long id = QUEUE_IDS.getAndIncrement();
         final int sourceIndex;
         final String title;
         final String artist;
@@ -167,7 +171,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
             @Override public void onSkipToPrevious() { emit("previous"); }
             @Override public void onStop() { emit("stop"); }
             @Override public void onSeekTo(long position) { emitSeek(position); }
-            @Override public void onSkipToQueueItem(long id) { handleQueueSelection((int) id); }
+            @Override public void onSkipToQueueItem(long id) { handleQueueSelection(id); }
             @Override public void onPlayFromSearch(String query, Bundle extras) {
                 VoicePlayIntents.readSearch(query, extras).offer();
                 openTargetActivity(cachedLaunchTarget);
@@ -488,6 +492,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
      * Android media browser clients enumerate and select queue items without a second queue state.
      */
     private void updateBrowseQueue(String rawQueue) {
+        if (rawQueue != null && rawQueue.equals(cachedQueueJson)) return;
         List<QueuedTrack> parsed = new ArrayList<>();
         if (rawQueue != null && !rawQueue.isEmpty()) {
             try {
@@ -516,6 +521,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
             }
         }
         cachedQueue = Collections.unmodifiableList(parsed);
+        cachedQueueJson = rawQueue;
         if (mediaSession != null) mediaSession.setQueue(buildSessionQueue());
         notifyChildrenChanged(BROWSER_ROOT_ID);
         notifyChildrenChanged(BROWSER_QUEUE_ID);
@@ -525,8 +531,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
         List<MediaSession.QueueItem> items = new ArrayList<>();
         for (QueuedTrack track : cachedQueue) {
             items.add(new MediaSession.QueueItem(
-                buildTrackDescription(track, BROWSER_QUEUE_ITEM_PREFIX + track.sourceIndex),
-                track.sourceIndex
+                buildTrackDescription(track, BROWSER_QUEUE_ITEM_PREFIX + track.id),
+                track.id
             ));
         }
         return items;
@@ -609,7 +615,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
             List<MediaBrowser.MediaItem> children = new ArrayList<>();
             for (QueuedTrack track : cachedQueue) {
                 children.add(new MediaBrowser.MediaItem(
-                    buildTrackDescription(track, BROWSER_QUEUE_ITEM_PREFIX + track.sourceIndex),
+                    buildTrackDescription(track, BROWSER_QUEUE_ITEM_PREFIX + track.id),
                     MediaBrowser.MediaItem.FLAG_PLAYABLE
                 ));
             }
@@ -647,10 +653,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
         }
         if (mediaId.startsWith(BROWSER_QUEUE_ITEM_PREFIX)) {
             try {
-                int sourceIndex = Integer.parseInt(
+                long id = Long.parseLong(
                     mediaId.substring(BROWSER_QUEUE_ITEM_PREFIX.length())
                 );
-                handleQueueSelection(sourceIndex);
+                handleQueueSelection(id);
             } catch (NumberFormatException ignored) {
                 // Media IDs are app-owned; ignore malformed IDs from stale browser sessions.
             }
@@ -677,11 +683,14 @@ public class FoliaPlaybackService extends MediaBrowserService {
         if (manager != null) manager.cancel(CATALOG_OPEN_NOTIFICATION_ID);
     }
 
-    private void handleQueueSelection(int sourceIndex) {
-        if (sourceIndex < 0) return;
-        FoliaNativePlugin.cancelCarCatalogSelection();
-        FoliaNativePlugin.offerQueuePlayRequest(sourceIndex);
-        openTargetActivity(cachedLaunchTarget);
+    private void handleQueueSelection(long id) {
+        for (QueuedTrack track : cachedQueue) {
+            if (track.id != id) continue;
+            FoliaNativePlugin.cancelCarCatalogSelection();
+            FoliaNativePlugin.offerQueuePlayRequest(track.sourceIndex, track.songKey);
+            openTargetActivity(cachedLaunchTarget);
+            return;
+        }
     }
 
     private void emitSeek(long position) {
@@ -870,6 +879,18 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     String readCarSpectrumSamples() {
         return carAudio.readSpectrumSamples();
+    }
+
+    void setCarAudioEffects(boolean eqEnabled, double[] gainsDb, double loudnessGainDb, boolean fadeEnabled) {
+        if (carAudio != null) {
+            carAudio.setEffects(eqEnabled, gainsDb, loudnessGainDb, fadeEnabled);
+        }
+    }
+
+    void setCarNavigationAudioMode(String mode) {
+        if (carAudio != null) {
+            carAudio.setNavigationAudioMode(mode);
+        }
     }
 
     static void releaseCarAudioAfterRendererLoss() {

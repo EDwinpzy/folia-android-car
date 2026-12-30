@@ -26,8 +26,21 @@ Lyrics Reimagined // 辞曲新境
 [User Guide](https://folia-site.cielaniska.top/guide/)
 ·
 [Technical Notes](docs/technical.md)
+·
+[Android Car Guide](docs/android-car.md)
+·
+[Docs Index](docs/README.md)
 
 </div>
+
+## Android Car Repository (`folia-android-car`)
+
+> [!IMPORTANT]
+> This repository is the standalone **Android Car** fork of Folia (targeting landscape head units such as BYD Fangchengbao 5 / DiLink). The projector/TV build is maintained separately in `folia-android`. The sections below retain the upstream [chthollyphile/folia-major](https://github.com/chthollyphile/folia-major) overview.
+
+- **Official car entry**: `car.html` and `src/car/`, hosted by `EntryActivity` / `CarActivity` under `android/`.
+- **Key commands**: `npm run dev:car`, `npm run typecheck`, `npm run test:unit`, `npm run build:android:car:debug`, `npm run verify:android`.
+- **Key docs**: [Android Car Guide](docs/android-car.md), [Android Port & Build](ANDROID_PORT.md), [Docs Index](docs/README.md), [Repository Guidelines](AGENTS.md).
 
 ## About
 

@@ -1,6 +1,6 @@
 import { LyricData, OnlineLyricsState, ReplayGainInfo, SongResult } from '../types';
 import { saveToCache } from './db';
-import { PrefetchedSongData, isUrlValid, updatePrefetchedAudioUrl } from './prefetchService';
+import { PrefetchedSongData, isUrlValid, updatePrefetchedAudioUrl } from './prefetchCache';
 import { isPureMusicLyricText } from '../utils/lyrics/pureMusic';
 import { migrateLyricDataRenderHints } from '../utils/lyrics/renderHints';
 import { loadOnlineLyricsState, markOnlineLyricsPureMusic, resolveOnlineLyrics, resolveOnlineLyricsPureMusic, saveOnlineLyricsState } from '../utils/onlineLyricsState';
@@ -158,7 +158,7 @@ const songDiagnosticIdentity = (song: SongResult): { songTitle: string; songArti
 export async function loadOnlineSongAudioSource(
     song: SongResult,
     audioQuality: AudioQualityPreference,
-    prefetched: PrefetchedSongData | null,
+    prefetched: Pick<PrefetchedSongData, 'audioUrl' | 'audioUrlFetchedAt' | 'replayGain'> | null,
     options: LoadOnlineAudioSourceOptions = {},
 ): Promise<OnlineAudioSourceResult> {
     // The copy in the media cache is taken only where it was fetched at the level the option now
@@ -222,7 +222,7 @@ export async function loadOnlineSongAudioSource(
     if (prefetched?.audioUrl && prefetched.audioUrl !== 'CACHED_IN_DB' && isUrlValid(prefetched.audioUrlFetchedAt)) {
         return {
             kind: 'ok',
-            audioSrc: prefetched.audioUrl,
+            audioSrc: await androidProxiedAudioUrl(prefetched.audioUrl, providerId),
             replayGain: song.replayGain ?? prefetched.replayGain,
             preview: omni.isPreviewAudioSource(prefetched.audioUrl),
         };

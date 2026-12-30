@@ -55,7 +55,12 @@ for (let index = 2; index < process.argv.length; index += 1) {
     if (process.argv[index] === '--require' && process.argv[index + 1]) extra.push(process.argv[index + 1]);
 }
 
-const sentinels = [...SENTINELS, ...extra];
+const carOnly = process.argv.includes('--car');
+const desktopOnlySentinels = new Set(['daily:read', 'media-error-']);
+const sentinels = [
+    ...SENTINELS.filter(sentinel => !carOnly || !desktopOnlySentinels.has(sentinel)),
+    ...extra,
+];
 
 const readText = (file) => readFileSync(file, 'utf8');
 
@@ -80,6 +85,17 @@ const scanRoot = (root) => {
 };
 
 let failed = false;
+if (carOnly) {
+    for (const root of ['dist', 'android/app/src/main/assets/public']) {
+        const entry = join(root, 'car.html');
+        const fallback = join(root, 'index.html');
+        if (!existsSync(entry) || !existsSync(fallback) || readText(entry) !== readText(fallback)
+            || ['tv.html', 'stage-client.html', 'mod-export.html'].some(file => existsSync(join(root, file)))) {
+            console.error(`[verify-android] ${root} does not contain the expected car-only entry points`);
+            failed = true;
+        }
+    }
+}
 for (const root of ROOTS) {
     const result = scanRoot(root);
     if (result.missing.length === 0) {

@@ -3,11 +3,26 @@ import { normalizeLyricMatchDurationMs } from './duration';
 import { createProviderSongMetadata } from '../songMetadata';
 
 import * as wanakana from 'wanakana';
-import * as OpenCC from 'opencc-js';
 
 // src/utils/lyrics/matchScore.ts
 
-const t2sConverter = OpenCC.Converter({ from: 't', to: 'cn' });
+let t2sConverter: ((input: string) => string) | null = null;
+let t2sConverterPromise: Promise<void> | null = null;
+
+/** Loads the Traditional-to-Simplified converter chunk on demand outside startup bundles. */
+export function warmLyricMatchConverter(): Promise<void> {
+    if (t2sConverter) return Promise.resolve();
+    if (!t2sConverterPromise) {
+        t2sConverterPromise = import('opencc-js/t2cn')
+            .then(OpenCC => {
+                t2sConverter = OpenCC.Converter({ from: 't', to: 'cn' });
+            })
+            .catch(() => {
+                t2sConverterPromise = null;
+            });
+    }
+    return t2sConverterPromise;
+}
 
 const SCORE_WEIGHTS = {
     title: 45,
@@ -37,7 +52,10 @@ export type MatchScoreDetails = {
  */
 export function normalizeLyricMatchText(value: string): string {
     const romajiValue = wanakana.toRomaji(value);
-    const simpValue = t2sConverter(romajiValue);
+    const simpValue = t2sConverter ? t2sConverter(romajiValue) : romajiValue;
+    if (!t2sConverter) {
+        void warmLyricMatchConverter();
+    }
 
     return simpValue
         .toLowerCase()

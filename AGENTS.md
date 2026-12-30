@@ -3,9 +3,9 @@
 ## Agent Quick Card
 
 - **Repository role**: independent Android car repository (`folia-android-car`); the projector/TV version is maintained separately in `D:\MyProjects\folia-android`.
-- **Official car entry**: `car.html` and `src/car/`, hosted by `CarActivity` (`android/` Capacitor host) and selected by `EntryActivity` on automotive devices, including BYD/Fangchengbao DiLink head units that do not advertise AAOS. `tv.html`/`src/tv/` shared playback primitives remain in tree as dependencies, not the primary release target here.
+- **Official car entry**: `EntryActivity` launches `CarActivity`, which hosts `car.html` and `src/car/` through Capacitor. This includes DiLink head units without AAOS device flags. `src/tv/` provides shared playback code. The car APK does not bundle `tv.html`.
 - **Development**: `npm run dev:car` for Android car; `npm run dev` for the fallback main renderer.
-- **Checks**: `npm run typecheck` and `npm run test:unit`; use `npm run codemap:check` when changing module structure.
+- **Checks**: `npm run typecheck`, `npm run test:unit`, `npm run dedicatus`, and `npm run verify:android -- --car` after `npm run cap:sync:android:car`. The Android PR job runs `testDebugUnitTest` and `compileDebugJavaWithJavac`. Use `npm run codemap:check` when changing module structure.
 - **Android car debug build**: `npm run build:android:car:debug`. Set `ANDROID_HOME`, `ANDROID_SDK_ROOT` and a JDK 21 `JAVA_HOME` before invoking Gradle.
 - **Generated/ignored**: `dist/`, `node_modules/`, `android/.gradle/`, `android/build/`, `android/app/build/`, `android/app/src/main/assets/public/`, `android/local.properties`, APK/AAB and signing material.
 - **Release/signing gate**: the car debug build is not a release artifact. Release signing requires the project keystore plus a full real-device/OEM media integration validation; do not publish an unsigned or emulator-only build.

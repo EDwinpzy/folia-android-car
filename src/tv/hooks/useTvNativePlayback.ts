@@ -39,6 +39,7 @@ export const useTvNativePlayback = (
     const {
         audioRef,
         currentSong,
+        currentIndex,
         lyrics,
         queue,
         status,
@@ -85,6 +86,7 @@ export const useTvNativePlayback = (
         const payload = buildTvNativePlaybackPayload({
             song: currentSong,
             queue,
+            currentIndex,
             status,
             positionSeconds,
             durationSeconds: duration,
@@ -108,6 +110,7 @@ export const useTvNativePlayback = (
         });
     }, [
         audioRef,
+        currentIndex,
         currentSong,
         currentTime,
         duration,
@@ -177,14 +180,17 @@ export const useTvNativePlayback = (
             try {
                 const request = await plugin.consumeQueuePlayRequest?.();
                 const index = request?.index;
+                const songKey = request?.songKey;
                 if (
                     !disposed
                     && typeof index === 'number'
                     && Number.isInteger(index)
                     && index >= 0
                     && index < queue.length
+                    && typeof songKey === 'string'
+                    && songKey.length > 0
                 ) {
-                    playQueueItem(index);
+                    playQueueItem(index, songKey);
                 }
             } catch {
                 // A stale browser selection is harmless; the user can choose again.

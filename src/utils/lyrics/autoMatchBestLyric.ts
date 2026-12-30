@@ -5,7 +5,7 @@ import { fetchAmllDbLyrics, getAmllDbMusicIds } from './providers/amllDbProvider
 import { applyChorusRangesByTime } from './chorusEffects';
 import type { ChorusRange } from './chorusEffects';
 import { normalizeLyricMatchDurationMs } from './duration';
-import { calculateMatchScoreDetails } from './matchScore';
+import { calculateMatchScoreDetails, warmLyricMatchConverter } from './matchScore';
 import { buildLyricSearchQuery } from './searchQuery';
 import { buildLyricSourceOrder } from './sourcePriority';
 import { resolveProviderLyricsChorus } from './chorusResolver';
@@ -488,6 +488,7 @@ export async function autoMatchBestLyric(
     durationMs: number,
     options: AutoMatchBestLyricOptions = {}
 ): Promise<AutoMatchBestLyricResult> {
+    await warmLyricMatchConverter();
     const match = await matchUnderArtist(title, artist, durationMs, options);
     // The song's own word timing is not final while the source asked first may still list the
     // song under its original name (a title in Latin letters, say).

@@ -275,7 +275,9 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
       // Android builds also support older WebViews; desktop and web keep the S621-era baseline.
       cssTarget: process.env.FOLIA_BUILD_TARGET === 'capacitor' ? 'chrome83' : 'chrome101',
       rollupOptions: {
-        input: {
+        input: isCarCapacitorBuild ? {
+          car: 'car.html',
+        } : {
           main: 'index.html',
           tv: 'tv.html',
           car: 'car.html',
@@ -334,7 +336,7 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
       commandPinyinPlugin(),
       traditionalLocalePlugin(),
       icuFoliaDataPlugin(),
-      nebbiaStrokesPlugin(),
+      ...(isCarCapacitorBuild ? [] : [nebbiaStrokesPlugin()]),
       react(),
       VitePWA({
         disable: isCarCapacitorBuild,
@@ -393,7 +395,8 @@ export default async function viteConfig(_config: ConfigEnv): Promise<UserConfig
       '__APP_VERSION__': JSON.stringify(JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')).version),
       '__APP_VERSION_LABEL__': JSON.stringify(appVersionLabel),
       '__APP_RELEASE_CHANNEL__': JSON.stringify(appReleaseChannel),
-      '__DOCKER_STACK_VERSION__': JSON.stringify(dockerStackVersion)
+      '__DOCKER_STACK_VERSION__': JSON.stringify(dockerStackVersion),
+      '__FOLIA_CAR_ONLY__': JSON.stringify(isCarCapacitorBuild)
     },
     resolve: {
       alias: {

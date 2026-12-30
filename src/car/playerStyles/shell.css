@@ -1,0 +1,239 @@
+/* Playback presets share the same app accent and full-height queue. */
+.tv-app.is-car[data-car-ripple] .car-themed-player {
+    z-index: 1;
+}
+
+.car-player-ripple {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.tv-app.is-car[data-car-preset] {
+    --car-bg: #17202c;
+    --car-deep: #0e1117;
+    --car-glow: #4c6079;
+    --car-panel: #202834;
+    --car-ink: #f5f1eb;
+    --car-muted: #bcc1cc;
+    --car-edge: #ffffff26;
+    --car-accent: #efc5a1;
+    --tv-accent-soft: rgba(239, 197, 161, 0.18);
+    --car-control-width: 9vw;
+    --car-primary-width: 17vw;
+    --car-transport-side-width: 11.5vw;
+    --car-player-action-size: clamp(42px, 7.5vh, 112px);
+    --car-player-transport-side-size: clamp(50px, 8.8vh, 120px);
+    --car-player-transport-height: clamp(64px, 11.2vh, 148px);
+    --car-player-dock-height: calc(15.5vh + env(safe-area-inset-bottom));
+}
+
+/* No header badges in any car secondary menu or sidebar. */
+.tv-app.is-car .tv-overlay-header .tv-overlay-icon,
+.tv-app.is-car .car-collection-badge {
+    display: none !important;
+}
+
+.tv-app.is-car .car-update-overlay {
+    z-index: 60;
+}
+
+.tv-app.is-car .car-update-panel {
+    width: min(560px, 88vw);
+    max-height: min(480px, 84vh);
+}
+
+.tv-app.is-car .car-update-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 4px 0 2px;
+}
+
+.tv-app.is-car .car-update-headline {
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: var(--apple-ink, #f5f5f7);
+}
+
+.tv-app.is-car .car-update-meta {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--apple-muted, rgba(255, 255, 255, 0.65));
+}
+
+.tv-app.is-car .car-update-progress {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    overflow: hidden;
+}
+
+.tv-app.is-car .car-update-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--apple-accent, #ff526e);
+    transition: width 180ms ease;
+}
+
+.tv-app.is-car .car-update-notes {
+    margin: 0;
+    padding: 12px 14px;
+    max-height: 160px;
+    overflow-y: auto;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--apple-muted, rgba(255, 255, 255, 0.78));
+    font-family: inherit;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.tv-app.is-car .car-update-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.tv-app.is-car .car-update-btn {
+    flex: 1;
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--apple-ink, #f5f5f7);
+    font-size: 0.96rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.tv-app.is-car .car-update-btn.is-primary {
+    border-color: transparent;
+    background: var(--apple-accent, #ff526e);
+    color: #ffffff;
+}
+
+.tv-app.is-car .car-update-btn:disabled {
+    opacity: 0.65;
+    cursor: default;
+}
+
+/* Seamless home console: no card frame around the cover and no pane-to-pane box outline. */
+.tv-app.is-car .car-cockpit {
+    background: radial-gradient(ellipse at 22% 0%, color-mix(in srgb, var(--car-accent, var(--apple-accent)) 7%, transparent), transparent 56%),
+        var(--apple-canvas) !important;
+}
+
+.tv-app.is-car .tv-car-console,
+.tv-app.is-car .tv-car-console::after,
+.tv-app.is-car .car-cockpit[data-car-active] .tv-car-console {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+.tv-app.is-car .tv-car-now-playing,
+.tv-app.is-car .tv-car-now-playing:hover,
+.tv-app.is-car .tv-car-now-playing:focus,
+.tv-app.is-car .tv-car-now-playing:focus-visible,
+.tv-app.is-car:not(.is-touch-input) .tv-car-now-playing:focus,
+.tv-app.is-car:not(.is-touch-input) .tv-car-now-playing:focus-visible,
+.tv-app.is-car .tv-car-now-playing[data-tv-focusable="true"]:focus {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+.tv-app.is-car .car-theme-art,
+.tv-app.is-car .car-theme-stage {
+    outline: none !important;
+    touch-action: pan-y;
+}
+
+/* Keep the bottom button band clean in legacy WebViews too. */
+.tv-app.is-car .car-themed-player .tv-control-dock,
+.tv-app.is-car .car-themed-player .tv-control-main,
+.tv-app.is-car .car-themed-player .tv-control-buttons,
+.tv-app.is-car .car-themed-player .tv-control-transport,
+.tv-app.is-car .car-themed-player .tv-control-utilities {
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* Secondary menu headers align flush-left after removing badges. */
+.tv-app.is-car .car-detail .tv-overlay-header > div,
+.tv-app.is-car .car-queue-sidebar .tv-overlay-header > div,
+.tv-app.is-car .tv-overlay-panel .tv-overlay-header > div {
+    padding-left: 0;
+    margin-left: 0;
+    gap: 0;
+}
+
+/* Keep transport centered inside the visible player area whether the queue is open or not. */
+.tv-app.is-car .car-themed-player .tv-control-main,
+.tv-app.is-car.is-queue-open .car-themed-player .tv-control-main {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+}
+
+.tv-app.is-car .car-themed-player .tv-control-buttons,
+.tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons {
+    display: contents;
+}
+
+.tv-app.is-car .car-themed-player .tv-control-buttons > [data-tv-focus-key="controls-like"],
+.tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons > [data-tv-focus-key="controls-like"],
+.tv-app.is-car .car-themed-player .car-control-actions,
+.tv-app.is-car.is-queue-open .car-themed-player .car-control-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    margin-left: 0;
+    margin-right: 4%;
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 1.1cqw, 16px);
+}
+
+.tv-app.is-car .car-themed-player .tv-control-transport,
+.tv-app.is-car.is-queue-open .car-themed-player .tv-control-transport {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+}
+
+.tv-app.is-car .car-themed-player .tv-control-utilities,
+.tv-app.is-car.is-queue-open .car-themed-player .tv-control-utilities {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    margin-right: 4%;
+}

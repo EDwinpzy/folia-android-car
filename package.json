@@ -24,7 +24,7 @@
     "build:tv": "vite build",
     "build:capacitor": "cross-env FOLIA_BUILD_TARGET=capacitor VITE_NETEASE_API_BASE=extension VITE_KUGOU_API_BASE=extension VITE_QQ_API_BASE=extension vite build",
     "build:capacitor:tv": "npm run build:capacitor",
-    "build:capacitor:car": "cross-env FOLIA_FLATTEN_CASCADE_LAYERS=1 npm run build:capacitor",
+    "build:capacitor:car": "cross-env FOLIA_FLATTEN_CASCADE_LAYERS=1 npm run build:capacitor && node -e \"require('node:fs').copyFileSync('dist/car.html', 'dist/index.html')\"",
     "cap:sync:android": "npm run build:capacitor && cap sync android",
     "cap:sync:android:tv": "npm run build:capacitor:tv && cap sync android",
     "cap:sync:android:car": "npm run build:capacitor:car && cap sync android",

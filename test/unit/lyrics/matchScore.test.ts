@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { calculateMatchScore, calculateMatchScoreDetails, normalizeLyricMatchText } from '@/utils/lyrics/matchScore';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { calculateMatchScore, calculateMatchScoreDetails, normalizeLyricMatchText, warmLyricMatchConverter } from '@/utils/lyrics/matchScore';
 
 // test/unit/lyrics/matchScore.test.ts
 
 describe('calculateMatchScore', () => {
+    beforeAll(async () => {
+        await warmLyricMatchConverter();
+    });
+
     it('keeps non-Chinese international letters while removing punctuation', () => {
         expect(normalizeLyricMatchText('さよならの夏 - Café!')).toBe('sayonarano夏 café');
         expect(normalizeLyricMatchText('안녕, мир?')).toBe('안녕 мир');

@@ -439,6 +439,27 @@ describe('TV Personal FM queue', () => {
     });
 });
 
+it('car refuses a stale native queue request before React renders the reordered queue', async () => {
+    const transport: TvAudioTransport = { ...createTransport(), status: 'paused' };
+    await renderQueue(transport, true);
+    await act(async () => {
+        queue.playQueue(seed, 0);
+        await settleQueue();
+    });
+    await act(async () => {
+        queue.editCarQueue({ type: 'next', index: 2 });
+        queue.playQueueItem(1, 'online:netease:b');
+        await settleQueue();
+    });
+    expect(queue.currentIndex).toBe(0);
+    expect(queue.queue[1]).toBe(seed[2]);
+    await act(async () => {
+        queue.playQueueItem(1, 'online:netease:c');
+        await settleQueue();
+    });
+    expect(queue.currentSong).toBe(seed[2]);
+});
+
 it('car auto-skips unplayable songs by default and system play advances a pending skip', async () => {
     const transport = createTransport();
     transport.audioRef.current = document.createElement('audio');
@@ -466,4 +487,77 @@ it('car auto-skips unplayable songs by default and system play advances a pendin
     } finally {
         act(() => useAudioSettingsStore.setState({ autoSkipUnplayable: enabled }));
     }
+});
+
+it('car keeps only the latest song audio and lyrics after 100 rapid track switches', async () => {
+    const transport = createTransport();
+    const catalog = Array.from({ length: 101 }, (_, idx) => ({
+        id: `rapid-${idx}`,
+        name: `Rapid ${idx}`,
+        artists: [{ id: `a-${idx}`, name: `Artist ${idx}` }],
+        album: { id: `al-${idx}`, name: `Album ${idx}`, picUrl: `https://example.com/${idx}.jpg` },
+        durationMs: 200_000,
+        sourceRef: { kind: 'online', providerId: 'netease', mediaId: `rapid-${idx}` },
+    })) as unknown as SongResult[];
+
+    const resolvers: Array<{ idx: number; resolve: () => void }> = [];
+    mocks.loadTvSongAudio.mockImplementation((song: SongResult) => new Promise(resolve => {
+        const idx = Number(String(song.id).replace('rapid-', ''));
+        resolvers.push({
+            idx,
+            resolve: () => resolve({
+                audioSrc: `https://cdn.example.com/${idx}.mp3`,
+                blobUrl: null,
+                song,
+                localSong: null,
+            }),
+        });
+    }));
+    mocks.loadTvSongLyrics.mockImplementation(({ song, onLyrics }: { song: SongResult; onLyrics: (lyrics: unknown) => void }) => {
+        onLyrics({ lines: [{ startTime: 0, endTime: 1, content: `Lyric ${song.id}` }] });
+        return Promise.resolve();
+    });
+
+    await renderQueue(transport, true);
+    act(() => {
+        queue.playQueue(catalog, 0);
+        for (let i = 1; i <= 100; i += 1) {
+            queue.playQueueItem(i);
+        }
+    });
+
+    // Resolve stale requests out of order, then the final 100th request.
+    await act(async () => {
+        for (const entry of resolvers) {
+            if (entry.idx !== 100) entry.resolve();
+        }
+        await settleQueue();
+    });
+    expect(transport.loadSource).not.toHaveBeenCalled();
+
+    await act(async () => {
+        resolvers.find(entry => entry.idx === 100)?.resolve();
+        await settleQueue();
+    });
+    expect(transport.loadSource).toHaveBeenCalledTimes(1);
+    expect(transport.loadSource).toHaveBeenCalledWith('https://cdn.example.com/100.mp3', true, 0);
+    expect(queue.currentIndex).toBe(100);
+    expect(queue.currentSong?.id).toBe('rapid-100');
+    expect((queue.lyrics?.lines[0] as unknown as { content?: string }).content).toBe('Lyric rapid-100');
+});
+
+it('car preserves entitlement-required failure without silent quality downgrade', async () => {
+    const transport = createTransport();
+    mocks.loadTvSongAudio.mockRejectedValue(Object.assign(new TvPlaybackSourceError('entitlement-required'), {
+        reason: 'entitlement-required',
+        failure: { case: 'entitlement-required', operation: 'audio', facts: {} },
+    }));
+    await renderQueue(transport, true);
+    await act(async () => {
+        queue.playQueue(seed, 0);
+        await settleQueue();
+    });
+    expect(mocks.loadTvSongAudio).toHaveBeenCalledTimes(1);
+    expect(mocks.loadTvSongAudio).toHaveBeenCalledWith(seed[0], 'hires', expect.any(Function), 0, null);
+    expect(queue.sourceFailure?.case).toBe('entitlement-required');
 });

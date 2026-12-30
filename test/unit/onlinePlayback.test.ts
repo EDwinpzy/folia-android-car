@@ -59,7 +59,7 @@ vi.mock('@/utils/onlineLyricsState', async (importOriginal) => ({
     saveOnlineLyricsState: saveLyricsStateMock,
 }));
 
-vi.mock('@/services/prefetchService', () => ({
+vi.mock('@/services/prefetchCache', () => ({
     isUrlValid: isUrlValidMock,
     updatePrefetchedAudioUrl: updatePrefetchedAudioUrlMock,
 }));
