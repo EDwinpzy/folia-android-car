@@ -877,6 +877,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
         return ownsCarAudio() && carAudioRequest.equals(request) ? carAudio.player() : null;
     }
 
+    String readCarSpectrumSamples() {
+        return carAudio.readSpectrumSamples();
+    }
+
     static void releaseCarAudioAfterRendererLoss() {
         FoliaPlaybackService service = foregroundInstance;
         if (service != null) service.stopCarAudio(service.carAudioRequest);

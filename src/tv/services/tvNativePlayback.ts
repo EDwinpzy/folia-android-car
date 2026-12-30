@@ -59,6 +59,7 @@ export type TvNativePlaybackPlugin = {
         playWhenReady?: boolean;
         position?: number;
         duration?: number;
+        pcm?: string;
     }>;
     updatePlaybackState: (payload: TvNativePlaybackPayload) => Promise<unknown>;
     clearPlaybackState: () => Promise<unknown>;

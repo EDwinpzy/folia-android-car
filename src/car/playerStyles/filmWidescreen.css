@@ -123,6 +123,29 @@
     top: calc(clamp(10px, 1.8vh, 18px) + clamp(26px, 4.2vh, 38px));
 }
 
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum],
+.tv-app.is-car.is-queue-open .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] {
+    --car-spectrum-height: clamp(40px, 7.2vh, 70px);
+    grid-template-rows: minmax(0, 1fr) calc(clamp(104px, 17.5vh, 140px) + var(--car-spectrum-height) + env(safe-area-inset-bottom));
+}
+
+.car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] .car-lyrics-shell {
+    height: clamp(104px, 19vh, 180px);
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] > .tv-control-dock {
+    height: 100%;
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] > .tv-control-dock > .car-seek-edge.has-spectrum {
+    margin-top: clamp(6px, 1.1vh, 12px);
+    height: calc(var(--car-spectrum-height) + 16px);
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] .tv-control-main {
+    top: calc(clamp(6px, 1.1vh, 12px) + var(--car-spectrum-height) + 16px);
+}
+
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"] .tv-control-transport button:not(.is-primary),
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"] .car-control-actions button {
     background: transparent !important;

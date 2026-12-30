@@ -55,6 +55,7 @@ export const CarPlayer = ({
     const copyRef = useRef<HTMLDivElement>(null);
     const edgeSwipeRef = useRef<{ id: number; x: number; y: number } | null>(null);
     const dockMetaLayout = hasCarDockMetaLayout(look.dock);
+    const spectrumStyle = look.spectrum && look.spectrum !== 'off' ? look.spectrum : undefined;
     useCarPlayerEntrance(pageRef, artRef, copyRef);
     const status = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.player.loading')
         : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '') || like.notice?.text;
@@ -108,6 +109,7 @@ export const CarPlayer = ({
         <div ref={pageRef} id="tv-layer-player" data-tv-layer="controls" data-tv-car-controls
             data-car-dock={look.dock}
             data-car-dock-meta={dockMetaLayout || undefined}
+            data-car-spectrum={spectrumStyle || undefined}
             data-car-playing={player.status === 'playing' || undefined}
             data-car-modal-blocked={inert || undefined}
             className="tv-page tv-player-page car-themed-player" inert={inert || undefined}
@@ -139,7 +141,8 @@ export const CarPlayer = ({
                 <ChevronLeft size={22} strokeWidth={2.6} />
             </button>
             <TvControlDock player={player} like={like} constrained car blocked={inert}
-                photonWave={(!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics'}
+                photonWave={look.spectrum === undefined && (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics'}
+                spectrumStyle={spectrumStyle}
                 hideUtilities
                 onOpenQueue={onOpenQueue}
                 onPrevious={player.skipPrevious} onSeekingChange={onSeekingChange} />

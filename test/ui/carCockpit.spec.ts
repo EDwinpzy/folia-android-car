@@ -610,8 +610,78 @@ test('car lighting switches manually, follows the system and restores its schedu
     await expect(dayStart).toHaveValue('08:15');
 });
 
-async function seedCarAudio(page: Page, online = false) {
-    // Supply a silent PCM clip at the media boundary, preserving the actual player and queue.
+test('car spectrum options persist and reserve space beside the open queue', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 480 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const samples = Array.from({ length: 8000 }, (_, index) =>
+        String.fromCharCode(128 + Math.round(70 * Math.sin(2 * Math.PI * 440 * index / 8000)))).join('').repeat(30);
+    await seedCarAudio(page, false, samples);
+    await page.goto('/car.html');
+    const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
+    const player = page.locator('#tv-layer-player');
+    const canvas = player.locator('.car-spectrum-canvas');
+    const openTheme = async () => {
+        await key('car-section-settings').tap();
+        await key('settings-effects').tap();
+    };
+    const closeTheme = () => page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
+    await openTheme();
+    await expect(page.locator('.car-spectrum-grid button')).toHaveCount(12);
+    await expect(key('car-spectrum-preset')).toHaveAttribute('aria-pressed', 'true');
+    await key('car-spectrum-scope').tap();
+    await expect(key('car-spectrum-scope')).toHaveAttribute('aria-pressed', 'true');
+    await closeTheme();
+    await page.reload();
+    await key('car-play').tap();
+    await expect(page.locator('.car-song-copy strong')).toHaveText('山间晚风');
+    await key('car-open-player').tap();
+    await expect(canvas).toHaveAttribute('data-car-spectrum-style', 'scope');
+    const waveform = () => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
+    await key('controls-play').tap();
+    await expect(player).not.toHaveAttribute('data-car-playing', 'true');
+    const resting = await waveform();
+    await key('controls-play').tap();
+    await expect(player).toHaveAttribute('data-car-playing', 'true');
+    await expect.poll(waveform).not.toBe(resting);
+    for (const dock of ['vinyl', 'violetLyrics', 'liquidMesh', 'filmWidescreen']) {
+        await page.setViewportSize({ width: 800, height: dock === 'liquidMesh' ? 320 : 480 });
+        await key('car-player-back').tap();
+        await openTheme();
+        await key(`car-dock-${dock}`).tap();
+        await closeTheme();
+        await key('car-open-player').tap();
+        await key('controls-queue').tap();
+        await expect(page.locator('#tv-layer-queue')).toBeVisible();
+        await expect.poll(() => player.evaluate(element => {
+            const bounds = (selector: string) => element.querySelector(selector)?.getBoundingClientRect();
+            const spectrum = bounds('.car-spectrum-canvas');
+            const seek = bounds('.car-seek-edge');
+            const controls = bounds('.tv-control-main');
+            const panel = document.querySelector('#tv-layer-queue')?.getBoundingClientRect();
+            const art = bounds('.car-theme-art');
+            const buttons = Array.from(element.querySelectorAll('.tv-control-buttons button'));
+            return Boolean(spectrum && seek && controls && panel && art && spectrum.width > 0
+                && seek.bottom <= controls.top + 1
+                && art.bottom <= spectrum.top + 1
+                && spectrum.right <= panel.left + 1
+                && buttons.every(button => button.getBoundingClientRect().right <= panel.left + 1));
+        })).toBe(true);
+        await key('controls-queue').tap();
+        await expect(page.locator('#tv-layer-queue')).toBeHidden();
+    }
+    await key('car-player-back').tap();
+    await openTheme();
+    await key('car-dock-violetLyrics').tap();
+    await key('car-spectrum-off').tap();
+    await closeTheme();
+    await page.reload();
+    await key('car-open-player').tap();
+    await expect(player).toBeVisible();
+    await expect(player.locator('.car-spectrum-canvas, .car-photon-wave-canvas')).toHaveCount(0);
+});
+
+async function seedCarAudio(page: Page, online = false, samples = String.fromCharCode(128).repeat(8000 * 30)) {
+    // Supply a PCM clip at the media boundary, preserving the actual player and queue.
     const header = new Uint8Array(44);
     const pcm = new DataView(header.buffer);
     const encoder = new TextEncoder();
@@ -627,7 +697,7 @@ async function seedCarAudio(page: Page, online = false) {
     pcm.setUint16(34, 8, true);
     header.set(encoder.encode('data'), 36);
     pcm.setUint32(40, 8000 * 30, true);
-    const clip = btoa(String.fromCharCode(...header) + String.fromCharCode(128).repeat(8000 * 30));
+    const clip = btoa(String.fromCharCode(...header) + samples);
     await page.route('**/tvPlaybackSource.ts*', async route => {
         const url = new URL(route.request().url());
         if (url.searchParams.has('original')) return route.continue();

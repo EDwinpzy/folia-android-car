@@ -21,6 +21,7 @@ import type { TvSongLikeModel } from '../hooks/useTvSongLike';
 import { formatTvTime } from '../model/tvLyricFill';
 import type { TvPlayerModel } from '../model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
+import type { CarActiveSpectrumStyle } from '../../types/carPlayerLook';
 
 const TvProgress = ({ player, constrained }: { player: TvPlayerModel; constrained: boolean }) => {
     const positionLabelRef = useRef<HTMLSpanElement>(null);
@@ -71,6 +72,7 @@ export const TvControlDock = ({
     onSeekingChange,
     car = false,
     photonWave = false,
+    spectrumStyle,
     capsuleTransport = false,
     hideUtilities = false,
     blocked = false,
@@ -84,6 +86,7 @@ export const TvControlDock = ({
     onSeekingChange?: (seeking: boolean) => void;
     car?: boolean;
     photonWave?: boolean;
+    spectrumStyle?: CarActiveSpectrumStyle;
     capsuleTransport?: boolean;
     hideUtilities?: boolean;
     blocked?: boolean;
@@ -145,6 +148,7 @@ export const TvControlDock = ({
                     onSeekingChange={onSeekingChange}
                     blocked={blocked}
                     photonWave={photonWave}
+                    spectrumStyle={spectrumStyle}
                     showTimes
                 />
             ) : (

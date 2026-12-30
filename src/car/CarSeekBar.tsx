@@ -5,15 +5,26 @@ import { getPlaybackSongKey } from '../utils/appPlaybackGuards';
 import { resolveTvRemoteAction } from '../tv/input/tvKeys';
 import { formatTvTime } from '../tv/model/tvLyricFill';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
+import type { CarActiveSpectrumStyle } from '../types/carPlayerLook';
 import { CarPhotonWaveCanvas } from './CarPhotonWaveCanvas';
+import { CarSpectrumCanvas } from './CarSpectrumCanvas';
 
 // Preview locally during a drag and commit one seek on the native change event.
-export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked = false, photonWave = false, suspendProgress = false }: {
+export const CarSeekBar = ({
+    player,
+    onSeekingChange,
+    showTimes = false,
+    blocked = false,
+    photonWave = false,
+    spectrumStyle,
+    suspendProgress = false,
+}: {
     player: Pick<TvPlayerModel, 'currentTime' | 'duration' | 'currentSong' | 'currentIndex' | 'seekTo'> & Partial<Pick<TvPlayerModel, 'audioRef' | 'status'>>;
     onSeekingChange?: (seeking: boolean) => void;
     showTimes?: boolean;
     blocked?: boolean;
     photonWave?: boolean;
+    spectrumStyle?: CarActiveSpectrumStyle;
     suspendProgress?: boolean;
 }) => {
     const { t } = useTranslation();
@@ -67,11 +78,26 @@ export const CarSeekBar = ({ player, onSeekingChange, showTimes = false, blocked
         onSeekingChange?.(false);
     }, [onSeekingChange, sliderKey]);
 
+    const showPhotonWave = photonWave && !spectrumStyle;
+    const seekClassName = [
+        'car-seek',
+        'car-seek-edge',
+        showPhotonWave ? 'is-photon-wave' : '',
+        spectrumStyle ? 'has-spectrum' : '',
+    ].filter(Boolean).join(' ');
+
     return (
-        <div className={photonWave ? 'car-seek car-seek-edge is-photon-wave' : 'car-seek car-seek-edge'}>
+        <div className={seekClassName}>
             {showTimes && <span ref={elapsed}>{formatTvTime(currentTime.get())}</span>}
             <div className="car-seek-track-wrap">
-                {photonWave && (
+                {spectrumStyle && (
+                    <CarSpectrumCanvas
+                        audioRef={player.audioRef ?? fallbackAudioRef}
+                        status={player.status ?? 'idle'}
+                        style={spectrumStyle}
+                    />
+                )}
+                {showPhotonWave && (
                     <CarPhotonWaveCanvas
                         audioRef={player.audioRef ?? fallbackAudioRef}
                         status={player.status ?? 'idle'}

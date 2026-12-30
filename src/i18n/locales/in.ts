@@ -29,7 +29,21 @@ export default {
       "sand": "Pasir",
       "rose": "Mawar",
       "ice": "Es",
-      "violet": "Ungu"
+      "violet": "Ungu",
+      "spectrum": "Spektrum audio",
+      "spectrumStyle": {
+        "off": "Mati",
+        "neon": "Puncak neon",
+        "mirror": "Pulsa cermin",
+        "matrix": "Matriks piksel",
+        "ribbon": "Pita plasma",
+        "waterfall": "Air terjun spektrum",
+        "stacks": "EQ bersegmen",
+        "terrain": "Punggung holo",
+        "arches": "Busur energi",
+        "scope": "Osiloskop",
+        "sparks": "Air mancur partikel"
+      }
     },
     "car": {
       "brand": "Folia",

@@ -49,6 +49,7 @@ const shapeEnergy = (value: number, exponent: number): number => (
 export const useTvAudioAnalyser = (
     audioRef: RefObject<HTMLAudioElement | null>,
     status: TvPlaybackStatus,
+    waveform?: RefObject<Uint8Array<ArrayBuffer>>,
 ): TvAudioSignals => {
     const audioPower = useMotionValue(0);
     const bass = useMotionValue(0);
@@ -139,6 +140,7 @@ export const useTvAudioAnalyser = (
                     frequencyDataRef.current = data;
                 }
                 analyser.getByteFrequencyData(data);
+                if (waveform) analyser.getByteTimeDomainData(waveform.current);
                 spectrum.set(data);
 
                 const bassValue = readBandEnergy(data, 20, 150, binHz);
@@ -159,7 +161,7 @@ export const useTvAudioAnalyser = (
 
         frame = window.requestAnimationFrame(tick);
         return () => window.cancelAnimationFrame(frame);
-    }, [ensureGraph, resetSignals, status]);
+    }, [audioPower, bass, ensureGraph, lowMid, mid, resetSignals, spectrum, status, treble, vocal, waveform]);
 
     const audioBands = useMemo<AudioBands>(() => ({
         bass,

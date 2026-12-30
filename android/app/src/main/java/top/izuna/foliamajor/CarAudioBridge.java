@@ -48,6 +48,10 @@ final class CarAudioBridge {
                 case "release": service.stopCarAudio(request); break;
                 case "play": service.handleCarAudioAction("play"); break;
                 case "pause": player.pause(); break;
+                case "spectrum":
+                    call.resolve(new JSObject().put("accepted", true)
+                        .put("pcm", player.isPlaying() ? service.readCarSpectrumSamples() : null));
+                    return;
                 case "seek":
                     long duration = player.getDuration();
                     player.seekTo(duration < 0L ? position : Math.min(position, duration));
