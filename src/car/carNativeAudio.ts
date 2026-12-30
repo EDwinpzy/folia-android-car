@@ -12,9 +12,13 @@ type Snapshot = {
     duration?: number;
     playWhenReady?: boolean;
 };
-type Action = 'load' | 'release' | 'pause' | 'play' | 'seek' | 'state';
+type Action = 'load' | 'release' | 'pause' | 'play' | 'seek' | 'state' | 'spectrum';
 
 let sequence = 0;
+let spectrumReader: (() => Promise<string | undefined>) | undefined;
+
+export const hasCarNativeSpectrumSource = () => spectrumReader !== undefined;
+export const readCarNativeSpectrum = () => spectrumReader?.();
 
 export const openCarNativeAudio = (
     url: string,
@@ -39,8 +43,17 @@ export const openCarNativeAudio = (
     let timer: number | undefined;
     const command = (action: Action, extra: { position?: number; url?: string; songKey?: string; play?: boolean } = {}) =>
         invoke({ action, request, ...extra }).catch((): Snapshot => ({ accepted: false }));
+    const readSpectrum = async () => {
+        try {
+            const response = await invoke({ action: 'spectrum', request });
+            return isActive() && response.accepted && typeof response.pcm === 'string' ? response.pcm : undefined;
+        } catch {
+            return undefined;
+        }
+    };
     const dispose = () => {
         active = false;
+        if (spectrumReader === readSpectrum) spectrumReader = undefined;
         window.clearTimeout(timer);
         if (connected) void command('release');
     };
@@ -83,6 +96,7 @@ export const openCarNativeAudio = (
             return;
         }
         connected = true;
+        spectrumReader = readSpectrum;
         if (current !== requestedPosition) void command('seek', { position: current });
         if (playing !== requestedPlay) void command(playing ? 'play' : 'pause');
         void poll();

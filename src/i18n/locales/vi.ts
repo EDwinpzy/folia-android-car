@@ -235,7 +235,21 @@ export default {
       "sand": "Cát",
       "rose": "Hồng",
       "ice": "Xanh băng",
-      "violet": "Tím"
+      "violet": "Tím",
+      "spectrum": "Phổ âm thanh",
+      "spectrumStyle": {
+        "off": "Tắt",
+        "neon": "Đỉnh neon",
+        "mirror": "Xung gương",
+        "matrix": "Ma trận điểm",
+        "ribbon": "Dải plasma",
+        "waterfall": "Thác phổ",
+        "stacks": "EQ phân đoạn",
+        "terrain": "Sóng địa hình",
+        "arches": "Vòm năng lượng",
+        "scope": "Dao động ký",
+        "sparks": "Đài hạt"
+      }
     },
     "car": {
       "brand": "Folia",

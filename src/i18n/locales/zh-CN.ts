@@ -235,7 +235,21 @@ export default {
       "sand": "沙金",
       "rose": "暖玫瑰",
       "ice": "冰蓝",
-      "violet": "浅紫"
+      "violet": "浅紫",
+      "spectrum": "音乐频谱",
+      "spectrumStyle": {
+        "off": "关闭",
+        "neon": "霓虹峰值",
+        "mirror": "镜像脉冲",
+        "matrix": "像素矩阵",
+        "ribbon": "等离子流线",
+        "waterfall": "频谱瀑布",
+        "stacks": "分段均衡器",
+        "terrain": "全息山脊",
+        "arches": "能量拱环",
+        "scope": "数字示波器",
+        "sparks": "粒子喷泉"
+      }
     },
     "car": {
       "brand": "Folia",

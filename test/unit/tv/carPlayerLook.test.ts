@@ -44,6 +44,18 @@ describe('car player presets', () => {
             .toEqual({ dock: 'vinyl', color: 'rose', nightStart: '20:30' });
     });
 
+    it('round-trips every spectrum style including explicit off and drops invalid values', () => {
+        for (const spectrum of [
+            'off', 'neon', 'mirror', 'matrix', 'ribbon', 'waterfall',
+            'stacks', 'terrain', 'arches', 'scope', 'sparks',
+        ] as const) {
+            const carPlayerLook = { dock: 'vinyl', spectrum } as const;
+            expect(parseCarPlayerLook(carPlayerLook)).toEqual(carPlayerLook);
+            expect(decompressConfig(compressConfig({ carPlayerLook }))).toEqual({ carPlayerLook });
+        }
+        expect(parseCarPlayerLook({ dock: 'vinyl', spectrum: 'unknown' })).toEqual({ dock: 'vinyl' });
+    });
+
     it('switches at the scheduled boundaries and supports a day interval spanning midnight', () => {
         const scheduled = { dock: 'vinyl', lighting: 'schedule' } as const;
         expect(resolveCarLighting(scheduled, false, '06:59')).toBe('night');

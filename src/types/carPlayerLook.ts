@@ -8,6 +8,21 @@ export const CAR_PLAYER_COLORS = ['preset', 'sand', 'rose', 'ice', 'violet'] as 
 export type CarPlayerColor = typeof CAR_PLAYER_COLORS[number];
 export const CAR_LIGHTING_MODES = ['preset', 'day', 'night', 'system', 'schedule', 'black'] as const;
 export type CarLightingMode = typeof CAR_LIGHTING_MODES[number];
+export const CAR_SPECTRUM_STYLES = [
+    'off',
+    'neon',
+    'mirror',
+    'matrix',
+    'ribbon',
+    'waterfall',
+    'stacks',
+    'terrain',
+    'arches',
+    'scope',
+    'sparks',
+] as const;
+export type CarSpectrumStyle = typeof CAR_SPECTRUM_STYLES[number];
+export type CarActiveSpectrumStyle = Exclude<CarSpectrumStyle, 'off'>;
 export const CAR_DAY_START = '07:00';
 export const CAR_NIGHT_START = '19:00';
 export type CarPlayerLook = {
@@ -16,6 +31,7 @@ export type CarPlayerLook = {
     lighting?: CarLightingMode;
     dayStart?: string;
     nightStart?: string;
+    spectrum?: CarSpectrumStyle;
 };
 
 export const parseCarLightingTime = (value: unknown): string | undefined => (
@@ -38,12 +54,14 @@ export const parseCarPlayerLook = (value: unknown): CarPlayerLook | undefined =>
     if (!preset) return undefined;
     const themeColor = CAR_PLAYER_COLORS.find(option => option === color);
     const lighting = CAR_LIGHTING_MODES.find(option => option === data.lighting);
+    const spectrum = CAR_SPECTRUM_STYLES.find(option => option === data.spectrum);
     const dayStart = parseCarLightingTime(data.dayStart);
     const nightStart = parseCarLightingTime(data.nightStart);
     return {
         dock: preset,
         ...(themeColor && themeColor !== 'preset' ? { color: themeColor } : {}),
         ...(lighting && lighting !== 'preset' ? { lighting } : {}),
+        ...(spectrum ? { spectrum } : {}),
         ...(dayStart ? { dayStart } : {}),
         ...(nightStart ? { nightStart } : {}),
     };

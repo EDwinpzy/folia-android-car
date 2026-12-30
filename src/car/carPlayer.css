@@ -1039,6 +1039,61 @@
     pointer-events: none;
 }
 
+.tv-app.is-car .car-spectrum-canvas {
+    display: block;
+    width: 100%;
+    height: var(--car-spectrum-height, clamp(46px, 8.2vh, 80px));
+    pointer-events: none;
+    flex: none;
+}
+
+.tv-app.is-car .car-themed-player .car-seek-edge.has-spectrum {
+    align-items: end;
+}
+
+.tv-app.is-car .car-themed-player .car-seek-edge.has-spectrum > span {
+    line-height: 28px;
+}
+
+.tv-app.is-car .car-themed-player .car-seek-edge.has-spectrum .car-seek-track-wrap {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    height: 100%;
+}
+
+.tv-app.is-car .car-themed-player .car-seek-edge.has-spectrum input {
+    height: 28px;
+    margin: -12.5px 0 0;
+    flex: none;
+}
+
+.tv-app.is-car .car-themed-player[data-car-spectrum] {
+    --car-spectrum-height: clamp(46px, 8.2vh, 80px);
+}
+
+.tv-app.is-car .car-themed-player[data-car-spectrum] > .tv-control-dock {
+    height: calc(23.5vh + var(--car-spectrum-height) + env(safe-area-inset-bottom));
+}
+
+.tv-app.is-car .car-themed-player[data-car-spectrum] > .tv-control-dock > .car-seek-edge.has-spectrum {
+    height: calc(var(--car-spectrum-height) + 16px);
+    margin: 1vh 0 0;
+}
+
+.tv-app.is-car .car-themed-player[data-car-spectrum] .tv-control-main {
+    top: calc(1vh + var(--car-spectrum-height) + 16px);
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="vinyl"][data-car-spectrum] .car-theme-art {
+    width: min(100%, 42vh);
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="violetLyrics"][data-car-spectrum] .car-theme-art {
+    width: min(100%, 36vh);
+}
+
 .tv-app.is-car .car-themed-player .car-seek-edge input {
     position: relative;
     z-index: 1;
@@ -1407,6 +1462,41 @@
     font-size: clamp(11px, 1.7vh, 15px);
 }
 
+.tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"][data-car-spectrum] {
+    --car-spectrum-height: clamp(38px, 6.8vh, 66px);
+}
+
+.car-themed-player[data-car-dock="liquidMesh"][data-car-spectrum] .car-theme-art {
+    align-self: start;
+    margin-top: calc(max(2.2vh, env(safe-area-inset-top)) + clamp(46px, 6.8vh, 76px));
+    margin-bottom: 0;
+    width: min(82%, 30vh);
+    gap: clamp(6px, 1.2vh, 12px);
+}
+
+.car-themed-player[data-car-dock="liquidMesh"][data-car-spectrum] .car-theme-stage {
+    grid-row: 1;
+    container-type: size;
+}
+
+.car-themed-player[data-car-dock="liquidMesh"][data-car-spectrum] .car-theme-art {
+    width: min(82%, 30vh, max(32px, calc(100cqh - 114px)));
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"][data-car-spectrum] > .tv-control-dock {
+    height: calc(clamp(100px, 17.5vh, 144px) + var(--car-spectrum-height) + env(safe-area-inset-bottom));
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"][data-car-spectrum] > .tv-control-dock > .car-seek-edge.has-spectrum {
+    margin: 0;
+    height: calc(var(--car-spectrum-height) + 16px);
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"][data-car-spectrum] .tv-control-main,
+.tv-app.is-car.is-queue-open .car-themed-player[data-car-dock="liquidMesh"][data-car-spectrum] .tv-control-main {
+    top: auto;
+}
+
 .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .car-seek-edge input::-webkit-slider-runnable-track {
     height: 5px;
     border-radius: 99px;
@@ -1594,6 +1684,29 @@
 
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"] .tv-control-main {
     top: calc(clamp(10px, 1.8vh, 18px) + clamp(26px, 4.2vh, 38px));
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum],
+.tv-app.is-car.is-queue-open .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] {
+    --car-spectrum-height: clamp(40px, 7.2vh, 70px);
+    grid-template-rows: minmax(0, 1fr) calc(clamp(104px, 17.5vh, 140px) + var(--car-spectrum-height) + env(safe-area-inset-bottom));
+}
+
+.car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] .car-lyrics-shell {
+    height: clamp(104px, 19vh, 180px);
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] > .tv-control-dock {
+    height: 100%;
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] > .tv-control-dock > .car-seek-edge.has-spectrum {
+    margin-top: clamp(6px, 1.1vh, 12px);
+    height: calc(var(--car-spectrum-height) + 16px);
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-car-spectrum] .tv-control-main {
+    top: calc(clamp(6px, 1.1vh, 12px) + var(--car-spectrum-height) + 16px);
 }
 
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"] .tv-control-transport button:not(.is-primary),
