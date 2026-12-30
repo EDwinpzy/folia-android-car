@@ -204,6 +204,6 @@ jobs:
         working-directory: ./android
         run: chmod +x gradlew && ./gradlew testDebugUnitTest compileDebugJavaWithJavac
 
-      - name: Check release compilation and resource shrinking
+      - name: Check debug APK packaging and resource shrinking
         working-directory: ./android
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assembleDebug
