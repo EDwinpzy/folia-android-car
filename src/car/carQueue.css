@@ -61,6 +61,17 @@
     background: var(--tv-accent-soft) !important;
 }
 
+.tv-app.is-car .car-queue-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: calc(var(--car-queue-width) + clamp(46px, 3.4vw, 52px));
+    z-index: 49;
+    background: rgba(6, 10, 18, 0.24);
+    cursor: pointer;
+}
+
 .tv-app.is-car .tv-queue-panel.car-queue-sidebar {
     --queue-gap: clamp(8px, 1vw, 20px);
     --queue-cover: clamp(42px, 6.4vh, 76px);

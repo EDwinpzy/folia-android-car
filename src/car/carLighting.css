@@ -35,8 +35,7 @@
     background: var(--apple-fill) !important;
 }
 
-.tv-app.is-car[data-car-lighting="day"] .car-themed-player,
-.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-driving] {
+.tv-app.is-car[data-car-lighting="day"] .car-themed-player {
     background: var(--car-bg);
     color: var(--car-ink);
 }
@@ -65,7 +64,6 @@
     text-shadow: none !important;
 }
 
-.tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock="cinemaFull"] .car-lyric-line.is-active .car-theme-current,
 .tv-app.is-car[data-car-lighting="day"] .car-themed-player[data-car-dock="filmWidescreen"] .car-lyric-line.is-active .car-theme-current {
     -webkit-text-fill-color: var(--car-ink) !important;
 }
@@ -86,12 +84,39 @@
     text-shadow: none;
 }
 
-.tv-app.is-car[data-car-lighting="day"] .car-driving-copy p {
-    color: var(--car-muted);
+.tv-app.is-car[data-car-lighting="day"] .car-queue-edge-handle {
+    background: rgba(255, 255, 255, 0.78);
+    border-color: rgba(24, 36, 47, 0.16);
+    color: var(--car-ink);
+    box-shadow: -4px 0 18px rgba(18, 34, 52, 0.12);
 }
 
-.tv-app.is-car[data-car-lighting="day"] .car-driving-line {
-    color: var(--car-accent);
+.tv-app.is-car[data-car-lighting="day"] .car-collection-hero {
+    background: var(--apple-surface-strong);
+    border-color: var(--apple-hairline);
+    box-shadow: 0 12px 30px rgba(18, 34, 52, 0.08);
+}
+
+.tv-app.is-car[data-car-lighting="day"] .car-collection-hero-scrim {
+    background: linear-gradient(120deg, rgba(246, 248, 250, 0.86) 0%, rgba(246, 248, 250, 0.76) 55%, rgba(246, 248, 250, 0.92) 100%);
+}
+
+.tv-app.is-car[data-car-lighting="day"] .car-collection-back {
+    background: rgba(25, 51, 77, 0.08);
+    border-color: rgba(25, 51, 77, 0.14);
+    color: var(--apple-label);
+}
+
+.tv-app.is-car[data-car-lighting="day"] .car-collection-pill {
+    background: rgba(36, 76, 112, 0.1);
+    border-color: rgba(36, 76, 112, 0.18);
+    color: var(--apple-accent);
+}
+
+.tv-app.is-car[data-car-lighting="day"] .car-collection-pill.is-subtle {
+    background: rgba(25, 51, 77, 0.07);
+    border-color: rgba(25, 51, 77, 0.12);
+    color: var(--apple-secondary);
 }
 
 .tv-app.is-car[data-car-lighting="night"],
@@ -129,9 +154,23 @@
 }
 
 .tv-app.is-car[data-car-lighting="black"] .car-themed-player,
-.tv-app.is-car[data-car-lighting="black"] .car-themed-player[data-car-driving],
 .tv-app.is-car[data-car-lighting="black"] .car-rail {
     background: #000;
+}
+
+.tv-app.is-car[data-car-lighting="black"] .car-collection-hero {
+    background: #0d0e12;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.tv-app.is-car[data-car-lighting="black"] .car-collection-hero-bg {
+    opacity: 0.16;
+}
+
+.tv-app.is-car[data-car-lighting="black"] .car-queue-edge-handle {
+    background: #14161c;
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: none;
 }
 
 .tv-app.is-car[data-car-lighting="black"] .car-player-backdrop {

@@ -277,8 +277,8 @@ test('recent songs open the full player and return to the library', async ({ pag
         expect(modeBox.x).toBeGreaterThan(nextBox.x);
         expect(likeBox.x).toBeGreaterThan(modeBox.x);
         expect(likeBox.x).toBeGreaterThan(width * 0.75);
-        expect(queueBox.x).toBeGreaterThan(width * 0.7);
-        expect(Math.abs((queueBox.y + queueBox.height / 2) - (backBox.y + backBox.height / 2))).toBeLessThanOrEqual(8);
+        expect(queueBox.x + queueBox.width).toBeGreaterThanOrEqual(width - 4);
+        expect(Math.abs((queueBox.y + queueBox.height / 2) - Math.round(width * 9 / 16) / 2)).toBeLessThanOrEqual(24);
         expect(playBox.height).toBeGreaterThan(prevBox.height);
         // Buttons sit midway between the slider and the bottom of the screen, not flush against the edge.
         const screenBottom = Math.round(width * 9 / 16);
@@ -343,13 +343,16 @@ test('recent songs open the full player and return to the library', async ({ pag
     await openThemeSettings();
     const player = page.locator('.car-themed-player');
     const presets = page.locator('.car-preset-grid button');
-    await expect(presets).toHaveCount(7);
+    await expect(presets).toHaveCount(4);
+    await expect(page.locator('.car-preset-grid .car-preset-svg')).toHaveCount(4);
     await expect(page.locator('[data-tv-focus-key^="car-background-"], [data-tv-focus-key^="car-theme-"], input[type="file"]')).toHaveCount(0);
-    await keyTap('car-dock-warmCover');
-    await expect(page.locator('[data-tv-focus-key="car-dock-warmCover"]')).toHaveAttribute('aria-pressed', 'true');
-    await page.keyboard.press('Escape');
+    await keyTap('car-dock-vinyl');
+    await expect(page.locator('[data-tv-focus-key="car-dock-vinyl"]')).toHaveAttribute('aria-pressed', 'true');
+    // Clicking the backdrop outside the modal closes theme settings.
+    await page.locator('#tv-layer-effects').click({ position: { x: 16, y: 16 } });
+    await expect(page.locator('#tv-layer-effects')).toHaveCount(0);
     await keyTap('car-open-player');
-    await expect(player).toHaveAttribute('data-car-dock', 'warmCover');
+    await expect(player).toHaveAttribute('data-car-dock', 'vinyl');
     await expect(player.locator('header')).toHaveCount(0);
     await play.focus();
     await page.keyboard.press('ArrowRight');
@@ -383,15 +386,13 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(page.locator('.car-vinyl-platter')).toBeVisible();
     await expect(page.locator('.car-vinyl-tonearm')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('frameless-navy.png') });
-    await pickThemeAndReturn('car-dock-warmCover');
-    await expect(player).toHaveAttribute('data-car-dock', 'warmCover');
-    await page.screenshot({ path: testInfo.outputPath('glass-navy.png') });
     await page.setViewportSize({ width: 1280, height: 720 });
     await pickThemeAndReturn('car-dock-liquidMesh');
     await expect(player).toHaveAttribute('data-car-dock', 'liquidMesh');
     await expect(page.locator('.car-player-backdrop')).toBeVisible();
     {
-        const [lmNext, lmMode, lmLike, lmQueue, lmBack, lmCover, lmActiveLyric] = await Promise.all([
+        const [lmPrev, lmNext, lmMode, lmLike, lmQueue, lmBack, lmCover, lmActiveLyric] = await Promise.all([
+            page.locator('[data-tv-focus-key="controls-prev"]').boundingBox(),
             page.locator('[data-tv-focus-key="controls-next"]').boundingBox(),
             page.locator('[data-tv-focus-key="controls-play-mode"]').boundingBox(),
             page.locator('[data-tv-focus-key="controls-like"]').boundingBox(),
@@ -400,9 +401,8 @@ test('recent songs open the full player and return to the library', async ({ pag
             page.locator('.car-themed-player[data-car-dock="liquidMesh"] .car-theme-cover').boundingBox(),
             page.locator('.car-themed-player[data-car-dock="liquidMesh"] .car-lyric-line.is-active').boundingBox(),
         ]);
-        expect(lmNext && lmMode && lmLike && lmMode.x > lmNext.x && lmLike.x > lmMode.x && lmLike.y > 360).toBe(true);
-        expect(lmQueue && lmBack && lmQueue.x > 900
-            && Math.abs((lmQueue.y + lmQueue.height / 2) - (lmBack.y + lmBack.height / 2)) <= 8).toBe(true);
+        expect(lmPrev && lmNext && lmMode && lmLike && lmMode.x < lmPrev.x && lmLike.x > lmNext.x && lmLike.y > 360).toBe(true);
+        expect(lmQueue && lmQueue.x + lmQueue.width >= 1276 && Math.abs((lmQueue.y + lmQueue.height / 2) - 360) <= 24).toBe(true);
         expect(lmBack && lmCover && lmCover.y >= lmBack.y + lmBack.height).toBe(true);
         expect(lmActiveLyric && Math.abs((lmActiveLyric.y + lmActiveLyric.height / 2) - 360) <= 60).toBe(true);
         // Focusing the back button must never shift its vertical position.
@@ -411,31 +411,6 @@ test('recent songs open the full player and return to the library', async ({ pag
         expect(lmBack && focusedBack && Math.abs(focusedBack.y - lmBack.y) < 1).toBe(true);
     }
     await page.screenshot({ path: testInfo.outputPath('liquid-mesh.png') });
-    await pickThemeAndReturn('car-dock-cinemaFull');
-    await expect(player).toHaveAttribute('data-car-dock', 'cinemaFull');
-    await expect(page.locator('[data-tv-focus-key="controls-effects"]')).toHaveCount(0);
-    await expect(page.locator('[data-tv-focus-key="controls-play"]')).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('[data-tv-focus-key="controls-play-mode"]')).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('[data-tv-focus-key="controls-like"]')).toBeInViewport({ ratio: 1 });
-    const [nextBox, modeBox, likeBox] = await Promise.all([
-        page.locator('[data-tv-focus-key="controls-next"]').boundingBox(),
-        page.locator('[data-tv-focus-key="controls-play-mode"]').boundingBox(),
-        page.locator('[data-tv-focus-key="controls-like"]').boundingBox(),
-    ]);
-    expect(nextBox && modeBox && likeBox && modeBox.x > nextBox.x && likeBox.x > modeBox.x && likeBox.x < 640).toBe(true);
-    const [cinemaMetaBox, cinemaArtistBox, cinemaLyricsBox] = await Promise.all([
-        page.locator('.car-themed-player[data-car-dock="cinemaFull"] .car-player-meta').boundingBox(),
-        page.locator('.car-themed-player[data-car-dock="cinemaFull"] .car-theme-artist').boundingBox(),
-        page.locator('.car-themed-player[data-car-dock="cinemaFull"] .car-lyrics-shell').boundingBox(),
-    ]);
-    expect(cinemaMetaBox && cinemaArtistBox && cinemaMetaBox.x > 800 && cinemaMetaBox.y > 400).toBe(true);
-    expect(cinemaLyricsBox && Math.abs((cinemaLyricsBox.x + cinemaLyricsBox.width / 2) - 640) < 16
-        && cinemaLyricsBox.y > 360).toBe(true);
-    await page.screenshot({ path: testInfo.outputPath('cinema-full.png') });
-    await expect(page.locator('[data-tv-focus-key="car-driving-toggle"]')).toHaveCount(0);
-    await pickThemeAndReturn('car-dock-driving');
-    await expect(player).toHaveAttribute('data-car-dock', 'driving');
-    await expect(player).toHaveAttribute('data-car-driving', 'true');
     await pickThemeAndReturn('car-dock-filmWidescreen');
     await expect(player).toHaveAttribute('data-car-dock', 'filmWidescreen');
     await page.screenshot({ path: testInfo.outputPath('film-widescreen.png') });
@@ -484,73 +459,44 @@ test('recent songs open the full player and return to the library', async ({ pag
     }
 });
 
-test('car driving theme keeps the current track and offers touch and D-pad controls', async ({ page }, testInfo) => {
+test('car gestures switch tracks on home cover and open/dismiss queue from right edge', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedCarAudio(page);
     await page.route('**/folia-car-fixture*', route => route.abort());
     await page.goto('/car.html', { waitUntil: 'domcontentloaded' });
     const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
     await key('car-play').tap();
-    await key('car-open-player').tap();
-    const player = page.locator('#tv-layer-player');
-    const playerTitle = () => player.locator('h1:visible, .tv-control-main > .tv-control-song strong:visible');
-    await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
-    await expect(key('controls-effects')).toHaveCount(0);
-    await expect(key('car-driving-toggle')).toHaveCount(0);
-    await key('controls-next').tap();
-    await expect(playerTitle()).toHaveText('日落公路');
-    const play = key('controls-play');
-    await expect(play).toHaveAccessibleName('暂停');
-    await play.tap();
-    const audio = page.locator('audio').first();
-    await expect.poll(() => audio.evaluate(element => (element as HTMLAudioElement).paused)).toBe(true);
-    const position = await audio.evaluate(element => (element as HTMLAudioElement).currentTime);
-    await key('car-player-back').tap();
-    await key('car-section-settings').tap();
-    await key('settings-effects').tap();
-    await key('car-dock-driving').tap();
-    await expect(key('car-dock-driving')).toHaveAttribute('aria-pressed', 'true');
-    await key('overlay-close').tap();
-    await key('car-open-player').tap();
-    await expect(player).toHaveAttribute('data-car-dock', 'driving');
-    await expect(player).toHaveAttribute('data-car-driving', 'true');
-    await expect(playerTitle()).toHaveText('日落公路');
-    expect(await audio.evaluate(element => (element as HTMLAudioElement).currentTime)).toBe(position);
-    await expect(page.locator('.car-driving-line')).toHaveText('天色慢慢亮起来');
-    await expect(page.locator('.car-theme-lyrics, .car-photon-wave-canvas')).toHaveCount(0);
-    await key('car-driving-lyrics').tap();
-    await expect(page.locator('.car-driving-line')).toHaveCount(0);
-    await key('car-driving-lyrics').tap();
-    await expect(page.locator('.car-driving-line')).toBeVisible();
+    const homeSongTitle = page.locator('.tv-car-now-playing .car-song-copy strong');
+    const initialTitle = await homeSongTitle.textContent();
+    const coverBox = await page.locator('.tv-car-now-playing').boundingBox();
+    if (!coverBox) throw new Error('Missing home cover card');
 
-    for (const [width, height] of [[800, 480], [1280, 720]]) {
-        await page.setViewportSize({ width, height });
-        for (const id of ['controls-prev', 'controls-play', 'controls-next', 'controls-queue', 'car-player-back']) {
-            await expect(key(id)).toBeInViewport({ ratio: 1 });
-            const bounds = await key(id).boundingBox();
-            if (!bounds) throw new Error(`Missing driving control: ${id}`);
-            expect(Math.min(bounds.width, bounds.height), id).toBeGreaterThanOrEqual(48);
-        }
-        await page.screenshot({ path: testInfo.outputPath(`driving-${width}.png`) });
-    }
-
-    await key('controls-queue').tap();
-    await expect(page.locator('#tv-layer-queue')).toBeVisible();
-    await key('queue-current').focus();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#tv-layer-queue')).toBeHidden();
-    await expect(player).toHaveAttribute('data-car-driving', 'true');
-
-    const stage = await page.locator('.car-driving-copy').boundingBox();
-    if (!stage) throw new Error('Missing driving stage');
     const touch = await page.context().newCDPSession(page);
-    const x = stage.x + stage.width / 2;
-    const y = stage.y + stage.height / 2;
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 110, y }] });
+    const coverX = coverBox.x + coverBox.width / 2;
+    const coverY = coverBox.y + coverBox.height / 2;
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: coverX + 40, y: coverY }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 1, x: coverX - 50, y: coverY }] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await touch.detach();
-    await expect(playerTitle()).toHaveText('遥远的海岸线'.repeat(10));
+    await expect(homeSongTitle).not.toHaveText(initialTitle || '');
+    await expect(page.locator('#tv-layer-player')).toHaveCount(0);
+
+    await key('car-open-player').click();
+    const player = page.locator('#tv-layer-player');
+    await expect(player).toBeVisible();
+    const playerBox = await player.boundingBox();
+    if (!playerBox) throw new Error('Missing player box');
+    const edgeStartX = playerBox.x + playerBox.width - 12;
+    const edgeY = playerBox.y + playerBox.height / 2;
+    const edgeTouch = await page.context().newCDPSession(page);
+    await edgeTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 2, x: edgeStartX, y: edgeY }] });
+    await edgeTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 2, x: edgeStartX - 96, y: edgeY }] });
+    await edgeTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await edgeTouch.detach();
+
+    await expect(page.locator('#tv-layer-queue')).toBeVisible();
+    await page.locator('.car-queue-backdrop').click({ position: { x: 80, y: 120 } });
+    await expect(page.locator('#tv-layer-queue')).toBeHidden();
 });
 
 test('car lighting switches manually, follows the system and restores its schedule', async ({ page }, testInfo) => {

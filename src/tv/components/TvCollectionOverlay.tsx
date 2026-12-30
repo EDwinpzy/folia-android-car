@@ -2,15 +2,35 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import { focusTvElement } from '../input/focusDom';
-import { ListMusic, Loader2, Play, RefreshCw } from 'lucide-react';
+import { ChevronLeft, Disc3, Heart, ListMusic, Loader2, Music2, Play, Radio, RefreshCw, Sparkles, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../../services/onlineMusic/songMetadata';
 import type { SongResult } from '../../types';
 import type { ProviderCollection } from '../../types/onlineMusic';
 import { useTvCollectionTracks } from '../hooks/useTvCollectionTracks';
+import { formatTvTime } from '../model/tvLyricFill';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../services/tvPlaybackSource';
 import { TvOverlayCloseButton } from './TvOverlayCloseButton';
 import { dismissTvOverlayOnBackdrop } from './tvOverlayDismiss';
+
+const resolveCollectionBadgeKind = (collection: ProviderCollection): string => {
+    if (collection.type === 'album') return 'album';
+    if (collection.type === 'artist' || collection.type === 'artist_songs') return 'artist';
+    if (collection.type === 'radio') return 'radio';
+    if (collection.type === 'cloud') return 'cloud';
+    if (collection.type === 'listening_rank') return 'rank';
+    if (collection.id === 'daily-recommendations') return 'liked';
+    return 'playlist';
+};
+
+const renderCollectionBadgeIcon = (kind: string) => {
+    if (kind === 'liked') return <Heart size={26} fill="currentColor" />;
+    if (kind === 'album') return <Disc3 size={28} />;
+    if (kind === 'artist') return <UserRound size={26} />;
+    if (kind === 'radio') return <Radio size={26} />;
+    if (kind === 'rank') return <Sparkles size={26} />;
+    return <ListMusic size={26} />;
+};
 
 export const TvCollectionOverlay = ({
     collection,
@@ -49,12 +69,16 @@ export const TvCollectionOverlay = ({
     const totalTrackCount = typeof collection.trackCount === 'number'
         ? collection.trackCount
         : tracks.length > 0 ? tracks.length : null;
+    const heroCoverUrl = collection.coverUrl || resolveTvSongCoverUrl(tracks[0], TV_COVER_SIZE.card);
+    const badgeKind = resolveCollectionBadgeKind(collection);
+    const creatorName = collection.creator?.nickname?.trim() || '';
+    const description = collection.description?.replace(/\s+/g, ' ').trim() || '';
 
     return (
         <section
             id="tv-layer-collection"
             data-tv-layer={car ? undefined : 'collection'}
-            className={car ? 'car-detail' : 'tv-overlay tv-collection-overlay'}
+            className={car ? 'car-detail car-collection-detail' : 'tv-overlay tv-collection-overlay'}
             onClick={car ? undefined : dismissTvOverlayOnBackdrop(onClose)}
         >
             <div
@@ -63,20 +87,60 @@ export const TvCollectionOverlay = ({
                 aria-modal={car ? undefined : true}
                 aria-labelledby="tv-collection-title"
             >
-                <header className="tv-overlay-header">
-                    <div>
-                        {!car && <span className="tv-overlay-icon"><ListMusic size={22} /></span>}
-                        <span>
-                            <h2 id="tv-collection-title">{collection.name}</h2>
-                            {car && totalTrackCount !== null && (
-                                <small className="car-collection-subtitle">
-                                    {t('tv.common.trackCount', { count: totalTrackCount })}
-                                </small>
+                {car ? (
+                    <header className="car-collection-hero">
+                        {heroCoverUrl && (
+                            <img className="car-collection-hero-bg" src={heroCoverUrl} alt="" aria-hidden="true" decoding="async" />
+                        )}
+                        <div className="car-collection-hero-scrim" aria-hidden="true" />
+                        <div className="car-collection-hero-inner">
+                            {onClose && showCloseButton && (
+                                <button
+                                    type="button"
+                                    className="car-collection-back"
+                                    data-tv-focusable="true"
+                                    data-tv-focus-key="overlay-close"
+                                    aria-label={t('tv.common.close')}
+                                    onClick={onClose}
+                                >
+                                    <ChevronLeft size={26} strokeWidth={2.5} />
+                                </button>
                             )}
-                        </span>
-                    </div>
-                    {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
-                </header>
+                            <div className="car-collection-art" data-badge-kind={badgeKind}>
+                                {heroCoverUrl
+                                    ? <img src={heroCoverUrl} alt="" decoding="async" />
+                                    : renderCollectionBadgeIcon(badgeKind)}
+                            </div>
+                            <div className="car-collection-meta">
+                                <h2 id="tv-collection-title">{collection.name}</h2>
+                                <div className="car-collection-pills">
+                                    {totalTrackCount !== null && (
+                                        <span className="car-collection-pill">
+                                            <Music2 size={13} />
+                                            {t('tv.common.trackCount', { count: totalTrackCount })}
+                                        </span>
+                                    )}
+                                    {creatorName && (
+                                        <span className="car-collection-pill is-subtle">{creatorName}</span>
+                                    )}
+                                </div>
+                                {description && (
+                                    <p className="car-collection-desc">{description}</p>
+                                )}
+                            </div>
+                        </div>
+                    </header>
+                ) : (
+                    <header className="tv-overlay-header">
+                        <div>
+                            <span className="tv-overlay-icon"><ListMusic size={22} /></span>
+                            <span>
+                                <h2 id="tv-collection-title">{collection.name}</h2>
+                            </span>
+                        </div>
+                        {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
+                    </header>
+                )}
 
                 <div className="tv-collection-body">
                     {isLoading ? (
@@ -140,6 +204,11 @@ export const TvCollectionOverlay = ({
                                                 <strong>{song.name}</strong>
                                                 <small>{getSongArtistLabel(song) || '—'}</small>
                                             </span>
+                                            {car && song.durationMs > 0 && (
+                                                <span className="car-collection-duration">
+                                                    {formatTvTime(song.durationMs / 1000)}
+                                                </span>
+                                            )}
                                         </button>
                                     );
                                 })}

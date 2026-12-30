@@ -1,6 +1,6 @@
 // src/car/TvCarToolbar.tsx
 
-import { useRef } from 'react';
+import { useRef, type PointerEvent } from 'react';
 import {
     Heart,
     Music2,
@@ -21,6 +21,9 @@ import { useTvSongLike } from '../tv/hooks/useTvSongLike';
 import { CarSeekBar } from './CarSeekBar';
 import { captureCarPlayerOrigin } from './carMotion';
 
+const COVER_SWIPE_THRESHOLD_PX = 48;
+const COVER_SWIPE_DOMINANCE = 1.25;
+
 export const TvCarToolbar = ({
     hidden,
     player,
@@ -38,6 +41,8 @@ export const TvCarToolbar = ({
 }) => {
     const { t } = useTranslation();
     const artRef = useRef<HTMLSpanElement>(null);
+    const swipeStartRef = useRef<{ id: number; x: number; y: number } | null>(null);
+    const suppressClickUntilRef = useRef(0);
     const song = player.currentSong;
     const like = useTvSongLike(song, onLikeChanged);
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
@@ -56,6 +61,28 @@ export const TvCarToolbar = ({
         else onActivateHero();
     };
 
+    const handleCoverPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+        if (!song || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        swipeStartRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        suppressClickUntilRef.current = 0;
+    };
+
+    const handleCoverPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
+        const start = swipeStartRef.current;
+        swipeStartRef.current = null;
+        if (!start || start.id !== event.pointerId || !song) return;
+        const deltaX = event.clientX - start.x;
+        const deltaY = event.clientY - start.y;
+        const horizontal = Math.abs(deltaX);
+        const vertical = Math.abs(deltaY);
+        if (horizontal >= COVER_SWIPE_THRESHOLD_PX && horizontal > vertical * COVER_SWIPE_DOMINANCE) {
+            suppressClickUntilRef.current = performance.now() + 350;
+            onTransportAction();
+            if (deltaX < 0) player.next();
+            else player.skipPrevious();
+        }
+    };
+
     return (
         <section
             id="tv-layer-car-console"
@@ -69,7 +96,14 @@ export const TvCarToolbar = ({
                 className="tv-car-now-playing"
                 data-tv-focusable="true"
                 data-tv-focus-key="car-open-player"
+                onPointerDown={handleCoverPointerDown}
+                onPointerUp={handleCoverPointerUp}
+                onPointerCancel={() => { swipeStartRef.current = null; }}
                 onClick={() => {
+                    if (performance.now() < suppressClickUntilRef.current) {
+                        suppressClickUntilRef.current = 0;
+                        return;
+                    }
                     if (song) captureCarPlayerOrigin(artRef.current);
                     onOpenPlayer();
                 }}

@@ -394,70 +394,74 @@
 .tv-app.is-car .car-preset-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-gap: clamp(8px, 1.1vh, 12px);
-    gap: clamp(8px, 1.1vh, 12px);
+    grid-gap: clamp(10px, 1.4vw, 16px);
+    gap: clamp(10px, 1.4vw, 16px);
 }
 
-.tv-app.is-car .car-preset-grid .tv-effects-option {
+.tv-app.is-car .car-preset-grid .tv-effects-option.car-preset-card {
+    position: relative;
     flex-direction: column;
     align-items: stretch;
-    justify-content: space-between;
-    min-height: clamp(76px, 11.2vh, 96px);
-    padding: 9px 10px 10px;
-    gap: 8px;
-    border-radius: var(--car-modal-card-radius) !important;
-    border: 1.5px solid var(--car-modal-border-subtle) !important;
-    background: var(--car-modal-fill) !important;
+    justify-content: center;
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+    padding: 5px;
+    gap: 0;
+    border-radius: 16px !important;
+    border: 2px solid var(--car-modal-border-subtle) !important;
+    background: var(--car-modal-surface-sunken) !important;
     color: var(--car-modal-ink) !important;
+    overflow: hidden;
+    transition: transform 160ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.tv-app.is-car .car-preset-grid .tv-effects-option.car-preset-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--car-modal-border) !important;
+}
+
+.tv-app.is-car .car-preset-grid .tv-effects-option.car-preset-card.is-selected {
+    border-color: var(--car-modal-accent) !important;
+    background: var(--car-modal-accent-soft) !important;
+    box-shadow: 0 0 0 3px var(--car-modal-accent-soft), 0 12px 26px rgba(0, 0, 0, 0.24) !important;
 }
 
 .tv-app.is-car .car-preset-thumb {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    height: clamp(32px, 4.8vh, 42px);
-    padding: 6px 8px;
-    border-radius: 10px;
-    background: var(--car-modal-surface-sunken);
-    border: 1px solid var(--car-modal-border-subtle);
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 11px;
+    border: 0;
+    background: transparent;
     overflow: hidden;
 }
 
-.tv-app.is-car .car-preset-thumb::before {
-    content: "";
-    flex: 0 0 auto;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    background: linear-gradient(135deg, var(--car-modal-accent), #4f5bd5);
-}
-
-.tv-app.is-car .car-preset-thumb[data-preset="vinyl"]::before {
-    border-radius: 50%;
-    background: radial-gradient(circle, var(--car-modal-ink-tertiary) 20%, rgba(255, 255, 255, 0.25) 26%, #2a3040 100%);
-}
-
-.tv-app.is-car .car-preset-thumb[data-preset="violetLyrics"]::before,
-.tv-app.is-car .car-preset-thumb[data-preset="cinemaFull"]::before,
-.tv-app.is-car .car-preset-thumb[data-preset="driving"]::before {
-    display: none;
-}
-
+.tv-app.is-car .car-preset-thumb::before,
 .tv-app.is-car .car-preset-thumb::after {
-    content: "";
-    flex: 1 1 auto;
-    height: 12px;
-    border-radius: 3px;
-    background: linear-gradient(
-        180deg,
-        var(--car-modal-ink) 0,
-        var(--car-modal-ink) 4px,
-        transparent 4px,
-        transparent 8px,
-        var(--car-modal-ink-tertiary) 8px,
-        var(--car-modal-ink-tertiary) 12px
-    );
-    opacity: 0.65;
+    display: none;
+    content: none;
+}
+
+.tv-app.is-car .car-preset-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.tv-app.is-car .car-preset-check {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--car-modal-accent);
+    color: var(--car-modal-accent-ink);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
 }
 
 .tv-app.is-car .car-color-grid {
@@ -478,30 +482,35 @@
 }
 
 .tv-app.is-car .car-color-swatch {
-    width: 15px;
-    height: 15px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     flex: 0 0 auto;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 2px 8px rgba(0, 0, 0, 0.22);
 }
 
 .tv-app.is-car .car-color-swatch[data-color="preset"] {
     background: conic-gradient(#ff526e, #d4a973, #52b6ff, #9b7bff, #ff526e);
 }
-.tv-app.is-car .car-color-swatch[data-color="sand"] { background: #d4a973; }
-.tv-app.is-car .car-color-swatch[data-color="rose"] { background: #ff526e; }
-.tv-app.is-car .car-color-swatch[data-color="ice"] { background: #52b6ff; }
-.tv-app.is-car .car-color-swatch[data-color="violet"] { background: #9b7bff; }
+.tv-app.is-car .car-color-swatch[data-color="sand"] { background: linear-gradient(135deg, #f3cfa0, #c89152); }
+.tv-app.is-car .car-color-swatch[data-color="rose"] { background: linear-gradient(135deg, #ff8ba0, #e6395b); }
+.tv-app.is-car .car-color-swatch[data-color="ice"] { background: linear-gradient(135deg, #8fd6ff, #3693f2); }
+.tv-app.is-car .car-color-swatch[data-color="violet"] { background: linear-gradient(135deg, #c7b0ff, #7c56ec); }
 
 .tv-app.is-car .car-lighting-glyph {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: var(--car-modal-surface-sunken);
     color: var(--car-modal-ink-secondary);
     flex: 0 0 auto;
 }
 
 .tv-app.is-car .tv-effects-option.is-selected .car-lighting-glyph {
+    background: var(--car-modal-accent-soft);
     color: var(--car-modal-accent);
 }
 
@@ -802,13 +811,9 @@
     .tv-app.is-car .car-preset-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .tv-app.is-car .car-preset-thumb {
-        display: none;
-    }
-    .tv-app.is-car .car-preset-grid .tv-effects-option {
-        min-height: 46px;
-        flex-direction: row;
-        align-items: center;
+    .tv-app.is-car .car-preset-grid .tv-effects-option.car-preset-card {
+        padding: 4px;
+        border-radius: 12px !important;
     }
     .tv-app.is-car .tv-account-layout {
         min-height: 240px;

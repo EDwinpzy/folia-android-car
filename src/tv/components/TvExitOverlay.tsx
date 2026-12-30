@@ -3,6 +3,7 @@
 import { Minimize2, Play, Power } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { TvOverlayCloseButton } from './TvOverlayCloseButton';
+import { dismissTvOverlayOnBackdrop } from './tvOverlayDismiss';
 
 export const TvExitOverlay = ({
     isPlaying,
@@ -22,12 +23,18 @@ export const TvExitOverlay = ({
     const { t } = useTranslation();
 
     return (
-        <section id="tv-layer-exit" data-tv-layer="exit" className="tv-overlay tv-exit-overlay">
+        <section
+            id="tv-layer-exit"
+            data-tv-layer="exit"
+            className="tv-overlay tv-exit-overlay"
+            onClick={dismissTvOverlayOnBackdrop(onClose)}
+        >
             <div
                 className="tv-overlay-panel tv-exit-panel"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="tv-exit-title"
+                onClick={event => event.stopPropagation()}
             >
                 {onClose && (
                     <div className="tv-exit-close">

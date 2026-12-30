@@ -12,7 +12,7 @@ import {
 describe('car player presets', () => {
     it('keeps the old dock choice and ignores the previous background choice', () => {
         const carPlayerLook = { dock: 'glass', background: 'custom' };
-        expect(decompressConfig(compressConfig({ carPlayerLook }))).toEqual({ carPlayerLook: { dock: 'warmCover' } });
+        expect(decompressConfig(compressConfig({ carPlayerLook }))).toEqual({ carPlayerLook: { dock: 'vinyl' } });
         expect(parseCarPlayerLook({ dock: 'frameless', background: 'forest' })).toEqual({ dock: 'vinyl' });
     });
 
@@ -22,11 +22,14 @@ describe('car player presets', () => {
         expect(parseCarPlayerLook({ dock: 'vinyl', color: '#abc' })).toEqual({ dock: 'vinyl' });
     });
 
-    it('accepts and round-trips the newer car presets including driving mode', () => {
-        for (const dock of ['liquidMesh', 'cinemaFull', 'filmWidescreen', 'driving'] as const) {
+    it('accepts and round-trips the supported car presets and migrates removed ones to vinyl', () => {
+        for (const dock of ['vinyl', 'violetLyrics', 'liquidMesh', 'filmWidescreen'] as const) {
             const carPlayerLook = { dock };
             expect(parseCarPlayerLook(carPlayerLook)).toEqual(carPlayerLook);
             expect(decompressConfig(compressConfig({ carPlayerLook }))).toEqual({ carPlayerLook });
+        }
+        for (const removed of ['warmCover', 'cinemaFull', 'driving'] as const) {
+            expect(parseCarPlayerLook({ dock: removed })).toEqual({ dock: 'vinyl' });
         }
     });
 
