@@ -4,6 +4,7 @@ import type { StructuredLyric } from '../types/navidrome';
 import { detectTimedLyricFormat } from './lyrics/formatDetection';
 import { getLineRenderHints } from './lyrics/renderHints';
 import { isLocalPlaybackSong, isNavidromePlaybackSong, isStagePlaybackSong } from './appPlaybackGuards';
+import { IS_ANDROID_WEBVIEW } from './platform';
 
 export { hasRenderableLyrics } from './lyrics/validity';
 
@@ -83,10 +84,10 @@ export const toSafeRemoteUrl = (url: string | null | undefined): string | null |
     return normalizedUrl;
 };
 
-// Keeps KuGou's original HTTP media URL only in Electron; Web/PWA retains HTTPS normalization.
+// Keeps KuGou's original HTTP media URL in Electron and Android WebView; Web/PWA retains HTTPS normalization.
 export const toSafePlaybackUrl = (
     url: string | null | undefined,
-    isElectron = typeof window !== 'undefined' && Boolean(window.electron)
+    isElectron = typeof window !== 'undefined' && (Boolean(window.electron) || IS_ANDROID_WEBVIEW)
 ): string | null | undefined => {
     if (!url || !isElectron) {
         return toSafeRemoteUrl(url);

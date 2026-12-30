@@ -404,6 +404,39 @@ describe('TV Personal FM queue', () => {
         expect(queue.error).toBe('local-file-unavailable');
         expect(queue.sourceFailure).toBeUndefined();
     });
+
+    it('passes only owned blobUrl to retireBlobUrl instead of cached proxy audioSrc', async () => {
+        const first = onlineSong('proxy-1');
+        const second = onlineSong('cached-2');
+        mocks.loadTvSongAudio
+            .mockResolvedValueOnce({
+                audioSrc: 'blob:https://localhost/proxied-audio',
+                blobUrl: null,
+                song: first,
+                localSong: null,
+            })
+            .mockResolvedValueOnce({
+                audioSrc: 'blob:https://localhost/owned-cache-blob',
+                blobUrl: 'blob:https://localhost/owned-cache-blob',
+                song: second,
+                localSong: null,
+            });
+
+        const transport = createTransport();
+        await renderQueue(transport, true);
+
+        await act(async () => {
+            queue.playQueue([first, second], 0);
+            await settleQueue();
+        });
+        expect(mocks.retireBlobUrl).toHaveBeenLastCalledWith(null);
+
+        await act(async () => {
+            queue.next();
+            await settleQueue();
+        });
+        expect(mocks.retireBlobUrl).toHaveBeenLastCalledWith('blob:https://localhost/owned-cache-blob');
+    });
 });
 
 it('car auto-skips unplayable songs by default and system play advances a pending skip', async () => {
