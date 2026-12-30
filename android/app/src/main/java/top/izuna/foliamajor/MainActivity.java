@@ -50,6 +50,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         CrashDiagnostics.install(getApplicationContext());
+        KugouTokenRefreshWorker.scheduleIfLoggedIn(getApplicationContext());
         boolean clearedCachesAfterUpdate = clearWebViewCachesAfterAppUpdate();
         registerPlugin(FoliaNativePlugin.class);
         registerPlugin(FoliaQishuiAudioPlugin.class);
