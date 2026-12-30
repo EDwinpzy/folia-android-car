@@ -45,6 +45,8 @@ export const TvLoginOverlay = ({
         : undefined;
     const targetProvider = loginProvider ?? account.activeProvider;
     const loginProviderLabel = loginProvider?.shortName || loginProvider?.displayName || account.providerLabel;
+    const targetProviderLabel = targetProvider?.shortName || targetProvider?.displayName || loginProviderLabel;
+    const targetProviderInitial = targetProviderLabel.slice(0, 1) || '♪';
     const pendingSwitch = account.pendingSwitch;
     const choosingMethod = session?.phase === 'choosing-method' && session.methods.length > 0;
     const localService = session?.localService ?? null;
@@ -131,7 +133,8 @@ export const TvLoginOverlay = ({
     );
     const canShowLogoutAction = Boolean(targetProvider && canLogoutProvider(targetProvider));
 
-    const providerStatus = (provider: ProviderAccountSummary): string => {
+    const providerStatus = (provider?: ProviderAccountSummary | null): string => {
+        if (!provider) return t('tv.account.notSignedIn');
         if (!provider.availability.configured) return t('home.providerNotConfigured');
         if (provider.requiresAccount === false) return t('tv.account.noAccount');
         if (provider.user) return provider.user.nickname || t('tv.account.signedIn');
@@ -172,6 +175,7 @@ export const TvLoginOverlay = ({
                         </span>
                         <span>
                             <h2 id="tv-login-title">{resolvedTitle}</h2>
+                            {car && <small className="car-login-subtitle">{t('tv.account.subtitle')}</small>}
                         </span>
                     </div>
                     {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
@@ -210,10 +214,17 @@ export const TvLoginOverlay = ({
                                             <strong>{provider.shortName || provider.displayName}</strong>
                                             <small>{providerStatus(provider)}</small>
                                         </span>
-                                        <span className="tv-provider-action">
-                                            {provider.user && <Check size={15} />}
-                                            {providerAction(provider)}
-                                        </span>
+                                        {car ? (
+                                            <span className={`car-provider-pill${active ? ' is-current' : ''}`}>
+                                                {provider.user && <Check size={12} />}
+                                                {providerAction(provider)}
+                                            </span>
+                                        ) : (
+                                            <span className="tv-provider-action">
+                                                {provider.user && <Check size={15} />}
+                                                {providerAction(provider)}
+                                            </span>
+                                        )}
                                     </button>
                                 );
                             })}
@@ -271,7 +282,7 @@ export const TvLoginOverlay = ({
                             </div>
                         ) : session ? (
                             <div className="tv-login-body">
-                                <div className="tv-login-qr">
+                                <div className={`tv-login-qr${!qrImageUrl || backendFailure ? ' is-placeholder' : ''}`}>
                                     {backendFailure ? (
                                         <span className="tv-login-qr-failure">
                                             <ServerCog size={42} />
@@ -286,6 +297,15 @@ export const TvLoginOverlay = ({
                                     )}
                                 </div>
                                 <div className="tv-login-status">
+                                    {car && (
+                                        <span className="car-login-status-badge">
+                                            {backendFailure
+                                                ? t('tv.account.statusError')
+                                                : session.phase === 'scanned' || session.phase === 'confirmed'
+                                                    ? t('tv.account.statusConfirming')
+                                                    : t('tv.account.statusWaiting')}
+                                        </span>
+                                    )}
                                     <strong>
                                         {actionError
                                             || startError
@@ -322,55 +342,125 @@ export const TvLoginOverlay = ({
                                 </div>
                             </div>
                         ) : (
-                            <div className="tv-account-intro">
-                                <span className="tv-overlay-icon"><UserRound size={24} /></span>
-                                <strong>{loginProviderLabel}</strong>
-                                {targetProvider?.user && (
-                                    <p className="tv-account-user">
-                                        {targetProvider.user.nickname || t('tv.account.signedIn')}
-                                    </p>
-                                )}
-                                {(canShowLoginAction || canShowLogoutAction) && (
-                                    <div
-                                        className="tv-account-intro-actions"
-                                        data-tv-focus-group="login-intro-actions"
-                                        data-tv-focus-axis="horizontal"
-                                    >
-                                        {canShowLoginAction && targetProvider && (
-                                            <button
-                                                type="button"
-                                                data-tv-focusable="true"
-                                                data-tv-focus-key="login-start-current"
-                                                onClick={() => {
-                                                    setLogoutNotice(null);
-                                                    if (loginProvider) {
-                                                        setActionError(null);
-                                                        void account.startLoginFor(loginProvider.providerId).catch((error: unknown) => {
-                                                            setActionError(errorMessage(error));
-                                                        });
-                                                        return;
-                                                    }
-                                                    void selectProvider(targetProvider);
-                                                }}
-                                            >
-                                                <QrCode size={18} />
-                                                {t('tv.account.loginAction')}
-                                            </button>
+                            <div className={`tv-account-intro${car ? ' is-car-intro' : ''}`}>
+                                {car ? (
+                                    <>
+                                        <div className="car-intro-profile">
+                                            <span className="car-intro-avatar" aria-hidden="true">
+                                                {targetProviderInitial}
+                                            </span>
+                                            <div className="car-intro-heading">
+                                                <strong>{targetProviderLabel}</strong>
+                                                <span className={`car-intro-state${targetProvider?.user ? ' is-online' : ''}`}>
+                                                    {providerStatus(targetProvider ?? account.activeProvider)}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        {targetProvider?.user && (
+                                            <p className="tv-account-user">
+                                                {targetProvider.user.nickname || t('tv.account.signedIn')}
+                                            </p>
                                         )}
-                                        {canShowLogoutAction && targetProvider && (
-                                            <button
-                                                type="button"
-                                                className="tv-account-logout-btn"
-                                                data-tv-focusable="true"
-                                                data-tv-focus-key="login-logout"
-                                                disabled={account.logoutPending}
-                                                onClick={() => void logoutProvider(targetProvider)}
+                                        <p className="car-intro-desc">
+                                            {t(targetProvider?.user
+                                                ? 'tv.account.connectedDesc'
+                                                : 'tv.account.notConnectedDesc')}
+                                        </p>
+                                        {(canShowLoginAction || canShowLogoutAction) && (
+                                            <div
+                                                className="tv-account-intro-actions"
+                                                data-tv-focus-group="login-intro-actions"
+                                                data-tv-focus-axis="horizontal"
                                             >
-                                                {account.logoutPending ? <Loader2 size={18} className="tv-spin" /> : <LogOut size={18} />}
-                                                {t('account.logout')}
-                                            </button>
+                                                {canShowLoginAction && targetProvider && (
+                                                    <button
+                                                        type="button"
+                                                        data-tv-focusable="true"
+                                                        data-tv-focus-key="login-start-current"
+                                                        onClick={() => {
+                                                            setLogoutNotice(null);
+                                                            if (loginProvider) {
+                                                                setActionError(null);
+                                                                void account.startLoginFor(loginProvider.providerId).catch((error: unknown) => {
+                                                                    setActionError(errorMessage(error));
+                                                                });
+                                                                return;
+                                                            }
+                                                            void selectProvider(targetProvider);
+                                                        }}
+                                                    >
+                                                        <QrCode size={18} />
+                                                        {t('tv.account.loginAction')}
+                                                    </button>
+                                                )}
+                                                {canShowLogoutAction && targetProvider && (
+                                                    <button
+                                                        type="button"
+                                                        className="tv-account-logout-btn"
+                                                        data-tv-focusable="true"
+                                                        data-tv-focus-key="login-logout"
+                                                        disabled={account.logoutPending}
+                                                        onClick={() => void logoutProvider(targetProvider)}
+                                                    >
+                                                        {account.logoutPending ? <Loader2 size={18} className="tv-spin" /> : <LogOut size={18} />}
+                                                        {t('account.logout')}
+                                                    </button>
+                                                )}
+                                            </div>
                                         )}
-                                    </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="tv-overlay-icon"><UserRound size={24} /></span>
+                                        <strong>{loginProviderLabel}</strong>
+                                        {targetProvider?.user && (
+                                            <p className="tv-account-user">
+                                                {targetProvider.user.nickname || t('tv.account.signedIn')}
+                                            </p>
+                                        )}
+                                        {(canShowLoginAction || canShowLogoutAction) && (
+                                            <div
+                                                className="tv-account-intro-actions"
+                                                data-tv-focus-group="login-intro-actions"
+                                                data-tv-focus-axis="horizontal"
+                                            >
+                                                {canShowLoginAction && targetProvider && (
+                                                    <button
+                                                        type="button"
+                                                        data-tv-focusable="true"
+                                                        data-tv-focus-key="login-start-current"
+                                                        onClick={() => {
+                                                            setLogoutNotice(null);
+                                                            if (loginProvider) {
+                                                                setActionError(null);
+                                                                void account.startLoginFor(loginProvider.providerId).catch((error: unknown) => {
+                                                                    setActionError(errorMessage(error));
+                                                                });
+                                                                return;
+                                                            }
+                                                            void selectProvider(targetProvider);
+                                                        }}
+                                                    >
+                                                        <QrCode size={18} />
+                                                        {t('tv.account.loginAction')}
+                                                    </button>
+                                                )}
+                                                {canShowLogoutAction && targetProvider && (
+                                                    <button
+                                                        type="button"
+                                                        className="tv-account-logout-btn"
+                                                        data-tv-focusable="true"
+                                                        data-tv-focus-key="login-logout"
+                                                        disabled={account.logoutPending}
+                                                        onClick={() => void logoutProvider(targetProvider)}
+                                                    >
+                                                        {account.logoutPending ? <Loader2 size={18} className="tv-spin" /> : <LogOut size={18} />}
+                                                        {t('account.logout')}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </>
                                 )}
                                 {(actionError || startError) && (
                                     <small className="tv-account-error">{actionError || startError}</small>

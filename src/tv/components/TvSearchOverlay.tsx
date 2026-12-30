@@ -34,10 +34,6 @@ export const TvSearchOverlay = ({
     const shouldFocusResultsRef = useRef(false);
     const composingRef = useRef(false);
 
-    useEffect(() => {
-        if (car) inputRef.current?.focus({ preventScroll: true });
-    }, [car]);
-
     const submitSearch = useCallback(() => {
         shouldFocusResultsRef.current = true;
         inputRef.current?.blur();
