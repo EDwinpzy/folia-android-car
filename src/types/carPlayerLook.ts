@@ -1,5 +1,5 @@
 // Each choice applies to the full car playback screen.
-export const CAR_PLAYER_PRESETS = ['vinyl', 'warmCover', 'violetLyrics', 'liquidMesh', 'cinemaFull', 'filmWidescreen', 'driving'] as const;
+export const CAR_PLAYER_PRESETS = ['vinyl', 'violetLyrics', 'liquidMesh', 'filmWidescreen'] as const;
 
 export type CarPlayerPreset = typeof CAR_PLAYER_PRESETS[number];
 
@@ -26,7 +26,14 @@ export const parseCarPlayerLook = (value: unknown): CarPlayerLook | undefined =>
     if (!value || typeof value !== 'object') return undefined;
     const data = value as Record<string, unknown>;
     const { dock, color } = data;
-    const preset = dock === 'frameless' ? 'vinyl' : dock === 'glass' ? 'warmCover'
+    const preset = (
+        dock === 'frameless'
+        || dock === 'glass'
+        || dock === 'warmCover'
+        || dock === 'cinemaFull'
+        || dock === 'driving'
+    )
+        ? 'vinyl'
         : CAR_PLAYER_PRESETS.find(option => option === dock);
     if (!preset) return undefined;
     const themeColor = CAR_PLAYER_COLORS.find(option => option === color);

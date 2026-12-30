@@ -1,5 +1,6 @@
 // src/tv/components/TvQueueOverlay.tsx
 
+import { useRef, type PointerEvent } from 'react';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import { ListMusic, Music2, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -95,6 +96,21 @@ const QueueContents = ({
 const CarQueueSidebar = (props: QueueProps) => {
     const present = useIsPresent();
     const reducedMotion = useReducedMotion();
+    const swipeStartRef = useRef<{ id: number; x: number; y: number } | null>(null);
+    const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
+        if (!props.onClose || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        swipeStartRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    };
+    const handlePointerUp = (event: PointerEvent<HTMLElement>) => {
+        const start = swipeStartRef.current;
+        swipeStartRef.current = null;
+        if (!start || start.id !== event.pointerId || !props.onClose) return;
+        const deltaX = event.clientX - start.x;
+        const deltaY = event.clientY - start.y;
+        if (deltaX >= 56 && Math.abs(deltaX) > Math.abs(deltaY) * 1.25) {
+            props.onClose();
+        }
+    };
     return (
         <motion.aside
             id="tv-layer-queue"
@@ -107,6 +123,9 @@ const CarQueueSidebar = (props: QueueProps) => {
             animate={{ x: '0%' }}
             exit={{ x: '100%' }}
             transition={{ duration: reducedMotion ? 0 : 0.26, ease: [0.2, 0.8, 0.2, 1] }}
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={() => { swipeStartRef.current = null; }}
         >
             <QueueContents {...props} />
         </motion.aside>
@@ -114,9 +133,22 @@ const CarQueueSidebar = (props: QueueProps) => {
 };
 
 export const TvQueueOverlay = ({ open = true, ...props }: QueueProps & { open?: boolean }) => {
+    const reducedMotion = useReducedMotion();
     if (props.car) {
         return (
             <AnimatePresence>
+                {open && props.onClose && (
+                    <motion.div
+                        key="queue-backdrop"
+                        className="car-queue-backdrop"
+                        aria-hidden="true"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: reducedMotion ? 0 : 0.2 }}
+                        onClick={props.onClose}
+                    />
+                )}
                 {open && <CarQueueSidebar key="queue" {...props} />}
             </AnimatePresence>
         );

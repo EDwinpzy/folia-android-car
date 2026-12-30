@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
-import { ChevronLeft, ListMusic, Play } from 'lucide-react';
+import { ChevronLeft, Play } from 'lucide-react';
 import { carPlaybackNotice } from './carPlaybackNotice';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
@@ -18,25 +18,28 @@ import type { SongResult } from '../types';
 import type { CarPlayerLook } from '../types/carPlayerLook';
 import type { OnlineProviderId } from '../types/onlineMusic';
 import { useCarPlayerEntrance } from './carMotion';
-import { CarDrivingStage } from './CarDrivingStage';
 import { CarPlayerCover } from './CarPlayerCover';
 
 const LYRIC_ANCHOR_RATIO = 0.45;
 const SCRUB_SETTLE_MS = 280;
 const DRAG_THRESHOLD_PX = 10;
+const EDGE_QUEUE_SWIPE_MIN_PX = 48;
+const EDGE_QUEUE_ZONE_MIN_PX = 72;
+const EDGE_QUEUE_ZONE_RATIO = 0.12;
 
 const clampProgress = (value: number): number => Math.min(1, Math.max(0, value));
 
 const hasCarDockMetaLayout = (dock: CarPlayerLook['dock']): boolean => (
-    dock === 'vinyl' || dock === 'warmCover' || dock === 'violetLyrics' || dock === 'filmWidescreen'
+    dock === 'vinyl' || dock === 'violetLyrics' || dock === 'filmWidescreen'
 );
 
 // Both layouts share the same controls, focus keys and player model.
 export const CarPlayer = ({
-    player, inert, onBack, onOpenQueue, onSeekingChange, onSongLikeChanged, onOpenAccount,
+    player, inert, queueOpen = false, onBack, onOpenQueue, onSeekingChange, onSongLikeChanged, onOpenAccount,
 }: {
     player: TvPlayerModel;
     inert: boolean;
+    queueOpen?: boolean;
     onBack: () => void;
     onOpenQueue: () => void;
     onSeekingChange: (seeking: boolean) => void;
@@ -50,9 +53,8 @@ export const CarPlayer = ({
     const pageRef = useRef<HTMLDivElement>(null);
     const artRef = useRef<HTMLDivElement>(null);
     const copyRef = useRef<HTMLDivElement>(null);
-    const driving = look.dock === 'driving';
+    const edgeSwipeRef = useRef<{ id: number; x: number; y: number } | null>(null);
     const dockMetaLayout = hasCarDockMetaLayout(look.dock);
-    const topbarQueue = !driving && look.dock !== 'cinemaFull';
     useCarPlayerEntrance(pageRef, artRef, copyRef);
     const status = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.player.loading')
         : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '') || like.notice?.text;
@@ -78,14 +80,40 @@ export const CarPlayer = ({
         </button>
     );
 
+    const handlePagePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+        if (inert || queueOpen || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        const page = pageRef.current;
+        if (!page) return;
+        const rect = page.getBoundingClientRect();
+        const edgeWidth = Math.max(EDGE_QUEUE_ZONE_MIN_PX, rect.width * EDGE_QUEUE_ZONE_RATIO);
+        if (rect.right - event.clientX <= edgeWidth) {
+            edgeSwipeRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        } else {
+            edgeSwipeRef.current = null;
+        }
+    };
+
+    const handlePagePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+        const start = edgeSwipeRef.current;
+        edgeSwipeRef.current = null;
+        if (!start || start.id !== event.pointerId || inert || queueOpen) return;
+        const deltaX = event.clientX - start.x;
+        const deltaY = event.clientY - start.y;
+        if (deltaX <= -EDGE_QUEUE_SWIPE_MIN_PX && Math.abs(deltaX) > Math.abs(deltaY) * 1.25) {
+            onOpenQueue();
+        }
+    };
+
     return (
         <div ref={pageRef} id="tv-layer-player" data-tv-layer="controls" data-tv-car-controls
             data-car-dock={look.dock}
-            data-car-dock-meta={!driving && dockMetaLayout || undefined}
-            data-car-driving={driving || undefined}
+            data-car-dock-meta={dockMetaLayout || undefined}
             data-car-playing={player.status === 'playing' || undefined}
             data-car-modal-blocked={inert || undefined}
-            className="tv-page tv-player-page car-themed-player" inert={inert || undefined}>
+            className="tv-page tv-player-page car-themed-player" inert={inert || undefined}
+            onPointerDownCapture={handlePagePointerDown}
+            onPointerUpCapture={handlePagePointerUp}
+            onPointerCancelCapture={() => { edgeSwipeRef.current = null; }}>
             <div className="car-player-topbar" data-tv-fixed-focus
                 data-tv-focus-group="car-player-header" data-tv-focus-axis="horizontal">
                 <button type="button" className="car-player-back" data-tv-focusable="true"
@@ -93,34 +121,38 @@ export const CarPlayer = ({
                     onClick={onBack} aria-label={t('ui.backToHome')}>
                     <ChevronLeft size={38} strokeWidth={2.9} />
                 </button>
-                {topbarQueue && (
-                    <span className="car-player-topbar-actions">
-                        <button type="button" className="is-utility" data-tv-focusable="true"
-                            data-tv-focus-key="controls-queue" disabled={inert}
-                            onClick={onOpenQueue} aria-label={t('tv.player.queue')}>
-                            <ListMusic size={21} />
-                        </button>
-                    </span>
-                )}
             </div>
-            {driving
-                ? <CarDrivingStage player={player} status={status} errorAction={errorAction} />
-                : <CarThemedStage player={player} look={look} dockMetaLayout={dockMetaLayout}
-                    artRef={artRef} copyRef={copyRef} status={status} errorAction={errorAction} />}
+            <CarThemedStage player={player} look={look} dockMetaLayout={dockMetaLayout}
+                pageRef={pageRef} queueOpen={queueOpen}
+                artRef={artRef} copyRef={copyRef} status={status} errorAction={errorAction} />
+            <button
+                type="button"
+                className={`car-queue-edge-handle${queueOpen ? ' is-open' : ''}`}
+                data-tv-focusable="true"
+                data-tv-focus-key="controls-queue"
+                data-tv-fixed-focus
+                disabled={inert}
+                onClick={onOpenQueue}
+                aria-label={t('tv.player.queue')}
+                aria-expanded={queueOpen}
+            >
+                <ChevronLeft size={22} strokeWidth={2.6} />
+            </button>
             <TvControlDock player={player} like={like} constrained car blocked={inert}
-                photonWave={!driving && (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics'}
-                capsuleTransport={!driving && look.dock === 'cinemaFull'}
-                hideUtilities={topbarQueue}
+                photonWave={(!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics'}
+                hideUtilities
                 onOpenQueue={onOpenQueue}
                 onPrevious={player.skipPrevious} onSeekingChange={onSeekingChange} />
         </div>
     );
 };
 
-const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status, errorAction }: {
+const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artRef, copyRef, status, errorAction }: {
     player: TvPlayerModel;
     look: CarPlayerLook;
     dockMetaLayout: boolean;
+    pageRef: RefObject<HTMLDivElement | null>;
+    queueOpen: boolean;
     artRef: RefObject<HTMLDivElement | null>;
     copyRef: RefObject<HTMLDivElement | null>;
     status?: string;
@@ -133,9 +165,8 @@ const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status,
     const lines = player.status === 'error' ? undefined : player.lyrics?.lines;
     const isVinyl = look.dock === 'vinyl';
     const isLiquidMesh = look.dock === 'liquidMesh';
-    const isCinemaFull = look.dock === 'cinemaFull';
     const isFilmWidescreen = look.dock === 'filmWidescreen';
-    const hasCoverBackdrop = isLiquidMesh || isCinemaFull || isFilmWidescreen;
+    const hasCoverBackdrop = isLiquidMesh || isFilmWidescreen;
     const backdropUrl = cover || coverPreview;
     const [cursor, setCursor] = useState(() => ({
         lines, index: lines ? findTvActiveLineIndex(lines, player.currentTime.get()) : -1,
@@ -371,6 +402,15 @@ const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status,
     const gestureStart = useRef<{ id: number; x: number; y: number } | null>(null);
     const startGesture = (event: PointerEvent<HTMLElement>) => {
         if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        const page = pageRef.current;
+        if (page && !queueOpen) {
+            const rect = page.getBoundingClientRect();
+            const edgeWidth = Math.max(EDGE_QUEUE_ZONE_MIN_PX, rect.width * EDGE_QUEUE_ZONE_RATIO);
+            if (rect.right - event.clientX <= edgeWidth) {
+                gestureStart.current = null;
+                return;
+            }
+        }
         gestureStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
     };
     const finishGesture = (event: PointerEvent<HTMLElement>) => {

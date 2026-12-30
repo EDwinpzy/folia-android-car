@@ -104,7 +104,12 @@
 
 .tv-app.is-car .tv-search-field:focus-within {
     border-color: var(--tv-accent);
-    box-shadow: 0 0 0 3px var(--tv-accent-soft);
+    box-shadow: none;
+}
+
+.tv-app.is-car:not(.is-touch-input) .tv-search-field input[data-tv-focusable="true"]:focus {
+    outline: none;
+    box-shadow: none;
 }
 
 .tv-app.is-car .tv-search-submit {

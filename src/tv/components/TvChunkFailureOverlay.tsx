@@ -2,6 +2,7 @@
 
 import { House } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { dismissTvOverlayOnBackdrop } from './tvOverlayDismiss';
 
 // 播放器或特效分包失败时的 TV 可操作提示层；旧 WebView 不能安全地自动刷新页面。
 export const TvChunkFailureOverlay = ({ onBackHome }: { onBackHome: () => void }) => {
@@ -12,12 +13,14 @@ export const TvChunkFailureOverlay = ({ onBackHome }: { onBackHome: () => void }
             id="tv-layer-failure"
             data-tv-layer="failure"
             className="tv-overlay tv-exit-overlay tv-chunk-failure-overlay"
+            onClick={dismissTvOverlayOnBackdrop(onBackHome)}
         >
             <div
                 className="tv-overlay-panel tv-exit-panel"
                 role="alertdialog"
                 aria-modal="true"
                 aria-labelledby="tv-chunk-failure-title"
+                onClick={event => event.stopPropagation()}
             >
                 <div className="tv-exit-body">
                     <span className="tv-overlay-icon"><House size={22} /></span>
