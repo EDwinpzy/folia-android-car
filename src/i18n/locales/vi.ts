@@ -213,12 +213,15 @@ export default {
     },
     "carThemes": {
       "presets": "Cài đặt chủ đề",
+      "layout": "Chủ đề trình phát",
+      "layoutDesc": "Bố cục và phong cách trình phát",
       "vinyl": "Đĩa than bên phải",
       "violetLyrics": "Lời nhạc tím",
       "liquidMesh": "Ánh sáng lỏng",
       "filmWidescreen": "Màn ảnh rộng 35mm",
       "preset": "Theo bố cục",
       "spectrum": "Phổ âm thanh",
+      "spectrumDesc": "Hiệu ứng phổ âm thanh thời gian thực ở đáy",
       "spectrumStyle": {
         "off": "Tắt",
         "neon": "Đỉnh neon",

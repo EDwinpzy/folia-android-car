@@ -7,12 +7,15 @@ export default {
     },
     "carThemes": {
       "presets": "Pengaturan tema",
+      "layout": "Tema pemutar",
+      "layoutDesc": "Tata letak dan gaya tampilan pemutar",
       "vinyl": "Vinil di kanan",
       "violetLyrics": "Lirik ungu",
       "liquidMesh": "Cahaya cair",
       "filmWidescreen": "Layar lebar film",
       "preset": "Ikuti preset",
       "spectrum": "Spektrum audio",
+      "spectrumDesc": "Visualisasi spektrum audio di bagian bawah",
       "spectrumStyle": {
         "off": "Mati",
         "neon": "Puncak neon",

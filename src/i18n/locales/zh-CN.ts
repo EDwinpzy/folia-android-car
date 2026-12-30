@@ -213,12 +213,15 @@ export default {
     },
     "carThemes": {
       "presets": "主题设置",
+      "layout": "播放主题",
+      "layoutDesc": "播放页布局与视觉风格",
       "vinyl": "右置黑胶",
       "violetLyrics": "紫色大字歌词",
       "liquidMesh": "液态流光",
       "filmWidescreen": "胶片宽银幕",
       "preset": "跟随预设",
       "spectrum": "音乐频谱",
+      "spectrumDesc": "播放页底部实时频谱动效",
       "spectrumStyle": {
         "off": "关闭",
         "neon": "霓虹峰值",

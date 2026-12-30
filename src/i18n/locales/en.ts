@@ -213,12 +213,15 @@ export default {
     },
     "carThemes": {
       "presets": "Theme settings",
+      "layout": "Player theme",
+      "layoutDesc": "Player layout and visual style",
       "vinyl": "Right-side vinyl",
       "violetLyrics": "Violet lyrics",
       "liquidMesh": "Liquid mesh",
       "filmWidescreen": "35mm widescreen",
       "preset": "Follow preset",
       "spectrum": "Audio spectrum",
+      "spectrumDesc": "Live bottom audio visualizer",
       "spectrumStyle": {
         "off": "Off",
         "neon": "Neon peaks",

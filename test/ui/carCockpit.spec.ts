@@ -553,12 +553,20 @@ test('theme settings omit lyric color and day/night controls and reset legacy sa
     await expect(themePanel.locator('[data-tv-focus-group="car-colors"], [data-tv-focus-group="car-lighting"]')).toHaveCount(0);
     await expect(themePanel.getByText('歌词颜色设置')).toHaveCount(0);
     await expect(themePanel.getByText('日夜模式')).toHaveCount(0);
+    await expect(themePanel.getByRole('heading', { name: '播放主题' })).toBeVisible();
+    await expect(themePanel.getByRole('heading', { name: '音乐频谱' })).toBeVisible();
+    await expect(themePanel.locator('.car-theme-section-current')).toHaveText(['紫色大字歌词', '霓虹峰值']);
     await expect(key('car-spectrum-preset')).toHaveAttribute('aria-label', '跟随预设');
     await expect(key('car-spectrum-neon')).toHaveAttribute('aria-pressed', 'true');
     await expect(app).not.toHaveAttribute('data-car-color');
     await expect(app).not.toHaveAttribute('data-car-lighting');
 
     await key('car-dock-filmWidescreen').tap();
+    await expect(themePanel.locator('.car-theme-section-current').first()).toHaveText('胶片宽银幕');
+    await key('car-spectrum-preset').tap();
+    await expect(themePanel.locator('.car-theme-section-current').last()).toHaveText('跟随预设');
+    await key('car-spectrum-neon').tap();
+    await expect(themePanel.locator('.car-theme-section-current').last()).toHaveText('霓虹峰值');
     await page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
     await expect(themePanel).toHaveCount(0);
     const saved = await page.evaluate(() => localStorage.getItem('folia_car_player_look'));
@@ -591,8 +599,10 @@ test('car spectrum options persist and reserve space beside the open queue', asy
     await expect(page.locator('.car-spectrum-ribbon-primary')).toHaveCSS('animation-name', 'car-spectrum-flow');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(key('car-spectrum-preset')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#tv-layer-effects .car-theme-section-current').last()).toHaveText('跟随预设');
     await key('car-spectrum-scope').tap();
     await expect(key('car-spectrum-scope')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#tv-layer-effects .car-theme-section-current').last()).toHaveText('数字示波器');
     await closeTheme();
     await page.reload();
     await key('car-play').tap();

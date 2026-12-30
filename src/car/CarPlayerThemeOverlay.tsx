@@ -162,6 +162,11 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
     useCarModalPresentation(true, panelRef);
     const look = useCarPlayerSettingsStore(state => state.carPlayerLook);
     const selected = look.dock;
+    const selectedSpectrum = look.spectrum ?? 'preset';
+    const selectedPresetLabel = t(`tv.carThemes.${selected}`);
+    const selectedSpectrumLabel = selectedSpectrum === 'preset'
+        ? t('tv.carThemes.preset')
+        : t(`tv.carThemes.spectrumStyle.${selectedSpectrum}`);
     const setLook = useCarPlayerSettingsStore(state => state.setCarPlayerLook);
 
     return (
@@ -178,48 +183,67 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
                     </div>
                     <TvOverlayCloseButton onClose={onClose} />
                 </header>
-                <div className="tv-effects-body">
-                    <div className="tv-effects-grid car-preset-grid" data-tv-focus-group="car-presets">
-                        {CAR_PLAYER_PRESETS.map(dock => {
-                            const label = t(`tv.carThemes.${dock}`);
-                            const active = dock === selected;
-                            return (
-                                <button key={dock} type="button"
-                                    className={active ? 'tv-effects-option car-preset-card is-selected' : 'tv-effects-option car-preset-card'}
-                                    data-tv-focusable="true" data-tv-focus-key={`car-dock-${dock}`}
-                                    aria-label={label} title={label}
-                                    aria-pressed={active} onClick={() => setLook({ ...look, dock })}>
-                                    <span className="car-preset-thumb" data-preset={dock} aria-hidden="true">
-                                        <CarPresetPreview preset={dock} />
-                                    </span>
-                                    {active && (
-                                        <span className="car-preset-check" aria-hidden="true">
-                                            <Check size={14} strokeWidth={3} />
+                <div className="tv-effects-body car-theme-body">
+                    <section className="tv-effects-section car-theme-section" aria-labelledby="car-theme-layout-title">
+                        <div className="car-theme-section-header">
+                            <div className="car-theme-section-copy">
+                                <h3 id="car-theme-layout-title">{t('tv.carThemes.layout')}</h3>
+                                <p>{t('tv.carThemes.layoutDesc')}</p>
+                            </div>
+                            <span className="car-theme-section-current">{selectedPresetLabel}</span>
+                        </div>
+                        <div className="tv-effects-grid car-preset-grid" data-tv-focus-group="car-presets"
+                            role="group" aria-labelledby="car-theme-layout-title">
+                            {CAR_PLAYER_PRESETS.map(dock => {
+                                const label = t(`tv.carThemes.${dock}`);
+                                const active = dock === selected;
+                                return (
+                                    <button key={dock} type="button"
+                                        className={active ? 'tv-effects-option car-preset-card is-selected' : 'tv-effects-option car-preset-card'}
+                                        data-tv-focusable="true" data-tv-focus-key={`car-dock-${dock}`}
+                                        aria-label={label} title={label}
+                                        aria-pressed={active} onClick={() => setLook({ ...look, dock })}>
+                                        <span className="car-preset-thumb" data-preset={dock} aria-hidden="true">
+                                            <CarPresetPreview preset={dock} />
                                         </span>
-                                    )}
-                                </button>
-                            );
-                        })}
-                    </div>
-                    <div className="tv-effects-grid car-spectrum-grid" data-tv-focus-group="car-spectrum"
-                        role="group" aria-label={t('tv.carThemes.spectrum')}>
-                        {(['preset', ...CAR_SPECTRUM_STYLES] as const).map(style => {
-                            const active = (look.spectrum ?? 'preset') === style;
-                            const label = style === 'preset'
-                                ? t('tv.carThemes.preset')
-                                : t(`tv.carThemes.spectrumStyle.${style}`);
-                            return (
-                                <button key={style} type="button"
-                                    className={active ? 'tv-effects-option car-spectrum-card is-selected' : 'tv-effects-option car-spectrum-card'}
-                                    data-tv-focusable="true" data-tv-focus-key={`car-spectrum-${style}`}
-                                    aria-label={label} title={label} aria-pressed={active}
-                                    onClick={() => setLook({ ...look, spectrum: style === 'preset' ? undefined : style })}>
-                                    <CarSpectrumPreview spectrumStyle={style} />
-                                    {active && <span className="car-preset-check" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}
-                                </button>
-                            );
-                        })}
-                    </div>
+                                        {active && (
+                                            <span className="car-preset-check" aria-hidden="true">
+                                                <Check size={14} strokeWidth={3} />
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </section>
+                    <section className="tv-effects-section car-theme-section" aria-labelledby="car-theme-spectrum-title">
+                        <div className="car-theme-section-header">
+                            <div className="car-theme-section-copy">
+                                <h3 id="car-theme-spectrum-title">{t('tv.carThemes.spectrum')}</h3>
+                                <p>{t('tv.carThemes.spectrumDesc')}</p>
+                            </div>
+                            <span className="car-theme-section-current">{selectedSpectrumLabel}</span>
+                        </div>
+                        <div className="tv-effects-grid car-spectrum-grid" data-tv-focus-group="car-spectrum"
+                            role="group" aria-labelledby="car-theme-spectrum-title">
+                            {(['preset', ...CAR_SPECTRUM_STYLES] as const).map(style => {
+                                const active = selectedSpectrum === style;
+                                const label = style === 'preset'
+                                    ? t('tv.carThemes.preset')
+                                    : t(`tv.carThemes.spectrumStyle.${style}`);
+                                return (
+                                    <button key={style} type="button"
+                                        className={active ? 'tv-effects-option car-spectrum-card is-selected' : 'tv-effects-option car-spectrum-card'}
+                                        data-tv-focusable="true" data-tv-focus-key={`car-spectrum-${style}`}
+                                        aria-label={label} title={label} aria-pressed={active}
+                                        onClick={() => setLook({ ...look, spectrum: style === 'preset' ? undefined : style })}>
+                                        <CarSpectrumPreview spectrumStyle={style} />
+                                        {active && <span className="car-preset-check" aria-hidden="true"><Check size={13} strokeWidth={3} /></span>}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </section>
                 </div>
             </div>
         </section>
