@@ -22,6 +22,7 @@ import { hasRenderableLyrics } from '../../../utils/lyrics/validity';
 import { getPlaybackSongKey } from '../../../utils/appPlaybackGuards';
 import { decibelsToLinearPeak, toFiniteNumber } from '../../../utils/replayGain';
 import { createProviderSongMetadata } from '../../../utils/songMetadata';
+import { IS_ANDROID_WEBVIEW } from '../../../utils/platform';
 import {
     buildKugouLyricSearchQuery,
     normalizeSongTitleForLyricSearch,
@@ -54,6 +55,29 @@ const valueOf = (raw: any, ...keys: string[]) => {
 
 const KUGOU_CANONICAL_COVER_SIZE = 1024;
 
+/**
+ * 酷狗音频 CDN（`fs.*.kugou.com`）的 HTTPS 证书链在部分安卓 WebView/OkHttp 上验证不过
+ * （`SSLPeerUnverifiedException`），导致解析成功但播放必失败。
+ * 安卓本地代理会自带 UA/Referer、补 ACAO 并支持 Range，不需要规避混合内容，
+ * 对酷狗文件主机降回 http 原地址后再交由原生代理转发。
+ */
+export const normalizeKugouAndroidPlaybackUrl = (
+    url: string,
+    isAndroidWebView: boolean = IS_ANDROID_WEBVIEW,
+): string => {
+    if (!isAndroidWebView) return url;
+    try {
+        const parsed = new URL(url);
+        return parsed.protocol === 'https:'
+            && parsed.hostname.startsWith('fs.')
+            && parsed.hostname.endsWith('.kugou.com')
+            ? url.replace(/^https:/i, 'http:')
+            : url;
+    } catch {
+        return url;
+    }
+};
+
 // Selects one playable URL without coercing KuGou's candidate URL arrays into a comma-joined path.
 const audioUrlOf = (raw: unknown): string | undefined => {
     const values = Array.isArray(raw) ? raw : [raw];
@@ -61,7 +85,7 @@ const audioUrlOf = (raw: unknown): string | undefined => {
         typeof value === 'string' ? value.split(/,\s*(?=https?:\/\/)/i) : []
     ));
 
-    return candidates.find(candidate => {
+    const selected = candidates.find(candidate => {
         try {
             const protocol = new URL(candidate.trim()).protocol;
             return protocol === 'http:' || protocol === 'https:';
@@ -69,6 +93,7 @@ const audioUrlOf = (raw: unknown): string | undefined => {
             return false;
         }
     })?.trim();
+    return selected ? normalizeKugouAndroidPlaybackUrl(selected) : undefined;
 };
 
 const dataOf = (raw: any): any => raw?.data ?? raw?.body?.data ?? raw?.body ?? raw;

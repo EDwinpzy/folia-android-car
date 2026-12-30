@@ -88,13 +88,14 @@ final class LocalAudioServer {
      * （表现是 MEDIA_ELEMENT_ERROR: Format error）。
      */
     private static final String[] REMOTE_AUDIO_HOST_SUFFIXES = withSuffixes(
-        new String[] { "kuwo.cn", "music.126.net", "kugou.com" },
+        new String[] { "kuwo.cn", "music.126.net", "kugou.com", "qqmusic.qq.com", "aqqmusic.tc.qq.com" },
         BYTEDANCE_AUDIO_HOST_SUFFIXES
     );
     private static final String REMOTE_AUDIO_USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36";
     private static final String REMOTE_AUDIO_REFERER = "https://www.kuwo.cn/";
     private static final String NETEASE_REMOTE_AUDIO_REFERER = "https://music.163.com/";
+    private static final String QQ_REMOTE_AUDIO_REFERER = "https://y.qq.com/";
     /** 汽水（抖音）的 CDN 只认自家站点来的请求，桌面站点的 Referer 会被拒或被回错误页。 */
     private static final String BYTEDANCE_REMOTE_AUDIO_REFERER = "https://music.douyin.com/";
     private final Context context;
@@ -207,6 +208,9 @@ final class LocalAudioServer {
         if (matchesHost(normalized, "music.126.net")) return NETEASE_REMOTE_AUDIO_REFERER;
         // 酷狗 CDN 对没有 Referer 的请求有时回错误页；带上官网 Referer 与普通移动 UA 即可。
         if (matchesHost(normalized, "kugou.com")) return "https://www.kugou.com/";
+        if (matchesHost(normalized, "qqmusic.qq.com") || matchesHost(normalized, "aqqmusic.tc.qq.com")) {
+            return QQ_REMOTE_AUDIO_REFERER;
+        }
         if (isByteDanceHost(normalized)) return BYTEDANCE_REMOTE_AUDIO_REFERER;
         return REMOTE_AUDIO_REFERER;
     }
@@ -225,7 +229,7 @@ final class LocalAudioServer {
         return host.equals(suffix) || host.endsWith("." + suffix);
     }
 
-    private static boolean isRemoteAudioHostAllowed(String host) {
+    static boolean isRemoteAudioHostAllowed(String host) {
         if (host.isEmpty()) return false;
         for (String suffix : REMOTE_AUDIO_HOST_SUFFIXES) {
             if (matchesHost(host, suffix)) return true;

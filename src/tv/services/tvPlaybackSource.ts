@@ -24,6 +24,7 @@ export { resolveTvCoverUrl, TV_COVER_SIZE } from './tvCoverUrl';
 
 export type TvResolvedAudioSource = {
     audioSrc: string;
+    blobUrl: string | null;
     song: SongResult;
     localSong: LocalSong | null;
 };
@@ -61,7 +62,12 @@ export const loadTvSongAudio = async (
         if (!localSong) throw new TvPlaybackSourceError('local-record-missing');
         const audioSrc = await getAudioFromLocalSong(localSong);
         if (!audioSrc) throw new TvPlaybackSourceError('local-file-unavailable');
-        return { audioSrc, song, localSong };
+        return {
+            audioSrc,
+            blobUrl: audioSrc.startsWith('blob:') ? audioSrc : null,
+            song,
+            localSong,
+        };
     }
 
     const result = await loadOnlineSongAudioSource(song, audioQuality, null, {
@@ -74,6 +80,7 @@ export const loadTvSongAudio = async (
 
     return {
         audioSrc: result.audioSrc,
+        blobUrl: result.blobUrl ?? null,
         song: applyOnlineAudioSourceMetadata(song, result.replayGain),
         localSong: null,
     };

@@ -264,7 +264,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                 setRecovering(false);
                 tvSongRef.current = resolved.song;
                 setTvSong(resolved.song);
-                retireBlobUrl(resolved.audioSrc);
+                retireBlobUrl(resolved.blobUrl);
                 if (isCar && audioRef.current) {
                     const audio = audioRef.current;
                     const detach = trackCarPosition(audio, getPlaybackSongKey(song), boundedIndex, () => pendingPosition.current);
