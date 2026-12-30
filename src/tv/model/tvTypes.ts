@@ -1,5 +1,7 @@
 // src/tv/model/tvTypes.ts
 
+import type { OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
+import type { ObservedMedia } from '../../services/mediaShim';
 import type { MotionValue } from 'framer-motion';
 import type { RefObject } from 'react';
 import type {
@@ -9,7 +11,6 @@ import type {
     VisualizerMode,
 } from '../../types';
 import type { PersonalFmLaunch } from '../../types/personalFm';
-import type { OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 
 export type TvPage = 'home' | 'player';
 
@@ -33,8 +34,12 @@ export type TvPlayerModel = {
     queue: SongResult[];
     lyrics: LyricData | null;
     status: TvPlaybackStatus;
-    error: string | null;
+    nativeMedia?: ObservedMedia | null;
+    nativePlayPending?: boolean;
+    recovering?: boolean;
+    skipSeconds?: number;
     sourceFailure?: OnlineFailure;
+    error: string | null;
     currentTime: MotionValue<number>;
     positionRevision: number;
     duration: number;
@@ -42,6 +47,7 @@ export type TvPlayerModel = {
     backgroundMode: VisualizerBackgroundMode;
     playMode: TvPlayMode;
     isLyricsLoading: boolean;
+    readPlaybackRevision: () => number;
     playQueue: (songs: SongResult[], startIndex?: number) => void;
     playPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch, startIndex?: number) => void;
     playQueueItem: (index: number) => void;

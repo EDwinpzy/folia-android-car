@@ -17,6 +17,9 @@
     <string name="shortcut_voice">Voice play</string>
     <string name="shortcut_resume">Resume</string>
     <string name="shortcut_liked">Liked songs</string>
+    <string name="car_catalog_recent">Recently played</string>
+    <string name="car_catalog_local">Local music</string>
+    <string name="car_catalog_open">Open Folia to play your selection</string>
     <string name="shortcut_fm">Personal FM</string>
     <string name="voice_music_prompt">Say a song, artist or playback command</string>
     <string name="voice_music_unavailable">Voice recognition is unavailable on this device</string>

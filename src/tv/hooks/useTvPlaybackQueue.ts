@@ -1,5 +1,8 @@
 // src/tv/hooks/useTvPlaybackQueue.ts
 
+import { carFailureNext } from '../../car/carFailureSkip';
+import { watchCarNetwork } from '../../car/carNetworkRecovery';
+import { matchCarQueue, readCarPosition, saveCarPosition, trackCarPosition } from '../../car/carPlaybackPosition';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getFromCache, getLocalSong, saveToCache } from '../../services/db';
 import { retireBlobUrl } from '../../services/playbackBlobUrls';
@@ -12,7 +15,7 @@ import type { LyricData, SongResult } from '../../types';
 import type { VisualizerBackgroundMode, VisualizerMode } from '../../types';
 import type { PersonalFmLaunch } from '../../types/personalFm';
 import type { TvAudioTransport } from './useTvAudioTransport';
-import { getOnlineProviderIdForSong, isLocalPlaybackSong } from '../../utils/appPlaybackGuards';
+import { getOnlineProviderIdForSong, getPlaybackSongKey, isLocalPlaybackSong } from '../../utils/appPlaybackGuards';
 import { mediaFailureOf, onlineFailureOf, type OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 import {
     DEFAULT_VISUALIZER_BACKGROUND_MODE,
@@ -66,11 +69,14 @@ export type TvPlaybackQueueModel = {
     queue: SongResult[];
     lyrics: LyricData | null;
     status: TvPlaybackStatus;
+    recovering: boolean;
+    skipSeconds: number;
     error: string | null;
     sourceFailure?: OnlineFailure;
     handleMediaError: (media: { code?: number; message?: string } | null) => void;
     duration: number;
     isLyricsLoading: boolean;
+    readPlaybackRevision: () => number;
     visualizerMode: VisualizerMode;
     backgroundMode: VisualizerBackgroundMode;
     playMode: TvPlayMode;
@@ -95,7 +101,7 @@ export type TvPlaybackQueueModel = {
  * TV's single-deck queue. Source resolution and lyric matching are shared with the phone app, but
  * TV keeps its own current/queue state instead of mounting App's large controller graph.
  */
-export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueueModel => {
+export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): TvPlaybackQueueModel => {
     const audioQuality = useAudioSettingsStore(state => state.audioQuality);
     const activeProviderId = useOnlineProviderAccountStore(state => state.activeProviderId);
     const userId = useOnlineProviderAccountStore(state => {
@@ -106,8 +112,8 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
     const [currentIndex, setCurrentIndex] = useState(-1);
     const [tvSong, setTvSong] = useState<SongResult | null>(null);
     const [lyrics, setLyrics] = useState<LyricData | null>(null);
+    const [sourceFailure, setSourceFailure] = useState<OnlineFailure>();
     const [error, setError] = useState<string | null>(null);
-    const [sourceFailure, setSourceFailure] = useState<OnlineFailure | undefined>();
     const [isLyricsLoading, setIsLyricsLoading] = useState(false);
     const [visualizerMode, setVisualizerModeState] = useState<VisualizerMode>(readVisualizerMode);
     const [backgroundMode, setBackgroundModeState] = useState<VisualizerBackgroundMode>(
@@ -126,7 +132,33 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
     const [fmRefillRevision, setFmRefillRevision] = useState(0);
     const fmWaitingIndexRef = useRef<number | null>(null);
     const requestIdRef = useRef(0);
+    const playbackRevisionRef = useRef(0);
+    const readPlaybackRevision = useCallback(() => playbackRevisionRef.current, []);
     const restoredRef = useRef(false);
+    const network = useRef<ReturnType<typeof watchCarNetwork>>(null);
+    const [skipSeconds, setSkipSeconds] = useState(0);
+    const advanceFailed = useRef<(() => void) | null>(null);
+    const skipTimer = useRef<number | undefined>(undefined);
+    const cancelSkip = useCallback(() => {
+        window.clearInterval(skipTimer.current);
+        skipTimer.current = undefined;
+        advanceFailed.current = null;
+        setSkipSeconds(0);
+    }, []);
+    const autoSkip = useAudioSettingsStore(state => isCar && state.autoSkipUnplayable);
+    useEffect(() => {
+        if (!autoSkip || playMode === 'single') cancelSkip();
+    }, [autoSkip, cancelSkip, playMode]);
+    const [recovering, setRecovering] = useState(false);
+    const wantsPlayback = useRef(false);
+    const pendingPosition = useRef(0);
+    const stopTracking = useRef<(() => void) | null>(null);
+    const { audioRef, currentTime } = transport;
+    useEffect(() => () => {
+        window.clearInterval(skipTimer.current);
+        stopTracking.current?.();
+        network.current?.dispose();
+    }, []);
     const mountedRef = useRef(true);
     const {
         reset,
@@ -154,16 +186,21 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         fmWaitingIndexRef.current = null;
     }, []);
 
-    const startPlayback = useCallback((
+    const startPlayback = useCallback(function start(
         songs: SongResult[],
         startIndex: number,
-    ) => {
+        startSeconds = 0,
+        attempt = 0,
+        failed: readonly number[] = [],
+    ): void {
         if (songs.length === 0) return;
         const boundedIndex = Math.max(0, Math.min(songs.length - 1, startIndex));
         const song = songs[boundedIndex];
         if (!song) return;
 
         fmWaitingIndexRef.current = null;
+        cancelSkip();
+        playbackRevisionRef.current += 1;
         const requestId = ++requestIdRef.current;
         const isCurrent = () => requestIdRef.current === requestId;
         commitQueue(songs, boundedIndex);
@@ -173,20 +210,96 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         setError(null);
         setSourceFailure(undefined);
         setIsLyricsLoading(false);
+        stopTracking.current?.();
+        stopTracking.current = null;
+        network.current?.dispose();
+        network.current = null;
+        setRecovering(attempt > 0);
+        wantsPlayback.current = true;
+        pendingPosition.current = startSeconds;
+        if (isCar) saveCarPosition(getPlaybackSongKey(song), boundedIndex, startSeconds);
         reset();
+        if (startSeconds > 0) currentTime.set(startSeconds);
+        if (isCar && audioRef.current) {
+            network.current = watchCarNetwork(audioRef.current, song, attempt, nextAttempt => {
+                if (!isCurrent() || !wantsPlayback.current || fmWaitingIndexRef.current !== null) return;
+                const audio = audioRef.current;
+                const position = audio?.readyState ? audio.currentTime : currentTime.get();
+                start(queueRef.current, indexRef.current, position, nextAttempt, failed);
+            }, setRecovering);
+        }
         void Promise.all([
             saveToCache('last_song', song),
             saveToCache('last_queue', songs),
         ]).catch(() => undefined);
 
+        // Keep skip decisions bound to this request, including late decoder failures.
+        const scheduleSkip = (failure: OnlineFailure) => {
+            if (!isCar || !isCurrent() || !wantsPlayback.current || skipTimer.current !== undefined
+                || !useAudioSettingsStore.getState().autoSkipUnplayable) return;
+            const visited = [...failed, boundedIndex];
+            const chooseTarget = () => carFailureNext(failure, playModeRef.current, personalFmRef.current !== null,
+                queueRef.current.length, visited);
+            if (chooseTarget() === null) return;
+            let seconds = 3;
+            setSkipSeconds(seconds);
+            advanceFailed.current = () => {
+                if (!isCurrent() || !wantsPlayback.current || !useAudioSettingsStore.getState().autoSkipUnplayable) {
+                    cancelSkip();
+                    return;
+                }
+                const target = chooseTarget();
+                if (target === null) cancelSkip();
+                else start(queueRef.current, target, 0, 0, visited);
+            };
+            skipTimer.current = window.setInterval(() => {
+                seconds -= 1;
+                if (seconds > 0) setSkipSeconds(seconds);
+                else advanceFailed.current?.();
+            }, 1000);
+        };
+
         void (async () => {
             try {
-                const resolved = await loadTvSongAudio(song, audioQuality, isCurrent);
+                const resolved = await loadTvSongAudio(song, audioQuality, isCurrent, isCar ? attempt : undefined);
                 if (!isCurrent()) return;
+                setRecovering(false);
                 tvSongRef.current = resolved.song;
                 setTvSong(resolved.song);
                 retireBlobUrl(resolved.audioSrc);
-                loadSource(resolved.audioSrc, true);
+                if (isCar && audioRef.current) {
+                    const audio = audioRef.current;
+                    const detach = trackCarPosition(audio, getPlaybackSongKey(song), boundedIndex, () => pendingPosition.current);
+                    const onDecodeError = () => {
+                        if (!isCurrent() || !audio.error || audio.error.code === 1) return;
+                        const problem = mediaFailureOf(audio.error, getOnlineProviderIdForSong(song) ?? undefined);
+                        setSourceFailure(problem);
+                        if (audio.error.code === 3 || (audio.error.code === 4
+                            && (isLocalPlaybackSong(song) || network.current?.exhausted()))) {
+                            scheduleSkip(problem);
+                        }
+                    };
+                    audio.addEventListener('error', onDecodeError);
+                    stopTracking.current = () => {
+                        detach();
+                        audio.removeEventListener('error', onDecodeError);
+                    };
+                }
+                let savedPosition = startSeconds;
+                const carNative = isCar && isLocalPlaybackSong(song) ? {
+                    songKey: getPlaybackSongKey(song),
+                    onPosition: (seconds: number) => {
+                        pendingPosition.current = seconds;
+                        if (seconds !== 0 && Math.abs(seconds - savedPosition) < 1) return;
+                        if (seconds === savedPosition) return;
+                        savedPosition = seconds;
+                        saveCarPosition(getPlaybackSongKey(song), boundedIndex, seconds);
+                    },
+                } : undefined;
+                const autoPlay = !isCar || wantsPlayback.current;
+                const position = isCar ? currentTime.get() : 0;
+                if (carNative) loadSource(resolved.audioSrc, autoPlay, position, carNative);
+                else loadSource(resolved.audioSrc, autoPlay, position);
 
                 await loadTvSongLyrics({
                     song: resolved.song,
@@ -207,6 +320,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                     : loadError instanceof Error
                         ? loadError.message
                         : 'unknown';
+                setRecovering(false);
                 setSourceFailure(loadError instanceof TvPlaybackSourceError
                     ? loadError.failure
                     : isLocalPlaybackSong(song)
@@ -218,9 +332,16 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                 setError(reason);
                 setIsLyricsLoading(false);
                 fail();
+                if (reason === 'unreachable') network.current?.sourceFailed();
+                if (loadError instanceof TvPlaybackSourceError) {
+                    if (loadError.failure) scheduleSkip(loadError.failure);
+                    else if (reason === 'local-file-unavailable' || reason === 'local-record-missing') {
+                        scheduleSkip({ case: 'audio-unplayable', operation: 'media', facts: {} });
+                    }
+                }
             }
         })();
-    }, [audioQuality, commitQueue, fail, loadSource, reset, userId]);
+    }, [audioQuality, audioRef, cancelSkip, currentTime, isCar, commitQueue, fail, loadSource, reset, userId]);
 
     const playQueue = useCallback((songs: SongResult[], startIndex = 0) => {
         if (songs.length === 0) return;
@@ -247,7 +368,18 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
     const extendPersonalFm = useCallback(async (advanceAtTail: boolean) => {
         const launch = personalFmRef.current;
         if (!launch) return;
-        if (advanceAtTail) fmWaitingIndexRef.current = indexRef.current;
+        if (advanceAtTail) {
+            cancelSkip();
+            if (network.current) {
+                requestIdRef.current += 1;
+                network.current.dispose();
+                network.current = null;
+                wantsPlayback.current = false;
+                setRecovering(false);
+                setIsLyricsLoading(false);
+            }
+            fmWaitingIndexRef.current = indexRef.current;
+        }
         if (fmFetchingRef.current) return;
 
         fmFetchingRef.current = true;
@@ -291,12 +423,17 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                 }
             }
         }
-    }, [activeProviderId, commitQueue, startPlayback, userId]);
+    }, [activeProviderId, cancelSkip, commitQueue, startPlayback, userId]);
 
     const pause = useCallback(() => {
+        playbackRevisionRef.current += 1;
+        cancelSkip();
         fmWaitingIndexRef.current = null;
+        wantsPlayback.current = false;
+        network.current?.pause();
+        setRecovering(false);
         pauseTransport();
-    }, [pauseTransport]);
+    }, [cancelSkip, pauseTransport]);
 
     const handleMediaError = useCallback((media: { code?: number; message?: string } | null) => {
         setSourceFailure(mediaFailureOf(media, getOnlineProviderIdForSong(tvSongRef.current) ?? undefined));
@@ -304,26 +441,30 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
     }, []);
 
     const resumeCurrent = useCallback(() => {
+        playbackRevisionRef.current += 1;
+        // Explicit system Play advances the pending skip without restarting the failed track.
+        if (advanceFailed.current) {
+            advanceFailed.current();
+            return;
+        }
         if (!tvSongRef.current) return;
         fmWaitingIndexRef.current = null;
-        if (hasSource && transport.status !== 'error' && queueRef.current.length > 0) {
+        wantsPlayback.current = true;
+        network.current?.resume();
+        if (hasSource && transport.status !== 'error' && queueRef.current.length > 0 && !(isCar && audioRef.current?.error)) {
             void resume();
             return;
         }
-        startPlayback(queueRef.current, indexRef.current);
-    }, [hasSource, resume, startPlayback, transport.status]);
+        startPlayback(queueRef.current, indexRef.current, isCar ? currentTime.get() : 0);
+    }, [audioRef, currentTime, hasSource, isCar, resume, startPlayback, transport.status]);
 
     const togglePlayback = useCallback(() => {
-        if (transport.status === 'playing') {
+        if (transport.status === 'playing' || transport.nativePlayPending || recovering || skipSeconds > 0) {
             pause();
             return;
         }
-        if (transport.status === 'paused' && hasSource && !sourceFailure) {
-            void resume();
-            return;
-        }
         resumeCurrent();
-    }, [hasSource, pause, resume, resumeCurrent, sourceFailure, transport.status]);
+    }, [pause, recovering, resumeCurrent, skipSeconds, transport.nativePlayPending, transport.status]);
 
     const next = useCallback(() => {
         const songs = queueRef.current;
@@ -354,11 +495,27 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         next();
     }, [hasSource, next, resume, seekTransportTo, startPlayback]);
 
+    const seekTo = useCallback((seconds: number) => {
+        fmWaitingIndexRef.current = null;
+        seekTransportTo(seconds);
+        const song = indexRef.current >= 0 ? queueRef.current[indexRef.current] : undefined;
+        if (isCar && song && Number.isFinite(seconds)) {
+            pendingPosition.current = currentTime.get();
+            saveCarPosition(getPlaybackSongKey(song), indexRef.current, pendingPosition.current);
+        }
+    }, [currentTime, isCar, seekTransportTo]);
+
+    const seekBy = useCallback((deltaSeconds: number) => {
+        fmWaitingIndexRef.current = null;
+        if (isCar && !audioRef.current?.readyState) seekTo(currentTime.get() + deltaSeconds);
+        else seekTransport(deltaSeconds);
+    }, [audioRef, currentTime, isCar, seekTo, seekTransport]);
+
     const previous = useCallback(() => {
         const position = transport.currentTime.get();
         if (position > 3) {
             fmWaitingIndexRef.current = null;
-            seekTransport(-position);
+            seekBy(-position);
             return;
         }
         const songs = queueRef.current;
@@ -372,7 +529,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
             personalFmRef.current !== null,
         );
         if (step.type === 'play') startPlayback(songs, step.index);
-    }, [seekTransport, startPlayback, transport.currentTime]);
+    }, [seekBy, startPlayback, transport.currentTime]);
 
     const skipPrevious = useCallback(() => {
         const songs = queueRef.current;
@@ -397,16 +554,6 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
             localStorage.setItem(TV_PLAY_MODE_STORAGE_KEY, nextMode);
         }
     }, []);
-
-    const seekBy = useCallback((deltaSeconds: number) => {
-        fmWaitingIndexRef.current = null;
-        seekTransport(deltaSeconds);
-    }, [seekTransport]);
-
-    const seekTo = useCallback((seconds: number) => {
-        fmWaitingIndexRef.current = null;
-        seekTransportTo(seconds);
-    }, [seekTransportTo]);
 
     const setVisualizerMode = useCallback((mode: VisualizerMode) => {
         if (!isBuiltinVisualizerMode(mode)) return;
@@ -437,8 +584,12 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                 || tvSongRef.current
                 || queueRef.current.length > 0
             ) return;
-            const restoredQueue = Array.isArray(lastQueue) && lastQueue.length > 0 ? lastQueue : [lastSong];
-            const restoredIndex = Math.max(0, restoredQueue.findIndex(song => (
+            const cachedQueue = Array.isArray(lastQueue) && lastQueue.length > 0 ? lastQueue : [lastSong];
+            const carMatch = isCar ? matchCarQueue(lastSong, cachedQueue) : null;
+            const restoredQueue = carMatch?.queue ?? cachedQueue;
+            const bookmark = isCar ? readCarPosition(lastSong, restoredQueue) : null;
+            if (bookmark) currentTime.set(bookmark.seconds);
+            const restoredIndex = bookmark?.index ?? carMatch?.index ?? Math.max(0, restoredQueue.findIndex(song => (
                 isLocalPlaybackSong(song) && isLocalPlaybackSong(lastSong)
                     ? song.localRef?.songId === lastSong.localRef?.songId
                     : song.id === lastSong.id
@@ -470,7 +621,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
                 });
             })().catch(() => undefined);
         }).catch(() => undefined);
-    }, [commitQueue, userId]);
+    }, [commitQueue, currentTime, isCar, userId]);
 
     useEffect(() => {
         mountedRef.current = true;
@@ -505,11 +656,14 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport): TvPlaybackQueue
         queue,
         lyrics,
         status: transport.status,
+        recovering,
+        skipSeconds,
         error,
         sourceFailure,
         handleMediaError,
         duration: transport.duration,
         isLyricsLoading,
+        readPlaybackRevision,
         visualizerMode,
         backgroundMode,
         playMode,

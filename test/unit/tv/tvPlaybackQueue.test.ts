@@ -52,6 +52,8 @@ import {
     type TvPlaybackQueueModel,
 } from '@/tv/hooks/useTvPlaybackQueue';
 import type { TvAudioTransport } from '@/tv/hooks/useTvAudioTransport';
+import { TvPlaybackSourceError } from '@/tv/services/tvPlaybackSource';
+import { useAudioSettingsStore } from '@/stores/useAudioSettingsStore';
 import { useOnlineProviderAccountStore } from '@/stores/useOnlineProviderAccountStore';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -87,14 +89,14 @@ let container: HTMLDivElement;
 let root: Root;
 let queue: TvPlaybackQueueModel;
 
-const Harness = ({ transport }: { transport: TvAudioTransport }) => {
-    queue = useTvPlaybackQueue(transport);
+const Harness = ({ transport, car }: { transport: TvAudioTransport; car: boolean }) => {
+    queue = useTvPlaybackQueue(transport, car);
     return null;
 };
 
-const renderQueue = async (transport: TvAudioTransport) => {
+const renderQueue = async (transport: TvAudioTransport, car = false) => {
     await act(async () => {
-        root.render(createElement(Harness, { transport }));
+        root.render(createElement(Harness, { transport, car }));
         await Promise.resolve();
     });
 };
@@ -130,6 +132,29 @@ const batchOf = (start: number) => Array.from({ length: 5 }, (_, i) => onlineSon
 const queueIds = () => queue.queue.map(song => song.id);
 
 describe('TV Personal FM queue', () => {
+    it('discards the car audio request when next is waiting for a new FM batch', async () => {
+        const transport = createTransport();
+        const load = vi.fn();
+        transport.loadSource = load;
+        transport.audioRef.current = document.createElement('audio');
+        let resolveOld = () => {};
+        mocks.loadTvSongAudio.mockReturnValueOnce(new Promise(resolve => {
+            resolveOld = () => resolve({ song: seed[4], audioSrc: 'blob:old' });
+        }));
+        mocks.getPersonalFm.mockReturnValueOnce(new Promise(() => {}));
+        await renderQueue(transport, true);
+        await act(async () => {
+            queue.playPersonalFm(seed, launch, 4);
+            await settleQueue();
+        });
+        await act(async () => {
+            queue.next();
+            resolveOld();
+            await settleQueue();
+        });
+        expect(load).not.toHaveBeenCalled();
+    });
+
     it('adds 20 unique songs at two remaining and keeps the current track playing', async () => {
         const transport = createTransport();
         await renderQueue(transport);
@@ -379,4 +404,33 @@ describe('TV Personal FM queue', () => {
         expect(queue.error).toBe('local-file-unavailable');
         expect(queue.sourceFailure).toBeUndefined();
     });
+});
+
+it('system play advances a pending car skip and keeps its failure budget', async () => {
+    const transport = createTransport();
+    transport.audioRef.current = document.createElement('audio');
+    const enabled = useAudioSettingsStore.getState().autoSkipUnplayable;
+    useAudioSettingsStore.setState({ autoSkipUnplayable: true });
+    try {
+        mocks.loadTvSongAudio.mockRejectedValue(Object.assign(new TvPlaybackSourceError('taken-down'), {
+            reason: 'taken-down', failure: { case: 'taken-down', operation: 'audio', facts: {} },
+        }));
+        await renderQueue(transport, true);
+        await act(async () => {
+            queue.playQueue(seed, 0);
+            await settleQueue();
+        });
+        for (const index of [1, 2]) {
+            expect(queue.skipSeconds).toBe(3);
+            await act(async () => {
+                queue.resumeCurrent();
+                await settleQueue();
+            });
+            expect(queue.currentIndex).toBe(index);
+        }
+        expect(queue.skipSeconds).toBe(0);
+        expect(mocks.loadTvSongAudio).toHaveBeenCalledTimes(3);
+    } finally {
+        act(() => useAudioSettingsStore.setState({ autoSkipUnplayable: enabled }));
+    }
 });

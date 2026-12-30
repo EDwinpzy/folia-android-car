@@ -97,7 +97,8 @@ const keyOf = (raw, file, resolve) => {
 const RENDERER_CALLS = [
     // 键在第一个参数。`storage()?.getItem`、`storage.getItem` 是各文件对 localStorage 的本地包装。
     /\b(?:localStorage|sessionStorage|storage(?:\(\))?)\??\.(?:getItem|setItem|removeItem)\(\s*([^,)]+)/g,
-    /\b(?:getStoredBoolean|setStoredBoolean|getStoredString|setStoredString|removeStoredKey|useOneTimeHint)\(\s*([^,)]+)/g,
+    /\b(?:getStoredBoolean|setStoredBoolean|getStoredString|setStoredString|setStoredJson|removeStoredKey|useOneTimeHint)\(\s*([^,)]+)/g,
+    /\bgetStoredJson(?:<[^;\n]+?>)?\(\s*([^,)]+)/g,
 ];
 /** providerStorage：键是“平台:键”。 */
 const PROVIDER_CALL = /\b(?:readProviderSessionValue|writeProviderSessionValue|removeProviderSessionValue)\(\s*([^,)]+),\s*([^,)]+)/g;

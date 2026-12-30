@@ -49,7 +49,9 @@ public final class FoliaPlaybackTileService extends TileService {
     public void onClick() {
         super.onClick();
         if (FoliaPlaybackService.hasCurrentTrack()) {
-            FoliaNativePlugin.dispatchWidgetMediaAction(this, isPlaying() ? "pause" : "play");
+            if (!FoliaPlaybackService.dispatchCarAudioAction("toggle")) {
+                FoliaNativePlugin.dispatchWidgetMediaAction(this, isPlaying() ? "pause" : "play");
+            }
         } else if (isLocked()) {
             unlockAndRun(this::launchPlayback);
         } else {

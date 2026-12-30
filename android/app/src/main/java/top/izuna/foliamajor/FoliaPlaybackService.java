@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.content.Intent;
@@ -23,11 +24,14 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.service.media.MediaBrowserService;
 
+import androidx.media3.common.Player;
+
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -45,13 +49,29 @@ import top.izuna.foliamajor.coloros.ColorOsLyricBridge;
 public class FoliaPlaybackService extends MediaBrowserService {
     private static final String CHANNEL_ID = "folia_playback";
     private static final int NOTIFICATION_ID = 31009;
+    private static final int CATALOG_OPEN_NOTIFICATION_ID = 31010;
     private static final String BROWSER_ROOT_ID = "__ROOT__";
     private static final String BROWSER_CURRENT_ID = "current";
     private static final String BROWSER_QUEUE_ID = "queue";
     private static final String BROWSER_QUEUE_ITEM_PREFIX = "queue:";
     private static final int MAX_BROWSER_QUEUE_ITEMS = 300;
     public static final String ACTION_REFRESH_METADATA = "top.izuna.foliamajor.action.REFRESH_METADATA";
+    // Accessed only on the Android main thread by the car playback bridge and media callbacks.
+    private static FoliaPlaybackService foregroundInstance;
+    private static final String INTERNAL_UPDATE_TOKEN = UUID.randomUUID().toString();
+    private static final String INTERNAL_UPDATE_EXTRA = "internalPlaybackUpdate";
+
+    static Intent internalPlaybackUpdate(Intent intent) {
+        return intent.putExtra(INTERNAL_UPDATE_EXTRA, INTERNAL_UPDATE_TOKEN);
+    }
     private MediaSession mediaSession;
+    private CarMediaCatalog carMediaCatalog;
+    private final Runnable catalogChanged = () -> {
+        notifyChildrenChanged(BROWSER_ROOT_ID);
+        carMediaCatalog.notifyFolders(this);
+    };
+    private CarAudioEngine carAudio;
+    private String carAudioRequest = "";
     private final ExecutorService artworkExecutor = Executors.newSingleThreadExecutor();
     private final OkHttpClient artworkClient = new OkHttpClient();
     private final Map<String, Bitmap> artworkCache = new ConcurrentHashMap<>();
@@ -135,6 +155,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
     @Override
     public void onCreate() {
         super.onCreate();
+        carMediaCatalog = CarMediaCatalog.get(this);
+        carMediaCatalog.observe(catalogChanged);
         running = true;
         createNotificationChannel();
         mediaSession = new MediaSession(this, "FoliaPlayback");
@@ -167,6 +189,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
                 | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
         );
         mediaSession.setSessionActivity(buildSessionActivityIntent());
+        mediaSession.setPlaybackState(new PlaybackState.Builder()
+            .setActions(PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PLAY_FROM_SEARCH)
+            .setState(PlaybackState.STATE_NONE, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f)
+            .build());
         setSessionToken(mediaSession.getSessionToken());
         mediaSession.setActive(true);
         PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
@@ -197,6 +223,11 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (ownsCarAudio() && (intent == null
+            || !INTERNAL_UPDATE_TOKEN.equals(intent.getStringExtra(INTERNAL_UPDATE_EXTRA)))
+            && (intent == null || !ACTION_REFRESH_METADATA.equals(intent.getAction()))) {
+            return START_STICKY;
+        }
         if (intent == null || "clear".equals(intent.getAction())) {
             recordServiceLifecycle("service-stop-command", "Stop command received");
             stopSelf();
@@ -227,6 +258,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
         if (cachedCoverUrl == null) cachedCoverUrl = "";
         if (cachedSongKey == null) cachedSongKey = "";
         hasCurrentTrack = !cachedSongKey.isEmpty();
+        if (carAudio != null) {
+            if (ownsCarAudio()) readCarAudioState();
+            else releaseCarAudio();
+        }
         lastPlaying = cachedPlaying;
         recordServiceStartIfNoteworthy();
         currentArtworkUrl = cachedCoverUrl.trim();
@@ -256,8 +291,9 @@ public class FoliaPlaybackService extends MediaBrowserService {
         applyCachedMetadata(false);
         FoliaNativePlugin.notePlaybackArtworkApplied(retainedArtwork != null);
 
-        Notification notification = buildNotification(cachedTitle, cachedArtist, cachedPlaying, retainedArtwork);
+        Notification notification = buildNotification(cachedTitle, cachedArtist, wantsPlayback(), retainedArtwork);
         startForeground(NOTIFICATION_ID, notification);
+        foregroundInstance = this;
         updatePlaybackLocks(cachedPlaying);
         String requestedCover = currentArtworkUrl;
         loadArtwork(requestedCover, bitmap -> {
@@ -267,7 +303,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
             FoliaNativePlugin.notePlaybackArtworkApplied(bitmap != null);
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null) {
-                manager.notify(NOTIFICATION_ID, buildNotification(cachedTitle, cachedArtist, cachedPlaying, bitmap));
+                manager.notify(NOTIFICATION_ID, buildNotification(cachedTitle, cachedArtist, wantsPlayback(), bitmap));
             }
         });
         return START_STICKY;
@@ -284,8 +320,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
             "FoliaPlaybackService.onTaskRemoved"
         );
         super.onTaskRemoved(rootIntent);
-        // The audio owner is the Activity's WebView. Once its task is gone there is nothing left
-        // to decode, so leaving the foreground service alive would only leave a ghost notification.
+        // Task removal still closes the playback session. Backgrounding the Activity keeps
+        // the service alive and lets the native engine continue independently.
         stopSelf();
     }
 
@@ -336,7 +372,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
         if (notify) {
             NotificationManager manager = getSystemService(NotificationManager.class);
             if (manager != null && running) {
-                manager.notify(NOTIFICATION_ID, buildNotification(cachedTitle, cachedArtist, cachedPlaying, retained));
+                manager.notify(NOTIFICATION_ID, buildNotification(cachedTitle, cachedArtist, wantsPlayback(), retained));
             }
         }
     }
@@ -356,7 +392,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
                     | PlaybackState.ACTION_STOP
             )
             .setState(
-                playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                playing ? PlaybackState.STATE_PLAYING
+                    : wantsPlayback() ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED,
                 position,
                 playing ? 1f : 0f,
                 SystemClock.elapsedRealtime()
@@ -561,6 +598,9 @@ public class FoliaPlaybackService extends MediaBrowserService {
                     .build(),
                 MediaBrowser.MediaItem.FLAG_BROWSABLE
             ));
+            if (Build.VERSION.SDK_INT >= 28 && CarMediaCatalog.isTrusted(this, getCurrentBrowserInfo())) {
+                carMediaCatalog.appendFolders(children);
+            }
             result.sendResult(children);
             return;
         }
@@ -577,11 +617,29 @@ public class FoliaPlaybackService extends MediaBrowserService {
             return;
         }
 
-        result.sendResult(Collections.emptyList());
+        if (parentId.startsWith(CarMediaCatalog.PREFIX)
+            && Build.VERSION.SDK_INT >= 28 && CarMediaCatalog.isTrusted(this, getCurrentBrowserInfo())) {
+            result.sendResult(carMediaCatalog.children(parentId));
+        } else {
+            result.sendResult(Collections.emptyList());
+        }
     }
 
     private void handlePlayFromMediaId(String mediaId) {
         if (mediaId == null) return;
+        if (mediaId.startsWith(CarMediaCatalog.PREFIX)) {
+            if (Build.VERSION.SDK_INT >= 28
+                && CarMediaCatalog.isTrusted(this, mediaSession.getCurrentControllerInfo())) {
+                long requestId = carMediaCatalog.offerSelection(mediaId);
+                if (requestId != 0L) {
+                    openTargetActivity("car");
+                    Context context = getApplicationContext();
+                    PendingIntent openPlayer = buildSessionActivityIntent();
+                    mainHandler.postDelayed(() -> showCatalogOpenNotification(context, openPlayer, requestId), 4_000L);
+                }
+            }
+            return;
+        }
         if (BROWSER_CURRENT_ID.equals(mediaId)) {
             emit("play");
             openTargetActivity(cachedLaunchTarget);
@@ -601,15 +659,35 @@ public class FoliaPlaybackService extends MediaBrowserService {
         if (BROWSER_QUEUE_ID.equals(mediaId)) openTargetActivity(cachedLaunchTarget);
     }
 
+    private static void showCatalogOpenNotification(Context context, PendingIntent openPlayer, long requestId) {
+        if (!FoliaNativePlugin.hasPendingCarCatalogSelection(requestId)) return;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null || !manager.areNotificationsEnabled()) return;
+        manager.notify(CATALOG_OPEN_NOTIFICATION_ID, new Notification.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle(context.getString(R.string.car_catalog_open))
+            .setContentIntent(openPlayer)
+            .setAutoCancel(true)
+            .setTimeoutAfter(115_000L)
+            .build());
+    }
+
+    static void dismissCatalogOpenNotification(Context context) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager != null) manager.cancel(CATALOG_OPEN_NOTIFICATION_ID);
+    }
+
     private void handleQueueSelection(int sourceIndex) {
         if (sourceIndex < 0) return;
+        FoliaNativePlugin.cancelCarCatalogSelection();
         FoliaNativePlugin.offerQueuePlayRequest(sourceIndex);
         openTargetActivity(cachedLaunchTarget);
     }
 
     private void emitSeek(long position) {
         if (position < 0L) return;
-        FoliaNativePlugin.emitMediaAction("seek", position);
+        if (ownsCarAudio()) carAudio.seekTo(position);
+        else FoliaNativePlugin.emitMediaAction("seek", position);
     }
 
     private void openTargetActivity(String target) {
@@ -740,8 +818,102 @@ public class FoliaPlaybackService extends MediaBrowserService {
         }
     }
 
+    static FoliaPlaybackService foregroundInstance() {
+        return foregroundInstance;
+    }
+
+    /** The native engine only takes ownership of the current car song already published to the service. */
+    boolean loadCarAudio(Uri uri, String songKey, String request, long position, boolean play) {
+        if (!"car".equals(cachedLaunchTarget) || songKey.isEmpty() || !songKey.equals(cachedSongKey)) {
+            return false;
+        }
+        if (carAudio == null) {
+            carAudio = new CarAudioEngine(this, new Player.Listener() {
+                @Override public void onEvents(Player player, Player.Events events) {
+                    if (!ownsCarAudio()) return;
+                    readCarAudioState();
+                    applyCachedMetadata();
+                    updatePlaybackLocks(cachedPlaying);
+                    syncWidgetPlayback(null);
+                }
+            });
+        }
+        carAudioRequest = request;
+        carAudio.load(uri, songKey, position, play);
+        return true;
+    }
+
+    boolean ownsCarAudio() {
+        if (carAudio == null || !"car".equals(cachedLaunchTarget)) return false;
+        androidx.media3.common.MediaItem item = carAudio.player().getCurrentMediaItem();
+        return item != null && item.mediaId.equals(cachedSongKey);
+    }
+
+    private boolean wantsPlayback() {
+        if (!ownsCarAudio()) return cachedPlaying;
+        Player player = carAudio.player();
+        int state = player.getPlaybackState();
+        return player.getPlayWhenReady() && state != Player.STATE_ENDED && state != Player.STATE_IDLE;
+    }
+
+    private void readCarAudioState() {
+        Player player = carAudio.player();
+        cachedPlaying = player.isPlaying();
+        lastPlaying = cachedPlaying;
+        cachedPositionMs = player.getCurrentPosition();
+        if (player.getDuration() >= 0L) cachedDurationMs = player.getDuration();
+    }
+
+    Player carAudioPlayer(String request) {
+        return ownsCarAudio() && carAudioRequest.equals(request) ? carAudio.player() : null;
+    }
+
+    static void releaseCarAudioAfterRendererLoss() {
+        FoliaPlaybackService service = foregroundInstance;
+        if (service != null) service.stopCarAudio(service.carAudioRequest);
+    }
+
+    void stopCarAudio(String request) {
+        if (!carAudioRequest.equals(request) || carAudio == null) return;
+        readCarAudioState();
+        releaseCarAudio();
+        cachedPlaying = false;
+        lastPlaying = false;
+        applyCachedMetadata();
+        updatePlaybackLocks(false);
+        syncWidgetPlayback(null);
+    }
+
+    private void releaseCarAudio() {
+        if (carAudio == null) return;
+        CarAudioEngine released = carAudio;
+        carAudio = null;
+        carAudioRequest = "";
+        released.release();
+    }
+
+    static boolean dispatchCarAudioAction(String action) {
+        FoliaNativePlugin.cancelCarCatalogSelection();
+        return foregroundInstance != null && foregroundInstance.handleCarAudioAction(action);
+    }
+
+    boolean handleCarAudioAction(String action) {
+        if (!ownsCarAudio()) return false;
+        switch (action) {
+            case "play": carAudio.play(); return true;
+            case "pause":
+            case "stop": carAudio.pause(); return true;
+            case "toggle":
+                if (carAudio.player().getPlayWhenReady()) carAudio.pause();
+                else carAudio.play();
+                return true;
+            default: return false;
+        }
+    }
+
     private void emit(String action) {
-        FoliaNativePlugin.emitMediaAction(action);
+        FoliaNativePlugin.cancelCarCatalogSelection();
+        if (!handleCarAudioAction(action)) FoliaNativePlugin.emitMediaAction(action);
     }
 
     private void recordServiceLifecycle(String type, String message) {
@@ -827,7 +999,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     @Override
     public void onDestroy() {
+        carMediaCatalog.stopObserving(catalogChanged);
         recordServiceLifecycle("service-destroy", "Foreground playback service destroyed");
+        if (foregroundInstance == this) foregroundInstance = null;
+        releaseCarAudio();
         running = false;
         hasCurrentTrack = false;
         mainHandler.removeCallbacks(serviceHeartbeatRunnable);

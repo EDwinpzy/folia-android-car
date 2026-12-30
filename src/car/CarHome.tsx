@@ -14,6 +14,7 @@ import { CarDiscover, type CarDiscoverProps } from './CarDiscover';
 import { CarSettings } from './CarSettings';
 import { useCarLibraryActions } from './useCarLibraryActions';
 import { initCarAppUpdater } from '../services/carAppUpdater';
+import { useCarUpdateSettingsStore } from '../stores/useCarUpdateSettingsStore';
 
 // Keep transport within reach while the passenger browses local and online tracks.
 const sections = [
@@ -70,7 +71,7 @@ export const CarHome = ({
         void scanAllFilesMusic();
     }, [scanAllFilesMusic, section]);
     useEffect(() => {
-        void initCarAppUpdater();
+        void initCarAppUpdater(useCarUpdateSettingsStore.getState().autoUpdate);
     }, []);
 
     const tracks = section === 'local' ? library.localSongs : library.likedSongs;

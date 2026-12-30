@@ -22,6 +22,8 @@ export type CarUpdateStatus = {
     versionName: string;
     notes: string;
     skipped?: boolean;
+    alreadyPrompted?: boolean;
+    retryAfterMs?: number;
 };
 
 export type CarUpdateSnapshot = {
@@ -57,7 +59,6 @@ const UPDATE_STATES = new Set<CarUpdateState>([
 
 const AUTO_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const INITIAL_CHECK_DELAY_MS = 15_000;
-const PERIODIC_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
 const getNativePlugin = (): NativeUpdatePlugin | null => {
     if (typeof window === 'undefined') return null;
@@ -99,8 +100,9 @@ let snapshot: CarUpdateSnapshot = {
 };
 const listeners = new Set<() => void>();
 let initialized = false;
-let downloadInFlight: Promise<CarUpdateSnapshot> | null = null;
-let initialTimer: number | null = null;
+let autoEnabled = true;
+let nextAutoCheckDelay = AUTO_CHECK_INTERVAL_MS;
+let downloadInFlight: { automatic: boolean; result: Promise<CarUpdateSnapshot> } | null = null;
 
 const isPromptableState = (state: CarUpdateState): boolean => (
     state === 'available' || state === 'ready'
@@ -122,11 +124,31 @@ const emit = (partial: Partial<CarUpdateStatus>, promptOpenOverride?: boolean) =
     for (const listener of listeners) listener();
 };
 
+const openInstaller = async (): Promise<CarUpdateSnapshot> => {
+    const plugin = getNativePlugin();
+    if (!plugin) return snapshot;
+    try {
+        emit(await plugin.openInstaller());
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        emit({ state: 'error', error: message, errorCode: 'generic' });
+    }
+    return snapshot;
+};
+
 const runDownload = (automatic: boolean): Promise<CarUpdateSnapshot> => {
     const plugin = getNativePlugin();
     if (!plugin) return Promise.resolve(snapshot);
-    if (downloadInFlight) return downloadInFlight;
-    downloadInFlight = plugin.downloadAndInstall({ auto: automatic })
+    if (downloadInFlight) {
+        if (automatic || !downloadInFlight.automatic) return downloadInFlight.result;
+        return downloadInFlight.result.then(status => {
+            if (status.state === 'ready' || status.state === 'permission-required') return openInstaller();
+            if (status.state === 'available'
+                || (status.state === 'error' && status.errorCode.startsWith('download_'))) return runDownload(false);
+            return status;
+        });
+    }
+    const result = plugin.downloadAndInstall({ auto: automatic })
         .then(result => {
             emit(result);
             return snapshot;
@@ -137,7 +159,8 @@ const runDownload = (automatic: boolean): Promise<CarUpdateSnapshot> => {
             return snapshot;
         })
         .finally(() => { downloadInFlight = null; });
-    return downloadInFlight;
+    downloadInFlight = { automatic, result };
+    return result;
 };
 
 const runCheck = async (manual: boolean): Promise<CarUpdateSnapshot> => {
@@ -153,11 +176,20 @@ const runCheck = async (manual: boolean): Promise<CarUpdateSnapshot> => {
             manual,
             intervalMs: manual ? 0 : AUTO_CHECK_INTERVAL_MS,
         });
+        if (!manual && result.skipped && typeof result.retryAfterMs === 'number' && Number.isFinite(result.retryAfterMs)) {
+            nextAutoCheckDelay = Math.max(1_000, Math.min(AUTO_CHECK_INTERVAL_MS, result.retryAfterMs));
+        }
         const nextState = UPDATE_STATES.has(result.state as CarUpdateState)
             ? (result.state as CarUpdateState)
             : snapshot.state;
-        const shouldPrompt = result.skipped !== true && isPromptableState(nextState);
+        const canPrompt = manual || result.alreadyPrompted !== true;
+        const shouldPrompt = canPrompt && isPromptableState(nextState)
+            && (result.skipped !== true || nextState === 'ready');
         emit(result, shouldPrompt ? true : undefined);
+        if (!manual && autoEnabled && canPrompt && result.tag
+            && (nextState === 'ready' || (nextState === 'available' && result.skipped !== true))) {
+            return await runDownload(true);
+        }
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         emit({ state: 'error', error: message, errorCode: 'generic' });
@@ -165,7 +197,23 @@ const runCheck = async (manual: boolean): Promise<CarUpdateSnapshot> => {
     return snapshot;
 };
 
-export const initCarAppUpdater = async (_autoEnabled?: boolean): Promise<void> => {
+const syncAutoEnabled = async (enabled: boolean): Promise<void> => {
+    autoEnabled = enabled;
+    try {
+        await getNativePlugin()?.setAutoEnabled?.({ enabled });
+    } catch (error) {
+        console.warn('[Car Update] Unable to synchronize automatic downloads', error);
+    }
+};
+
+const scheduleAutoCheck = (delay: number): void => {
+    window.setTimeout(() => {
+        nextAutoCheckDelay = AUTO_CHECK_INTERVAL_MS;
+        void runCheck(false).finally(() => scheduleAutoCheck(nextAutoCheckDelay));
+    }, delay);
+};
+
+export const initCarAppUpdater = async (enabled = true): Promise<void> => {
     const plugin = getNativePlugin();
     if (!plugin) {
         snapshot = { ...snapshot, supported: false };
@@ -173,34 +221,28 @@ export const initCarAppUpdater = async (_autoEnabled?: boolean): Promise<void> =
         return;
     }
     if (!snapshot.supported) snapshot = { ...snapshot, supported: true };
-    if (plugin.setAutoEnabled) {
-        try { await plugin.setAutoEnabled({ enabled: false }); } catch { /* optional */ }
+    if (initialized) return;
+    initialized = true;
+    await syncAutoEnabled(enabled);
+    try {
+        if (plugin.addListener) await plugin.addListener('updateState', status => {
+            const shouldPrompt = status.state === 'permission-required'
+                || (status.state === 'ready' && !status.alreadyPrompted);
+            emit(status, shouldPrompt ? true : undefined);
+        });
+    } catch {
+        // Polling below still keeps the UI in sync if event subscription fails.
     }
-    if (!initialized) {
-        initialized = true;
-        try {
-            if (plugin.addListener) await plugin.addListener('updateState', status => emit(status));
-        } catch {
-            // Polling below still keeps the UI in sync if event subscription fails.
-        }
-        try {
-            const current = await plugin.getStatus();
-            const currentState = UPDATE_STATES.has(current.state as CarUpdateState)
-                ? (current.state as CarUpdateState)
-                : snapshot.state;
-            emit(current, isPromptableState(currentState) ? true : undefined);
-        } catch {
-            // Status is hydrated by checkNow.
-        }
-        window.setInterval(() => {
-            void runCheck(false);
-        }, PERIODIC_CHECK_INTERVAL_MS);
+    try {
+        const current = await plugin.getStatus();
+        const currentState = UPDATE_STATES.has(current.state as CarUpdateState)
+            ? (current.state as CarUpdateState)
+            : snapshot.state;
+        emit(current, current.alreadyPrompted !== true && isPromptableState(currentState) ? true : undefined);
+    } catch {
+        // Status is hydrated by checkNow.
     }
-    if (initialTimer !== null) return;
-    initialTimer = window.setTimeout(() => {
-        initialTimer = null;
-        void runCheck(false);
-    }, INITIAL_CHECK_DELAY_MS);
+    scheduleAutoCheck(INITIAL_CHECK_DELAY_MS);
 };
 
 export const carAppUpdater = {
@@ -209,7 +251,7 @@ export const carAppUpdater = {
         listeners.add(listener);
         return () => { listeners.delete(listener); };
     },
-    setAutoEnabled: (_enabled: boolean) => void initCarAppUpdater(),
+    setAutoEnabled: (enabled: boolean) => void syncAutoEnabled(enabled),
     openPrompt: () => {
         if (!snapshot.promptOpen) emit({}, true);
     },
@@ -218,14 +260,5 @@ export const carAppUpdater = {
     },
     manualCheck: () => runCheck(true),
     downloadAndInstall: () => runDownload(false),
-    openInstaller: async () => {
-        const plugin = getNativePlugin();
-        if (!plugin) return;
-        try {
-            emit(await plugin.openInstaller());
-        } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            emit({ state: 'error', error: message, errorCode: 'generic' });
-        }
-    },
+    openInstaller,
 };

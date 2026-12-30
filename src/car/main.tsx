@@ -14,6 +14,8 @@ import './carApple.css';
 import './cockpit.css';
 import './carQueue.css';
 import './carPlayer.css';
+import './carDriving.css';
+import './carLighting.css';
 
 // @ts-ignore The online provider adapters expect Node's Buffer during request signing.
 globalThis.Buffer = Buffer;

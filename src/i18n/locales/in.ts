@@ -6,6 +6,19 @@ export default {
       "trackCount_other": "{{count}} lagu"
     },
     "carThemes": {
+      "lightingEarlier": "Majukan {{label}} 15 menit",
+      "lightingLater": "Mundurkan {{label}} 15 menit",
+      "lighting": "Mode siang dan malam",
+      "lightingMode": {
+        "preset": "Tema asli",
+        "day": "Siang",
+        "night": "Malam",
+        "system": "Ikuti sistem",
+        "schedule": "Terjadwal",
+        "black": "Hitam pekat"
+      },
+      "dayStart": "Mulai siang",
+      "nightStart": "Mulai malam",
       "presets": "Pengaturan tema",
       "vinyl": "03 Vinil di kanan",
       "warmCover": "05 Sampul hangat",
@@ -22,6 +35,8 @@ export default {
     },
     "car": {
       "brand": "Folia",
+      "drivingMode": "Mode berkendara",
+      "drivingLyrics": "Tampilkan lirik saat ini",
       "title": "Mode mobil",
       "noSong": "Belum ada lagu diputar",
       "import": "Impor musik",
@@ -90,6 +105,7 @@ export default {
       "playModeShuffle": "Acak",
       "queue": "Antrean",
       "queueEmpty": "Antrean kosong",
+      "localFileUnavailable": "Berkas lokal tidak tersedia",
       "playbackFailed": "Pemutaran gagal"
     },
     "search": {

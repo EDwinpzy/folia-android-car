@@ -501,7 +501,8 @@ export function buildImportPlan({
         // semantically identical tunings can serialize differently. The setters take a patch, so
         // "no leaf differs" is exactly "nothing will change"; reporting a change anyway produces a
         // row that claims one while showing the same value on both sides and opening to nothing.
-        if (isPlainObject(incoming[key])) {
+        // The car look is replaced as a whole. Missing optional values restore defaults.
+        if (isPlainObject(incoming[key]) && key !== 'carPlayerLook') {
             const children = diffLeaves(current[key], incoming[key], group)
                 .filter(child => !isPinnedLeaf(key, child.key, child.to, assets));
             same = children.length === 0;

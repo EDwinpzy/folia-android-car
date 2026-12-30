@@ -20,11 +20,18 @@ const FOCUSABLE_SELECTOR = '[data-tv-focusable="true"]:not(:disabled):not([aria-
 
 export const getActiveTvFocusElement = (): HTMLElement | null => {
     const active = document.activeElement;
-    return active instanceof HTMLElement && active.matches(FOCUSABLE_SELECTOR) ? active : null;
+    return active instanceof HTMLElement && active.matches(FOCUSABLE_SELECTOR) && !active.closest('[inert]')
+        ? active
+        : null;
+};
+
+export const getTvFocusLayerRoot = (layer: TvLayerId): HTMLElement | null => {
+    const root = document.getElementById(`tv-layer-${layer}`);
+    return layer === 'controls' ? root?.closest<HTMLElement>('[data-tv-car-controls]') ?? root : root;
 };
 
 export const getTvFocusableElements = (layer: TvLayerId): HTMLElement[] => {
-    const root = document.getElementById(`tv-layer-${layer}`);
+    const root = getTvFocusLayerRoot(layer);
     if (!root) return [];
     const owned = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
     // 车机播放页的「去登录 / 重试」按钮画在舞台文案区（不属于底栏网格，不破坏 6 款主题布局），

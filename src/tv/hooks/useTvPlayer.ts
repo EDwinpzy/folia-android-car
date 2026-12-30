@@ -12,17 +12,17 @@ import { useTvPlaybackQueue } from './useTvPlaybackQueue';
  * Assembly point for TV playback: one audio deck, one queue, one lyric clock.
  * Browser builds use Web MediaSession; the Android shell owns the native session instead.
  */
-export const useTvPlayer = (): TvPlayerModel => {
+export const useTvPlayer = (isCar = false): TvPlayerModel => {
     const usesNativeMediaSession = readTvNativePlaybackPlugin() !== null;
     const endedRef = useRef<() => void>(() => undefined);
+    const mediaErrorRef = useRef<(media: { code?: number; message?: string } | null) => void>(() => undefined);
     const transport = useTvAudioTransport({
         onEnded: () => endedRef.current(),
         onError: error => {
             mediaErrorRef.current(error ? { code: error.code, message: error.message } : null);
         },
     });
-    const mediaErrorRef = useRef<(media: { code?: number; message?: string } | null) => void>(() => undefined);
-    const playback = useTvPlaybackQueue(transport);
+    const playback = useTvPlaybackQueue(transport, isCar);
     mediaErrorRef.current = playback.handleMediaError;
     endedRef.current = playback.handleEnded;
 
@@ -85,8 +85,12 @@ export const useTvPlayer = (): TvPlayerModel => {
         queue: playback.queue,
         lyrics: playback.lyrics,
         status: playback.status,
-        error: playback.error,
+        nativeMedia: transport.nativeMedia,
+        nativePlayPending: transport.nativePlayPending,
+        recovering: playback.recovering,
+        skipSeconds: playback.skipSeconds,
         sourceFailure: playback.sourceFailure,
+        error: playback.error,
         currentTime: transport.currentTime,
         positionRevision: transport.positionRevision,
         duration,
@@ -94,6 +98,7 @@ export const useTvPlayer = (): TvPlayerModel => {
         backgroundMode: playback.backgroundMode,
         playMode: playback.playMode,
         isLyricsLoading: playback.isLyricsLoading,
+        readPlaybackRevision: playback.readPlaybackRevision,
         playQueue: playback.playQueue,
         playPersonalFm: playback.playPersonalFm,
         playQueueItem: playback.playQueueItem,

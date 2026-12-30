@@ -244,6 +244,7 @@ public class MainActivity extends BridgeActivity {
 
                 long now = SystemClock.elapsedRealtime();
                 runOnUiThread(() -> {
+                    if ((MainActivity.this instanceof CarActivity)) FoliaPlaybackService.releaseCarAudioAfterRendererLoss();
                     if (isFinishing() || isDestroyed()) return;
                     // A quiet minute means the previous rebuild held: start counting again.
                     if (now - lastWebViewRecoveryAt > RENDERER_RECOVERY_WINDOW_MS) rendererRecoveries = 0;

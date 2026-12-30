@@ -1,5 +1,7 @@
 // src/tv/hooks/useTvAudioTransport.ts
 
+import { openCarNativeAudio, type CarNativeAudioOptions } from '../../car/carNativeAudio';
+import { MediaShim } from '../../services/mediaShim';
 import { useMotionValue } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TvPlaybackStatus } from '../model/tvTypes';
@@ -9,13 +11,15 @@ const TV_CLOCK_FRAME_MS = 1000 / 30;
 const readMediaError = (audio: HTMLAudioElement): MediaError | null => audio.error;
 
 export type TvAudioTransport = {
+    nativeMedia?: MediaShim | null;
+    nativePlayPending?: boolean;
     audioRef: React.RefObject<HTMLAudioElement | null>;
     currentTime: ReturnType<typeof useMotionValue<number>>;
     positionRevision: number;
     status: TvPlaybackStatus;
     duration: number;
     hasSource: boolean;
-    loadSource: (audioSrc: string, autoPlay: boolean) => void;
+    loadSource: (audioSrc: string, autoPlay: boolean, initialTime?: number, carNative?: CarNativeAudioOptions) => void;
     resume: () => Promise<boolean>;
     pause: () => void;
     seekBy: (deltaSeconds: number) => void;
@@ -35,6 +39,17 @@ export const useTvAudioTransport = ({
     onEnded: () => void;
     onError: (error: MediaError | null) => void;
 }): TvAudioTransport => {
+    const nativeAudio = useRef<ReturnType<typeof openCarNativeAudio>>(null);
+    const media = useRef<MediaShim | null>(null);
+    const [nativeMedia, setNativeMedia] = useState<MediaShim | null>(null);
+    const [nativePlayPending, setNativePlayPending] = useState(false);
+    const disposeNative = useCallback(() => {
+        nativeAudio.current?.dispose();
+        nativeAudio.current = null;
+        media.current?.reset();
+        media.current = null;
+    }, []);
+    useEffect(() => disposeNative, [disposeNative]);
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const currentTime = useMotionValue(0);
     const [status, setStatus] = useState<TvPlaybackStatus>('idle');
@@ -49,6 +64,9 @@ export const useTvAudioTransport = ({
     errorRef.current = onError;
 
     const reset = useCallback(() => {
+        disposeNative();
+        setNativeMedia(null);
+        setNativePlayPending(false);
         loadIdRef.current += 1;
         hasMediaErrorRef.current = false;
         const audio = audioRef.current;
@@ -61,22 +79,25 @@ export const useTvAudioTransport = ({
         setDuration(0);
         setSourceRevision(0);
         currentTime.set(0);
-    }, [currentTime]);
+    }, [currentTime, disposeNative]);
 
     const fail = useCallback(() => {
+        disposeNative();
+        setNativeMedia(null);
+        setNativePlayPending(false);
         hasMediaErrorRef.current = true;
         audioRef.current?.pause();
         setStatus('error');
-    }, []);
+    }, [disposeNative]);
 
-    const loadSource = useCallback((audioSrc: string, autoPlay: boolean) => {
+    const loadWebSource = useCallback((audioSrc: string, autoPlay: boolean, initialTime = 0) => {
         const audio = audioRef.current;
         if (!audio) return;
         const currentLoadId = loadIdRef.current + 1;
         loadIdRef.current = currentLoadId;
         hasMediaErrorRef.current = false;
         setStatus('loading');
-        currentTime.set(0);
+        currentTime.set(initialTime);
         audio.src = audioSrc;
         audio.load();
         setSourceRevision(revision => revision + 1);
@@ -96,7 +117,53 @@ export const useTvAudioTransport = ({
         });
     }, [currentTime]);
 
+    const loadSource = useCallback((audioSrc: string, autoPlay: boolean, initialTime = 0,
+        carNative?: CarNativeAudioOptions) => {
+        if (!carNative) {
+            loadWebSource(audioSrc, autoPlay, initialTime);
+            return;
+        }
+        const observed = new MediaShim('car-native:', () => currentTime.get());
+        observed.beginTrack(carNative.songKey);
+        const session = openCarNativeAudio(audioSrc, carNative.songKey, autoPlay, initialTime, snapshot => {
+            if (snapshot.position !== undefined) {
+                currentTime.set(snapshot.position);
+                carNative.onPosition(snapshot.state === 'ended' ? 0 : snapshot.position);
+            }
+            if (snapshot.duration !== undefined) {
+                setDuration(snapshot.duration);
+                observed.setDuration(snapshot.duration);
+            }
+            setNativePlayPending(snapshot.state !== 'playing' && snapshot.state !== 'ended' && snapshot.playWhenReady === true);
+            if (snapshot.state === 'playing' && observed.paused) observed.markPlaying();
+            if (snapshot.state !== 'playing' && !observed.paused) observed.markPaused();
+            if (snapshot.state === 'ended') {
+                setStatus('paused');
+                endedRef.current();
+            } else if (snapshot.state && snapshot.state !== 'error') {
+                setStatus(snapshot.state);
+            }
+        }, (position, play) => {
+            disposeNative();
+            setNativeMedia(null);
+            setNativePlayPending(false);
+            loadWebSource(audioSrc, play, position);
+        });
+        if (!session) loadWebSource(audioSrc, autoPlay, initialTime);
+        else {
+            nativeAudio.current = session;
+            media.current = observed;
+            setNativeMedia(observed);
+            setNativePlayPending(autoPlay);
+            setStatus('loading');
+            setSourceRevision(revision => revision + 1);
+        }
+    }, [currentTime, disposeNative, loadWebSource]);
+
     const pause = useCallback(() => {
+        nativeAudio.current?.pause();
+        media.current?.markPaused();
+        setNativePlayPending(false);
         audioRef.current?.pause();
         setStatus(current => (
             current === 'error' || current === 'idle' || hasMediaErrorRef.current ? current : 'paused'
@@ -104,6 +171,11 @@ export const useTvAudioTransport = ({
     }, []);
 
     const resume = useCallback(async (): Promise<boolean> => {
+        if (nativeAudio.current) {
+            nativeAudio.current.play();
+            setNativePlayPending(true);
+            return true;
+        }
         const audio = audioRef.current;
         if (!audio?.src) return false;
         if (audio.error) {
@@ -129,6 +201,12 @@ export const useTvAudioTransport = ({
     }, []);
 
     const seekBy = useCallback((deltaSeconds: number) => {
+        if (nativeAudio.current) {
+            const nextTime = Math.max(0, Math.min(duration || Infinity, currentTime.get() + deltaSeconds));
+            nativeAudio.current.seekTo(nextTime);
+            currentTime.set(nextTime);
+            return;
+        }
         const audio = audioRef.current;
         if (!audio) return;
         const max = Number.isFinite(audio.duration) ? audio.duration : duration;
@@ -138,12 +216,20 @@ export const useTvAudioTransport = ({
     }, [currentTime, duration]);
 
     const seekTo = useCallback((seconds: number) => {
+        if (!Number.isFinite(seconds)) return;
+        if (nativeAudio.current) {
+            const nextTime = Math.max(0, Math.min(duration || Infinity, seconds));
+            nativeAudio.current.seekTo(nextTime);
+            currentTime.set(nextTime);
+            return;
+        }
         const audio = audioRef.current;
         if (!audio || !Number.isFinite(seconds)) return;
         const max = Number.isFinite(audio.duration) ? audio.duration : duration;
         const nextTime = Math.max(0, Math.min(max || Number.POSITIVE_INFINITY, seconds));
         audio.currentTime = nextTime;
         currentTime.set(nextTime);
+        if (audio.readyState === 0) setPositionRevision(revision => revision + 1);
     }, [currentTime, duration]);
 
     useEffect(() => {
@@ -194,7 +280,7 @@ export const useTvAudioTransport = ({
     }, [currentTime]);
 
     useEffect(() => {
-        if (status !== 'playing') return undefined;
+        if (status !== 'playing' || nativeAudio.current) return undefined;
         let frame = 0;
         let lastFrameAt = 0;
 
@@ -213,6 +299,8 @@ export const useTvAudioTransport = ({
     }, [currentTime, status, sourceRevision]);
 
     return {
+        nativeMedia,
+        nativePlayPending,
         audioRef,
         currentTime,
         positionRevision,

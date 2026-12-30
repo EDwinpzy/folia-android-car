@@ -35,7 +35,9 @@ public class CarActivity extends TvActivity {
         String action = mediaActionFor(event.getKeyCode());
         if (action == null) return super.dispatchKeyEvent(event);
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-            FoliaNativePlugin.emitMediaAction(action);
+            if (!FoliaPlaybackService.dispatchCarAudioAction(action)) {
+                FoliaNativePlugin.emitMediaAction(action);
+            }
         }
         return true;
     }

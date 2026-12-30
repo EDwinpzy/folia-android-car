@@ -212,6 +212,19 @@ export default {
       "trackCount_other": "{{count}} bài hát"
     },
     "carThemes": {
+      "lightingEarlier": "Đặt {{label}} sớm hơn 15 phút",
+      "lightingLater": "Đặt {{label}} muộn hơn 15 phút",
+      "lighting": "Chế độ ngày và đêm",
+      "lightingMode": {
+        "preset": "Giao diện gốc",
+        "day": "Ngày",
+        "night": "Đêm",
+        "system": "Theo hệ thống",
+        "schedule": "Theo lịch",
+        "black": "Đen thuần"
+      },
+      "dayStart": "Bắt đầu ban ngày",
+      "nightStart": "Bắt đầu ban đêm",
       "presets": "Cài đặt chủ đề",
       "vinyl": "03 Đĩa than bên phải",
       "warmCover": "05 Bìa tông ấm",
@@ -228,6 +241,8 @@ export default {
     },
     "car": {
       "brand": "Folia",
+      "drivingMode": "Chế độ lái xe",
+      "drivingLyrics": "Hiện lời đang phát",
       "title": "Chế độ ô tô",
       "subtitle": "Vô lăng, cảm ứng và màn hình lớn",
       "nowPlaying": "Đang phát",
@@ -350,6 +365,7 @@ export default {
       "loading": "Đang tải bài hát",
       "lyricsLoading": "Đang tải lời bài hát…",
       "noLyrics": "Bài hát này không có lời",
+      "localFileUnavailable": "Tệp cục bộ không khả dụng",
       "playbackFailed": "Phát thất bại",
       "previous": "Bài trước",
       "pause": "Tạm dừng",

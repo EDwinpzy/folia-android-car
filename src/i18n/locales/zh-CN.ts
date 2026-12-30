@@ -212,6 +212,19 @@ export default {
       "trackCount_other": "{{count}} 首"
     },
     "carThemes": {
+      "lightingEarlier": "{{label}}提前 15 分钟",
+      "lightingLater": "{{label}}推迟 15 分钟",
+      "lighting": "日夜模式",
+      "lightingMode": {
+        "preset": "原主题",
+        "day": "日间",
+        "night": "夜间",
+        "system": "跟随系统",
+        "schedule": "定时切换",
+        "black": "纯黑"
+      },
+      "dayStart": "日间开始",
+      "nightStart": "夜间开始",
       "presets": "主题设置",
       "vinyl": "03 右置黑胶",
       "warmCover": "05 暖光大封面",
@@ -228,6 +241,8 @@ export default {
     },
     "car": {
       "brand": "Folia",
+      "drivingMode": "驾驶模式",
+      "drivingLyrics": "显示当前歌词",
       "title": "车载音乐",
       "subtitle": "方向盘、触控与大屏",
       "nowPlaying": "当前播放",
@@ -350,6 +365,7 @@ export default {
       "loading": "正在载入歌曲",
       "lyricsLoading": "正在载入歌词…",
       "noLyrics": "这首歌没有歌词",
+      "localFileUnavailable": "本地文件不可用",
       "playbackFailed": "播放失败",
       "previous": "上一首",
       "pause": "暂停",

@@ -11,6 +11,8 @@ import android.database.Cursor;
 import android.os.Build;
 import android.media.MediaMetadataRetriever;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
@@ -64,6 +66,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -104,6 +107,11 @@ public class FoliaNativePlugin extends Plugin {
     private static String pendingVoiceEntry;
     private static String pendingVoiceEntryQuery;
     private static long pendingVoicePlayAt;
+    // Car catalog requests are written and consumed on the main thread.
+    private static long pendingCarCatalogId;
+    private static long pendingCarCatalogAt;
+    private static String pendingCarCatalogGroup;
+    private static String pendingCarCatalogKey;
     private static int pendingQueuePlayIndex = -1;
     private static long pendingQueuePlayAt;
     private static final Object WIDGET_ACTION_LOCK = new Object();
@@ -155,7 +163,9 @@ public class FoliaNativePlugin extends Plugin {
         if (instance == this) instance = null;
         String surface = surfaceForActivity(getActivity());
         if (!"auto".equals(surface)) {
-            activePlugins.remove(surface, this);
+            if (activePlugins.remove(surface, this) && "car".equals(surface)) {
+                CarMediaCatalog.get(getContext()).clearSessionGroups();
+            }
         }
         super.handleOnDestroy();
     }
@@ -188,6 +198,7 @@ public class FoliaNativePlugin extends Plugin {
      * signal, and the WebView consumes the query through {@link #consumeVoicePlayRequest}.
      */
     static void offerVoicePlayRequest(String query) {
+        cancelCarCatalogSelection();
         String normalized = VoicePlayIntents.normalize(query);
         if (normalized == null) return;
         synchronized (VOICE_PLAY_LOCK) {
@@ -202,6 +213,7 @@ public class FoliaNativePlugin extends Plugin {
 
     /** Queues a generic "play music" request when the assistant did not provide a song name. */
     static void offerVoiceResumeRequest() {
+        cancelCarCatalogSelection();
         synchronized (VOICE_PLAY_LOCK) {
             pendingVoicePlayQuery = null;
             pendingVoiceResumeRequest = true;
@@ -216,6 +228,7 @@ public class FoliaNativePlugin extends Plugin {
     static void offerVoiceEntryRequest(String entry, String query) {
         String normalizedEntry = VoicePlayIntents.normalizeEntry(entry);
         if (normalizedEntry == null) return;
+        cancelCarCatalogSelection();
         synchronized (VOICE_PLAY_LOCK) {
             pendingVoicePlayQuery = null;
             pendingVoiceResumeRequest = false;
@@ -226,6 +239,61 @@ public class FoliaNativePlugin extends Plugin {
         notifyVoicePlayListener();
     }
 
+    static long offerCarCatalogSelection(String group, String songKey) {
+        long id = ++pendingCarCatalogId;
+        pendingCarCatalogAt = SystemClock.elapsedRealtime();
+        pendingCarCatalogGroup = group;
+        pendingCarCatalogKey = songKey;
+        notifyCarCatalogListener();
+        return id;
+    }
+
+    static void cancelCarCatalogSelection() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            new Handler(Looper.getMainLooper()).post(FoliaNativePlugin::cancelCarCatalogSelection);
+            return;
+        }
+        if (pendingCarCatalogAt == 0L) return;
+        pendingCarCatalogId += 1;
+        pendingCarCatalogAt = 0L;
+        pendingCarCatalogGroup = null;
+        pendingCarCatalogKey = null;
+        notifyCarCatalogListener();
+    }
+
+    private static void notifyCarCatalogListener() {
+        FoliaNativePlugin plugin = activePlugins.get("car");
+        if (plugin != null) {
+            FoliaPlaybackService.dismissCatalogOpenNotification(plugin.getContext());
+            plugin.notifyListeners("carCatalogSelection", new JSObject());
+        }
+    }
+
+    static boolean hasPendingCarCatalogSelection(long id) {
+        return id == pendingCarCatalogId && pendingCarCatalogKey != null
+            && SystemClock.elapsedRealtime() - pendingCarCatalogAt <= VOICE_PLAY_REQUEST_TTL_MS;
+    }
+
+    @PluginMethod
+    public void consumeCarCatalogSelection(PluginCall call) {
+        if (!(getActivity() instanceof CarActivity)) {
+            call.reject("Car activity required");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            JSObject result = new JSObject();
+            result.put("id", pendingCarCatalogId);
+            if (hasPendingCarCatalogSelection(pendingCarCatalogId)) {
+                result.put("group", pendingCarCatalogGroup);
+                result.put("key", pendingCarCatalogKey);
+                FoliaPlaybackService.dismissCatalogOpenNotification(getContext());
+            }
+            pendingCarCatalogGroup = null;
+            pendingCarCatalogKey = null;
+            call.resolve(result);
+        });
+    }
+
     private static void notifyVoicePlayListener() {
         FoliaNativePlugin plugin = instance;
         if (plugin == null) return;
@@ -234,6 +302,33 @@ public class FoliaNativePlugin extends Plugin {
         activity.runOnUiThread(() -> {
             if (plugin.hasListeners("voicePlayRequest")) {
                 plugin.notifyListeners("voicePlayRequest", new JSObject());
+            }
+        });
+    }
+
+    /** Publishes a car library snapshot independently of the foreground player. */
+    @PluginMethod
+    public void updateCarMediaCatalog(PluginCall call) {
+        Activity activity = getActivity();
+        if (!(activity instanceof CarActivity)) {
+            call.reject("Car activity required");
+            return;
+        }
+        JSObject snapshot = call.getObject("snapshot");
+        if (snapshot == null) {
+            call.reject("Missing car media catalog");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            if (activity.isDestroyed() || activePlugins.get("car") != this) {
+                call.reject("Car activity closed");
+                return;
+            }
+            try {
+                CarMediaCatalog.get(getContext()).publish(snapshot);
+                call.resolve();
+            } catch (org.json.JSONException error) {
+                call.reject("Invalid car media catalog", error);
             }
         });
     }
@@ -622,7 +717,7 @@ public class FoliaNativePlugin extends Plugin {
             call.reject("Missing request url");
             return;
         }
-        httpExecutor.execute(() -> {
+        Runnable runRequest = () -> {
             try {
                 // Read cookies right before sending on the main thread so queued tasks never send a stale snapshot.
                 final long issuedAtMs = System.currentTimeMillis();
@@ -720,7 +815,13 @@ public class FoliaNativePlugin extends Plugin {
             } catch (IOException | IllegalArgumentException error) {
                 runOnMainThread(() -> call.reject(error.getMessage(), error));
             }
-        });
+        };
+        try {
+            httpExecutor.execute(runRequest);
+        } catch (RejectedExecutionException closed) {
+            // Capacitor can deliver queued calls while the outgoing WebView is being destroyed.
+            call.reject("WebView request executor is closed");
+        }
     }
 
     private void runOnMainThread(Runnable action) {
@@ -1549,6 +1650,67 @@ public class FoliaNativePlugin extends Plugin {
         return -1;
     }
 
+    /** A CarActivity may hand this process's local audio URL to the foreground media service. */
+    @PluginMethod
+    public void carAudio(PluginCall call) {
+        Activity activity = getActivity();
+        if (!(activity instanceof CarActivity)) {
+            call.reject("Car playback is unavailable");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            FoliaPlaybackService service = FoliaPlaybackService.foregroundInstance();
+            String request = call.getString("request", "");
+            String action = call.getString("action", "");
+            double seconds = call.getDouble("position", 0.0);
+            if (service == null || request.isEmpty() || request.length() > 80) {
+                call.resolve(new JSObject().put("accepted", false));
+                return;
+            }
+            long position = Double.isFinite(seconds) ? (long) (Math.max(0.0, seconds) * 1000.0) : 0L;
+            if ("load".equals(action)) {
+                Uri uri = Uri.parse(call.getString("url", ""));
+                LocalAudioServer server = localAudioServer;
+                String path = uri.getEncodedPath();
+                boolean local = server != null && "http".equals(uri.getScheme())
+                    && "127.0.0.1".equals(uri.getHost()) && uri.getPort() == server.getPort()
+                    && uri.getPort() > 0 && path != null && path.startsWith("/audio/");
+                boolean accepted = local && service.loadCarAudio(uri, call.getString("songKey", ""),
+                    request, position, Boolean.TRUE.equals(call.getBoolean("play", false)));
+                call.resolve(new JSObject().put("accepted", accepted));
+                return;
+            }
+            androidx.media3.common.Player player = service.carAudioPlayer(request);
+            if (player == null) {
+                call.resolve(new JSObject().put("accepted", false));
+                return;
+            }
+            switch (action) {
+                case "release": service.stopCarAudio(request); break;
+                case "play": service.handleCarAudioAction("play"); break;
+                case "pause": player.pause(); break;
+                case "seek":
+                    long duration = player.getDuration();
+                    player.seekTo(duration < 0L ? position : Math.min(position, duration));
+                    break;
+                case "state":
+                    String state = player.getPlayerError() != null ? "error"
+                        : player.getPlaybackState() == androidx.media3.common.Player.STATE_ENDED ? "ended"
+                        : player.isPlaying() ? "playing"
+                        : player.getPlaybackState() == androidx.media3.common.Player.STATE_BUFFERING ? "loading"
+                        : "paused";
+                    call.resolve(new JSObject().put("accepted", true)
+                        .put("state", state)
+                        .put("playWhenReady", player.getPlayWhenReady())
+                        .put("position", player.getCurrentPosition() / 1000.0)
+                        .put("duration", Math.max(0L, player.getDuration()) / 1000.0));
+                    return;
+                default: call.reject("Unknown car playback action"); return;
+            }
+            call.resolve(new JSObject().put("accepted", true));
+        });
+    }
+
     @PluginMethod
     public void updatePlaybackState(PluginCall call) {
         boolean requestNotificationPermission = !Boolean.FALSE.equals(
@@ -1590,7 +1752,7 @@ public class FoliaNativePlugin extends Plugin {
         intent.putExtra("position", position == null ? 0L : position.longValue());
         intent.putExtra("duration", duration == null ? 0L : duration.longValue());
         try {
-            ContextCompat.startForegroundService(getContext(), intent);
+            ContextCompat.startForegroundService(getContext(), FoliaPlaybackService.internalPlaybackUpdate(intent));
             call.resolve();
         } catch (Exception error) {
             call.reject("Unable to start playback service", error);

@@ -53,6 +53,7 @@ export const loadTvSongAudio = async (
     song: SongResult,
     audioQuality: AudioQualityPreference,
     isCurrent: () => boolean,
+    carAttempt?: number,
 ): Promise<TvResolvedAudioSource> => {
     if (isLocalPlaybackSong(song)) {
         const localSongId = song.localRef?.songId;
@@ -64,7 +65,9 @@ export const loadTvSongAudio = async (
     }
 
     const result = await loadOnlineSongAudioSource(song, audioQuality, null, {
-        retry: { isCurrent },
+        // Car recovery owns the retry budget and waits for connectivity.
+        retry: carAttempt === undefined ? { isCurrent } : undefined,
+        bypassMediaCache: carAttempt !== undefined && carAttempt > 0,
     });
     if (!isCurrent()) throw new DOMException('Playback request superseded', 'AbortError');
     if (result.kind !== 'ok') throw new TvPlaybackSourceError(result.failure.case, result.failure);

@@ -12,11 +12,11 @@ import {
     SkipBack,
     SkipForward,
 } from 'lucide-react';
+import { carPlaybackNotice } from './carPlaybackNotice';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
-import { getTvPlayerStatusText } from '../tv/model/tvPlaybackNotice';
 import { useTvSongLike } from '../tv/hooks/useTvSongLike';
 import { CarSeekBar } from './CarSeekBar';
 import { captureCarPlayerOrigin } from './carMotion';
@@ -41,16 +41,15 @@ export const TvCarToolbar = ({
     const song = player.currentSong;
     const like = useTvSongLike(song, onLikeChanged);
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
-    const isPlaying = player.status === 'playing';
+    const isPlaying = (player.status === 'playing' || player.nativePlayPending || player.recovering || Boolean(player.skipSeconds));
     const transportLabel = isPlaying ? t('tv.player.pause') : t('tv.player.play');
     const playModeLabel = player.playMode === 'single'
         ? t('tv.player.playModeSingle')
         : player.playMode === 'shuffle'
             ? t('tv.player.playModeShuffle')
             : t('tv.player.playModeList');
-    const detail = player.status === 'error' ? getTvPlayerStatusText(player, t)
-        : player.status === 'loading' ? t('tv.car.preparing')
-            : song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong');
+    const detail = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.car.preparing')
+        : song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong'));
 
     const togglePlayback = () => {
         if (song) player.togglePlayback();
@@ -76,7 +75,8 @@ export const TvCarToolbar = ({
                 }}
             >
                 <span ref={artRef} className="tv-car-art" aria-hidden="true">
-                    {coverUrl ? <img src={coverUrl} alt="" decoding="async" /> : <Music2 size={48} />}
+                    {coverUrl ? <img key={coverUrl} src={coverUrl} alt="" decoding="async"
+                        onError={event => { event.currentTarget.style.visibility = 'hidden'; }} /> : <Music2 size={48} />}
                 </span>
                 <span className="car-song-copy">
                     <strong>{song?.name || t('tv.car.noSong')}</strong>

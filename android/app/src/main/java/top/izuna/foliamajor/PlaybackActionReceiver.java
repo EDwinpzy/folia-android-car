@@ -8,7 +8,10 @@ public class PlaybackActionReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent != null && intent.getAction() != null) {
-            FoliaNativePlugin.emitMediaAction(intent.getAction());
+            String action = intent.getAction();
+            if (!FoliaPlaybackService.dispatchCarAudioAction(action)) {
+                FoliaNativePlugin.emitMediaAction(action);
+            }
         }
     }
 }

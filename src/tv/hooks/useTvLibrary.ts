@@ -33,6 +33,7 @@ export type TvLibraryModel = {
     likedSongs: SongResult[];
     playlists: ProviderCollection[];
     isLoadingLocal: boolean;
+    hasLoadedLocal: boolean;
     isLoadingLiked: boolean;
     likedError: string | null;
     refreshLocalSongs: () => Promise<number>;
@@ -40,7 +41,7 @@ export type TvLibraryModel = {
 };
 
 const readLocalQueue = async (): Promise<SongResult[]> => {
-    const songs = await getLocalSongs();
+    const songs = await getLocalSongs({ throwOnError: true });
     const sorted = [...songs].sort((left, right) => right.addedAt - left.addedAt);
     return buildLocalQueue(sorted);
 };
@@ -50,6 +51,7 @@ export const useTvLibrary = (account: TvAccountModel): TvLibraryModel => {
     const [likedSongs, setLikedSongs] = useState<SongResult[]>([]);
     const [loadedLikedOwnerKey, setLoadedLikedOwnerKey] = useState<string | null>(null);
     const [isLoadingLocal, setIsLoadingLocal] = useState(true);
+    const [hasLoadedLocal, setHasLoadedLocal] = useState(false);
     const [isLoadingLikedState, setIsLoadingLiked] = useState(false);
     const [likedError, setLikedError] = useState<string | null>(null);
     const [recentPlaysRevision, setRecentPlaysRevision] = useState(0);
@@ -77,10 +79,12 @@ export const useTvLibrary = (account: TvAccountModel): TvLibraryModel => {
         try {
             const nextLocalSongs = await readLocalQueue();
             setLocalSongs(nextLocalSongs);
+            setHasLoadedLocal(true);
             return nextLocalSongs.length;
         } catch (error) {
             console.warn('[TV Library] Local library unavailable', error);
             setLocalSongs([]);
+            setHasLoadedLocal(false);
             throw error;
         } finally {
             setIsLoadingLocal(false);
@@ -94,10 +98,14 @@ export const useTvLibrary = (account: TvAccountModel): TvLibraryModel => {
             .then(songs => {
                 if (cancelled) return;
                 setLocalSongs(songs);
+                setHasLoadedLocal(true);
             })
             .catch(error => {
                 console.warn('[TV Library] Local library unavailable', error);
-                if (!cancelled) setLocalSongs([]);
+                if (!cancelled) {
+                    setLocalSongs([]);
+                    setHasLoadedLocal(false);
+                }
             })
             .finally(() => {
                 if (!cancelled) setIsLoadingLocal(false);
@@ -207,6 +215,7 @@ export const useTvLibrary = (account: TvAccountModel): TvLibraryModel => {
         likedSongs: currentLikedSongs,
         playlists,
         isLoadingLocal,
+        hasLoadedLocal,
         isLoadingLiked,
         likedError,
         refreshLocalSongs,

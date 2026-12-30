@@ -1,22 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const loadUpdater = async (plugin: Record<string, unknown>) => {
-    const intervals: Array<{ fn: () => void; ms: number }> = [];
     vi.stubGlobal('window', {
         Capacitor: {
             getPlatform: () => 'android',
             Plugins: { FoliaAppUpdater: plugin },
         },
         setTimeout,
-        clearTimeout,
-        setInterval: (fn: () => void, ms: number) => {
-            intervals.push({ fn, ms });
-            return intervals.length;
-        },
     });
     vi.resetModules();
-    const module = await import('../../../src/services/carAppUpdater');
-    return { ...module, intervals };
+    return import('../../../src/services/carAppUpdater');
 };
 
 beforeEach(() => vi.useFakeTimers());
@@ -25,7 +18,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-it('automatically checks every hour and opens the update prompt without auto-downloading', async () => {
+it('automatically checks every hour and starts the verified download by default', async () => {
     const checkNow = vi.fn().mockResolvedValue({
         state: 'available', versionName: '0.7.27-android.457', tag: 'v0.7.27-android.457', percent: 0,
     });
@@ -43,23 +36,134 @@ it('automatically checks every hour and opens the update prompt without auto-dow
     await module.initCarAppUpdater();
     await vi.advanceTimersByTimeAsync(16_000);
 
-    expect(setAutoEnabled).toHaveBeenCalledWith({ enabled: false });
-    expect(module.intervals).toHaveLength(1);
-    expect(module.intervals[0].ms).toBe(60 * 60 * 1000);
+    expect(setAutoEnabled).toHaveBeenCalledWith({ enabled: true });
     expect(checkNow).toHaveBeenCalledWith({ manual: false, intervalMs: 60 * 60 * 1000 });
-    expect(downloadAndInstall).not.toHaveBeenCalled();
-    expect(module.carAppUpdater.getSnapshot().state).toBe('available');
+    expect(downloadAndInstall).toHaveBeenCalledExactlyOnceWith({ auto: true });
+    expect(module.carAppUpdater.getSnapshot().state).toBe('ready');
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
     expect(seen).toContain('available');
 
     module.carAppUpdater.dismissPrompt();
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
 
-    // Hourly periodic check re-opens the prompt when a newer release is still available.
-    module.intervals[0].fn();
-    await Promise.resolve();
-    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
     unsubscribe();
+});
+
+it('checks with automatic downloads disabled and honors the command palette toggle', async () => {
+    const release = { state: 'available', tag: 'v0.7.27-android.466' };
+    const setAutoEnabled = vi.fn().mockResolvedValue(undefined);
+    const downloadAndInstall = vi.fn().mockResolvedValue({ ...release, state: 'ready' });
+    const module = await loadUpdater({
+        getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
+        checkNow: vi.fn().mockResolvedValue(release),
+        setAutoEnabled,
+        downloadAndInstall,
+    });
+    await module.initCarAppUpdater(false);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(setAutoEnabled).toHaveBeenLastCalledWith({ enabled: false });
+    expect(downloadAndInstall).not.toHaveBeenCalled();
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
+
+    module.carAppUpdater.setAutoEnabled(true);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(setAutoEnabled).toHaveBeenLastCalledWith({ enabled: true });
+    expect(downloadAndInstall).toHaveBeenCalledExactlyOnceWith({ auto: true });
+});
+
+it('reuses a verified download after a throttled check and honors a previous installer prompt', async () => {
+    const ready = { state: 'ready', tag: 'v0.7.27-android.466' };
+    const downloadAndInstall = vi.fn().mockResolvedValue(ready);
+    const checkNow = vi.fn()
+        .mockResolvedValueOnce({ ...ready, skipped: true })
+        .mockResolvedValue({ ...ready, alreadyPrompted: true });
+    const module = await loadUpdater({
+        getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
+        checkNow,
+        downloadAndInstall,
+    });
+    await module.initCarAppUpdater();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(downloadAndInstall).toHaveBeenCalledExactlyOnceWith({ auto: true });
+    module.carAppUpdater.dismissPrompt();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(downloadAndInstall).toHaveBeenCalledTimes(1);
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
+    await module.carAppUpdater.manualCheck();
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
+});
+
+it('waits one full hour after a slow check before asking the native throttled updater again', async () => {
+    const checkNow = vi.fn().mockImplementation(() => new Promise(resolve => {
+        setTimeout(() => resolve({ state: 'up-to-date' }), 8_000);
+    }));
+    const module = await loadUpdater({
+        getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
+        checkNow,
+    });
+    await module.initCarAppUpdater();
+    await vi.advanceTimersByTimeAsync(3_622_999);
+    expect(checkNow).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(checkNow).toHaveBeenCalledTimes(2);
+});
+
+it('keeps an explicit install request made during an automatic download', async () => {
+    const release = { state: 'available', tag: 'v0.7.27-android.466' };
+    let resolveDownload: (result: object) => void = () => undefined;
+    const downloadAndInstall = vi.fn().mockImplementation(() => new Promise(resolve => {
+        resolveDownload = resolve;
+    }));
+    const openInstaller = vi.fn().mockResolvedValue({ ...release, state: 'installing' });
+    const module = await loadUpdater({
+        getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
+        checkNow: vi.fn().mockResolvedValue(release),
+        downloadAndInstall,
+        openInstaller,
+    });
+    await module.initCarAppUpdater();
+    await vi.advanceTimersByTimeAsync(15_000);
+    const manual = module.carAppUpdater.downloadAndInstall();
+    resolveDownload({ ...release, state: 'permission-required' });
+    await manual;
+    expect(downloadAndInstall).toHaveBeenCalledExactlyOnceWith({ auto: true });
+    expect(openInstaller).toHaveBeenCalledTimes(1);
+    expect(module.carAppUpdater.getSnapshot().state).toBe('installing');
+});
+
+it('prompts for install permission when restored update state arrives after startup', async () => {
+    const ready = { state: 'ready', tag: 'v0.7.27-android.466' };
+    let notify: (status: object) => void = () => undefined;
+    const module = await loadUpdater({
+        getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
+        addListener: vi.fn((_event: string, listener: typeof notify) => {
+            notify = listener;
+            return Promise.resolve({ remove: () => undefined });
+        }),
+        checkNow: vi.fn().mockResolvedValue({ ...ready, skipped: true }),
+        downloadAndInstall: vi.fn().mockImplementation(() => {
+            notify({ ...ready, state: 'permission-required' });
+            return Promise.resolve({ ...ready, state: 'permission-required' });
+        }),
+    });
+    await module.initCarAppUpdater();
+    notify(ready);
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(module.carAppUpdater.getSnapshot().state).toBe('permission-required');
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
+});
+
+it('honors the remaining native check interval on restart', async () => {
+    const checkNow = vi.fn()
+        .mockResolvedValueOnce({ state: 'idle', skipped: true, retryAfterMs: 25_000 })
+        .mockResolvedValue({ state: 'up-to-date' });
+    const module = await loadUpdater({ getStatus: vi.fn().mockResolvedValue({ state: 'idle' }), checkNow });
+    await module.initCarAppUpdater();
+    await vi.advanceTimersByTimeAsync(39_999);
+    expect(checkNow).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(checkNow).toHaveBeenCalledTimes(2);
 });
 
 it('supports manual check, prompt reopening, and explicit download and install', async () => {
@@ -74,7 +178,7 @@ it('supports manual check, prompt reopening, and explicit download and install',
         checkNow, downloadAndInstall,
     });
 
-    await module.initCarAppUpdater();
+    await module.initCarAppUpdater(false);
     await module.carAppUpdater.manualCheck();
     expect(checkNow).toHaveBeenCalledWith({ manual: true, intervalMs: 0 });
     expect(downloadAndInstall).not.toHaveBeenCalled();
@@ -101,7 +205,7 @@ it('updates download progress and retries after a manual download error', async 
         }),
     });
 
-    await module.initCarAppUpdater();
+    await module.initCarAppUpdater(false);
     await vi.advanceTimersByTimeAsync(15_100);
     expect(module.carAppUpdater.getSnapshot().state).toBe('available');
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);

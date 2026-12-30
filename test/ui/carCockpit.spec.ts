@@ -1,7 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // Exercise the actual car entry with isolated history and silent audio and no credentials.
-test.use({ hasTouch: true, locale: 'zh-CN' });
+test.use({ hasTouch: true, locale: 'zh-CN', serviceWorkers: 'block' });
+
+test.beforeEach(async ({ page }) => {
+    await page.route(url => /^https?:$/.test(url.protocol) && url.hostname !== '127.0.0.1', route => route.abort());
+});
 
 test('car library and transport stay reachable across head unit sizes', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('folia_app_language', 'en'));
@@ -133,48 +137,7 @@ test('recent songs open the full player and return to the library', async ({ pag
             body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="mediumpurple"/></svg>',
         });
     });
-    // Supply a silent PCM clip at the media boundary, preserving the actual player and queue.
-    const clip = Buffer.alloc(44 + 8000 * 30, 128);
-    clip.write('RIFF');
-    clip.writeUInt32LE(clip.length - 8, 4);
-    clip.write('WAVEfmt ', 8);
-    clip.writeUInt32LE(16, 16);
-    clip.writeUInt16LE(1, 20);
-    clip.writeUInt16LE(1, 22);
-    clip.writeUInt32LE(8000, 24);
-    clip.writeUInt32LE(8000, 28);
-    clip.writeUInt16LE(1, 32);
-    clip.writeUInt16LE(8, 34);
-    clip.write('data', 36);
-    clip.writeUInt32LE(clip.length - 44, 40);
-    await page.route('**/tvPlaybackSource.ts*', async route => {
-        const url = new URL(route.request().url());
-        if (url.searchParams.has('original')) return route.continue();
-        url.searchParams.set('original', '1');
-        await route.fulfill({ contentType: 'application/javascript', body: `
-            export * from '${url.pathname}${url.search}';
-            export const loadTvSongAudio = async song => ({
-                song, localSong: null, audioSrc: 'data:audio/wav;base64,${clip.toString('base64')}',
-            });
-            export const loadTvSongLyrics = async ({ song, onLyrics }) => onLyrics(song?.name === '日落公路'
-                ? { lines: [
-                    { startTime: 0, endTime: 5, fullText: '天色慢慢亮起来', words: [] },
-                    { startTime: 5, endTime: 30, fullText: '风把夏天吹向了海', words: [] },
-                ] } : null);
-        ` });
-    });
-    await page.addInitScript(() => {
-        if (!localStorage.getItem('folia_car_player_look')) {
-            localStorage.setItem('folia_car_player_look', JSON.stringify({ dock: 'violetLyrics' }));
-        }
-        localStorage.setItem('folia_recent_plays', JSON.stringify({
-            '#local:': ['山间晚风', '日落公路', '遥远的海岸线'.repeat(10), '夜色渐浓', '星河', '城市漫游', '晴日', '晨光'].map((name, id) => ({
-                name, id: id + 1, artists: [{ id, name: 'Folia Studio' }],
-                album: { id, name, coverUrl: id === 0 ? 'https://p1.music.126.net/folia-car-fixture' : undefined },
-                durationMs: 183000 + id * 7200, sourceRef: { kind: 'local', mediaId: String(id + 1) },
-            })),
-        }));
-    });
+    await seedCarAudio(page);
     await page.clock.install();
     await page.goto('/car.html');
     await keyTap('car-play');
@@ -406,7 +369,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(page.locator('.car-theme-current')).toHaveText('天色慢慢亮起来');
     await page.locator('.car-theme-lyrics').evaluate(element => {
         element.dispatchEvent(new WheelEvent('wheel', { deltaY: 160, bubbles: true }));
-        element.scrollTop = element.scrollHeight;
+        element.scrollTo({ top: element.scrollHeight, behavior: 'instant' });
         element.dispatchEvent(new Event('scroll', { bubbles: true }));
     });
     await expect(page.locator('.car-lyric-scrub-guide')).toBeVisible();
@@ -469,6 +432,10 @@ test('recent songs open the full player and return to the library', async ({ pag
     expect(cinemaLyricsBox && Math.abs((cinemaLyricsBox.x + cinemaLyricsBox.width / 2) - 640) < 16
         && cinemaLyricsBox.y > 360).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('cinema-full.png') });
+    await keyTap('car-driving-toggle');
+    await expect(player).toHaveAttribute('data-car-driving', 'true');
+    await keyTap('car-driving-toggle');
+    await expect(player).toHaveAttribute('data-car-dock', 'cinemaFull');
     await pickThemeAndReturn('car-dock-filmWidescreen');
     await expect(player).toHaveAttribute('data-car-dock', 'filmWidescreen');
     await page.screenshot({ path: testInfo.outputPath('film-widescreen.png') });
@@ -505,6 +472,7 @@ test('recent songs open the full player and return to the library', async ({ pag
     await expect(page.locator('.car-cockpit')).toBeVisible();
     await page.reload();
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-tv-focus-key="car-open-player"]')).toBeVisible();
     await keyTap('car-open-player');
     await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
     await expect(wave).toHaveCount(0);
@@ -514,4 +482,473 @@ test('recent songs open the full player and return to the library', async ({ pag
     async function keyTap(id: string) {
         await page.locator(`[data-tv-focus-key="${id}"]`).tap({ timeout: 5000 });
     }
+});
+
+test('car driving mode keeps the current track and offers touch and D-pad controls', async ({ page }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedCarAudio(page);
+    await page.route('**/folia-car-fixture*', route => route.abort());
+    await page.goto('/car.html', { waitUntil: 'domcontentloaded' });
+    const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
+    await key('car-play').tap();
+    await key('car-open-player').tap();
+    const player = page.locator('#tv-layer-player');
+    const playerTitle = () => player.locator('h1:visible, .tv-control-main > .tv-control-song strong:visible');
+    await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
+    await expect(key('controls-effects')).toHaveCount(0);
+    await key('controls-next').tap();
+    await expect(playerTitle()).toHaveText('日落公路');
+    const toggle = key('car-driving-toggle');
+    const play = key('controls-play');
+    await expect(play).toHaveAccessibleName('暂停');
+    await play.tap();
+    const audio = page.locator('audio').first();
+    await expect.poll(() => audio.evaluate(element => (element as HTMLAudioElement).paused)).toBe(true);
+    const position = await audio.evaluate(element => (element as HTMLAudioElement).currentTime);
+    await key('car-player-back').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toBeFocused();
+    await expect(playerTitle()).toHaveText('日落公路');
+    expect(await audio.evaluate(element => (element as HTMLAudioElement).currentTime)).toBe(position);
+    await expect(page.locator('.car-driving-line')).toHaveText('天色慢慢亮起来');
+    await expect(page.locator('.car-theme-lyrics, .car-photon-wave-canvas')).toHaveCount(0);
+    await key('car-driving-lyrics').tap();
+    await expect(page.locator('.car-driving-line')).toHaveCount(0);
+    await key('car-driving-lyrics').tap();
+    await expect(page.locator('.car-driving-line')).toBeVisible();
+
+    for (const [width, height] of [[800, 480], [1280, 720]]) {
+        await page.setViewportSize({ width, height });
+        for (const id of ['controls-prev', 'controls-play', 'controls-next', 'controls-queue', 'car-driving-toggle']) {
+            await expect(key(id)).toBeInViewport({ ratio: 1 });
+            const bounds = await key(id).boundingBox();
+            if (!bounds) throw new Error(`Missing driving control: ${id}`);
+            expect(Math.min(bounds.width, bounds.height), id).toBeGreaterThanOrEqual(48);
+        }
+        await page.screenshot({ path: testInfo.outputPath(`driving-${width}.png`) });
+    }
+
+    await key('controls-queue').tap();
+    await expect(page.locator('#tv-layer-queue')).toBeVisible();
+    await key('queue-current').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#tv-layer-queue')).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await play.focus();
+    for (let step = 0; step < 3; step += 1) {
+        const focused = await page.locator(':focus').getAttribute('data-tv-focus-key');
+        if (focused === 'car-driving-toggle') break;
+        await page.keyboard.press(focused === 'car-player-back' ? 'ArrowRight' : 'ArrowUp');
+    }
+    if (await key('car-player-back').evaluate(el => el === document.activeElement)) {
+        await page.keyboard.press('ArrowRight');
+    }
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(player).toHaveAttribute('data-car-dock', 'violetLyrics');
+    await expect(playerTitle()).toHaveText('日落公路');
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    const stage = await page.locator('.car-driving-copy').boundingBox();
+    if (!stage) throw new Error('Missing driving stage');
+    const touch = await page.context().newCDPSession(page);
+    const x = stage.x + stage.width / 2;
+    const y = stage.y + stage.height / 2;
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 110, y }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+    await expect(playerTitle()).toHaveText('遥远的海岸线'.repeat(10));
+});
+
+test('car lighting switches manually, follows the system and restores its schedule', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.clock.install({ time: new Date(2026, 11, 29, 18, 58) });
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await seedCarAudio(page);
+    await page.goto('/car.html', { waitUntil: 'commit' });
+    const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
+    const app = page.locator('.tv-app');
+    const player = page.locator('#tv-layer-player');
+    const playerTitle = () => player.locator('h1:visible, .tv-control-main > .tv-control-song strong:visible');
+    const openTheme = async () => {
+        if (await player.isVisible()) await key('car-player-back').tap();
+        await key('car-section-settings').tap();
+        await key('settings-effects').tap();
+    };
+    const returnToPlayer = async () => {
+        await page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
+        await page.clock.runFor(500);
+        await expect(page.locator('#tv-layer-effects')).toBeHidden();
+        await key('car-open-player').tap();
+        await page.clock.runFor(1000);
+    };
+    await key('car-play').tap();
+    await expect(page.locator('.car-song-copy strong')).toHaveText('山间晚风');
+    await key('car-open-player').tap();
+    await key('controls-next').tap();
+    await expect(playerTitle()).toHaveText('日落公路');
+    await openTheme();
+    await key('car-lighting-day').tap();
+    await expect(app).toHaveAttribute('data-car-lighting', 'day');
+    await key('car-dock-filmWidescreen').tap();
+    await returnToPlayer();
+    await expect(playerTitle()).toHaveCSS('color', 'rgb(23, 38, 54)');
+    await expect(player.locator('.tv-control-dock')).toHaveCSS('background-color', 'rgb(231, 237, 243)');
+    await expect(player.locator('.car-theme-current')).toHaveCSS('-webkit-text-fill-color', 'rgb(23, 38, 54)');
+    await openTheme();
+    await key('car-dock-violetLyrics').tap();
+    await key('car-lighting-night').tap();
+    await expect(app).toHaveAttribute('data-car-lighting', 'night');
+    await key('car-lighting-black').tap();
+    await returnToPlayer();
+    await expect(player).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await openTheme();
+    await key('car-lighting-system').tap();
+    await expect(app).toHaveAttribute('data-car-lighting', 'day');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(app).toHaveAttribute('data-car-lighting', 'night');
+    await key('car-lighting-schedule').tap();
+    const dayStart = page.locator('#car-lighting-dayStart');
+    await key('car-lighting-dayStart-later').focus();
+    await page.keyboard.press('Enter');
+    await expect(dayStart).toHaveValue('07:15');
+    await dayStart.fill('08:15');
+    await expect(app).toHaveAttribute('data-car-lighting', 'day');
+    await returnToPlayer();
+    await expect(player).toHaveCSS('background-color', 'rgb(242, 246, 250)');
+    await expect(playerTitle()).toHaveCSS('color', 'rgb(23, 38, 54)');
+    await expect(player.locator('.car-theme-current')).toHaveCSS('background-image', /rgb\(85, 103, 119\)/);
+    await expect(player.locator('.car-photon-wave-canvas')).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath('car-day.png') });
+    await page.clock.fastForward(180_000);
+    await expect(app).toHaveAttribute('data-car-lighting', 'night');
+    await expect(playerTitle()).toHaveCSS('color', 'rgb(215, 220, 230)');
+    await page.screenshot({ path: testInfo.outputPath('car-night.png') });
+    await page.reload();
+    await expect(app).toHaveAttribute('data-car-lighting', 'night');
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    await openTheme();
+    await expect(key('car-lighting-schedule')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dayStart).toHaveValue('08:15');
+});
+
+async function seedCarAudio(page: Page, online = false) {
+    // Supply a silent PCM clip at the media boundary, preserving the actual player and queue.
+    const header = new Uint8Array(44);
+    const pcm = new DataView(header.buffer);
+    const encoder = new TextEncoder();
+    header.set(encoder.encode('RIFF'));
+    pcm.setUint32(4, 36 + 8000 * 30, true);
+    header.set(encoder.encode('WAVEfmt '), 8);
+    pcm.setUint32(16, 16, true);
+    pcm.setUint16(20, 1, true);
+    pcm.setUint16(22, 1, true);
+    pcm.setUint32(24, 8000, true);
+    pcm.setUint32(28, 8000, true);
+    pcm.setUint16(32, 1, true);
+    pcm.setUint16(34, 8, true);
+    header.set(encoder.encode('data'), 36);
+    pcm.setUint32(40, 8000 * 30, true);
+    const clip = btoa(String.fromCharCode(...header) + String.fromCharCode(128).repeat(8000 * 30));
+    await page.route('**/tvPlaybackSource.ts*', async route => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.has('original')) return route.continue();
+        url.searchParams.set('original', '1');
+        await route.fulfill({ contentType: 'application/javascript', body: `
+            export * from '${url.pathname}${url.search}';
+            import { TvPlaybackSourceError } from '${url.pathname}${url.search}';
+            export const loadTvSongAudio = async song => {
+                const attempts = Number(sessionStorage.getItem('loads') || 0) + 1;
+                sessionStorage.setItem('loads', String(attempts));
+                const reason = sessionStorage.getItem('failure');
+                if (reason === 'broken') return { song, localSong: null, audioSrc: 'data:audio/wav;base64,YnJva2Vu' };
+                if (reason === 'local-file-unavailable') throw new TvPlaybackSourceError(reason);
+                if (reason) throw new TvPlaybackSourceError(reason, {
+                    case: reason, providerId: 'netease', operation: 'audio', facts: { signedOut: true },
+                });
+                if (sessionStorage.getItem('offline')) throw new TvPlaybackSourceError('unreachable');
+                return { song, localSong: null, audioSrc: 'data:audio/wav;base64,${clip}' };
+            };
+            export const loadTvSongLyrics = async ({ song, onLyrics }) => onLyrics(song?.name === '日落公路'
+                ? { lines: [
+                    { startTime: 0, endTime: 5, fullText: '天色慢慢亮起来', words: [] },
+                    { startTime: 5, endTime: 30, fullText: '风把夏天吹向了海', words: [] },
+                ] } : null);
+        ` });
+    });
+    await page.addInitScript(useOnline => {
+        if (!localStorage.getItem('folia_car_player_look')) {
+            localStorage.setItem('folia_car_player_look', JSON.stringify({ dock: 'violetLyrics' }));
+        }
+        localStorage.setItem('folia_recent_plays', JSON.stringify({
+            '#local:': ['山间晚风', '日落公路', '遥远的海岸线'.repeat(10), '夜色渐浓', '星河', '城市漫游', '晴日', '晨光'].map((name, id) => ({
+                name, id: id + 1, artists: [{ id, name: 'Folia Studio' }],
+                album: { id, name, coverUrl: id === 0 ? 'https://p1.music.126.net/folia-car-fixture' : undefined },
+                durationMs: 183000 + id * 7200, sourceRef: useOnline
+                    ? { kind: 'online', providerId: 'netease', mediaId: String(id + 1) }
+                    : { kind: 'local', mediaId: String(id + 1) },
+            })),
+        }));
+    }, online);
+}
+
+test('system catalog plays just the selected song and yields to a newer car playback action', async ({ page }) => {
+    await seedCarAudio(page, true);
+    await page.addInitScript(() => {
+        let listener: (() => void) | undefined;
+        let pending: Promise<unknown> | undefined;
+        let resolveSelection: (value: unknown) => void = () => undefined;
+        const host = window as unknown as { Capacitor?: unknown; CapacitorCustomPlatform?: { name: string } };
+        host.CapacitorCustomPlatform = { name: 'android' };
+        host.Capacitor = {
+            getPlatform: () => 'android',
+            Plugins: {
+                FoliaNative: {
+                    updatePlaybackState: (payload: { queue: unknown[] }) => {
+                        sessionStorage.setItem('testNativeQueueSize', String(payload.queue.length));
+                        return Promise.resolve();
+                    },
+                    clearPlaybackState: () => Promise.resolve(),
+                    updateCarMediaCatalog: ({ snapshot }: { snapshot: { recent: unknown[] } }) => {
+                        sessionStorage.setItem('testRecentCatalogSize', String(snapshot.recent.length));
+                    },
+                    consumeCarCatalogSelection: () => {
+                        const selection = pending;
+                        pending = undefined;
+                        if (selection) document.documentElement.dataset.testCatalogConsuming = 'true';
+                        return selection ?? Promise.resolve({});
+                    },
+                    addListener: (event: string, handler: () => void) => {
+                        if (event === 'carCatalogSelection') listener = handler;
+                        return { remove: () => Promise.resolve() };
+                    },
+                },
+            },
+        };
+        document.addEventListener('test-catalog-select', () => {
+            pending = new Promise(resolve => { resolveSelection = resolve; });
+            listener?.();
+        });
+        document.addEventListener('test-catalog-resolve', event => {
+            resolveSelection((event as CustomEvent<unknown>).detail);
+        });
+    });
+    await page.goto('/car.html');
+    await expect.poll(() => page.evaluate(() => Number(sessionStorage.getItem('testRecentCatalogSize')))).toBeGreaterThan(1);
+    const select = () => page.evaluate(() => {
+        delete document.documentElement.dataset.testCatalogConsuming;
+        document.dispatchEvent(new Event('test-catalog-select'));
+    });
+    const resolve = (id: number, key: string) => page.evaluate(detail => {
+        document.dispatchEvent(new CustomEvent('test-catalog-resolve', { detail }));
+    }, { id, group: 'recent', key });
+    await select();
+    await expect(page.locator('html')).toHaveAttribute('data-test-catalog-consuming', 'true');
+    await resolve(1, 'online:netease:2');
+    await expect(page.locator('.tv-control-song strong').first()).toHaveText('日落公路');
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('testNativeQueueSize'))).toBe('1');
+    const audio = page.locator('audio').first();
+    await expect(audio).toHaveJSProperty('paused', false);
+
+    await select();
+    await expect(page.locator('html')).toHaveAttribute('data-test-catalog-consuming', 'true');
+    await page.locator('[data-tv-focus-key="controls-play"]').tap();
+    await expect(audio).toHaveJSProperty('paused', true);
+    await resolve(2, 'online:netease:1');
+    await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    await expect(audio).toHaveJSProperty('paused', true);
+    await expect(page.locator('.tv-control-song strong').first()).toHaveText('日落公路');
+    expect(await page.evaluate(() => sessionStorage.getItem('loads'))).toBe('1');
+});
+
+test('car restores paused audio at the saved queue position only', async ({ page }) => {
+    await seedCarAudio(page);
+    await page.route('https://p1.music.126.net/folia-car-fixture*', route => route.abort());
+    await page.goto('/car.html', { waitUntil: 'commit' });
+    const tap = (key: string) => page.locator(`[data-tv-focus-key="${key}"]`).tap();
+    const audio = page.locator('audio').first();
+    const position = () => audio.evaluate((el: HTMLAudioElement) => el.currentTime);
+    await tap('car-play');
+    await expect.poll(position).toBeGreaterThan(0);
+    await tap('car-next');
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    await expect.poll(position).toBeGreaterThan(0);
+    await tap('car-play');
+    await audio.evaluate((el: HTMLAudioElement) => { el.currentTime = 16.5; });
+    await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('folia_car_playback_position') || '{}') as { seconds?: number }).seconds)).toBe(16.5);
+    await page.reload({ waitUntil: 'commit' });
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    await expect(audio).toHaveJSProperty('paused', true);
+    const slider = page.locator('.tv-car-console input');
+    await expect.poll(async () => Number(await slider.inputValue())).toBeCloseTo(16.5, 1);
+    await slider.evaluate((el: HTMLInputElement) => {
+        el.value = '10';
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.reload({ waitUntil: 'commit' });
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    await expect.poll(async () => Number(await slider.inputValue())).toBeCloseTo(10, 1);
+    await tap('car-play');
+    await expect.poll(position).toBeGreaterThan(10);
+    expect(await position()).toBeLessThan(12);
+    await tap('car-next');
+    await expect(page.locator('.car-song-copy strong')).toHaveText('遥远的海岸线'.repeat(10));
+    await expect.poll(position).toBeLessThan(2);
+    await expect(audio).toHaveJSProperty('paused', false);
+});
+
+test('car retries an unavailable online track once connectivity returns', async ({ page, context }) => {
+    await seedCarAudio(page, true);
+    await page.goto('/car.html');
+    const play = page.locator('[data-tv-focus-key="car-play"]');
+    await expect(play).toBeVisible();
+    await page.evaluate(() => sessionStorage.setItem('offline', '1'));
+    await context.setOffline(true);
+    await play.tap();
+    const loads = () => page.evaluate(() => Number(sessionStorage.getItem('loads')));
+    await expect.poll(loads).toBe(1);
+    await page.evaluate(() => sessionStorage.removeItem('offline'));
+    await context.setOffline(false);
+    await expect.poll(loads, { timeout: 5000 }).toBe(2);
+    const audio = page.locator('audio').first();
+    await expect(audio).toHaveJSProperty('paused', false);
+    await audio.evaluate((el: HTMLAudioElement) => { el.currentTime = 12; });
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(12);
+    await context.setOffline(true);
+    await audio.evaluate((el: HTMLAudioElement) => {
+        Object.defineProperty(el, 'error', { configurable: true, value: { code: 2 } });
+        el.dispatchEvent(new Event('error'));
+        Reflect.deleteProperty(el, 'error');
+    });
+    await context.setOffline(false);
+    await expect.poll(loads, { timeout: 5000 }).toBe(3);
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(12);
+    await expect(audio).toHaveJSProperty('paused', false);
+});
+
+test('car pause cancels offline recovery until the driver presses play', async ({ page, context }) => {
+    await seedCarAudio(page, true);
+    await page.goto('/car.html');
+    const play = page.locator('[data-tv-focus-key="car-play"]');
+    await expect(play).toBeVisible();
+    const playLabel = await play.getAttribute('aria-label');
+    await page.evaluate(() => sessionStorage.setItem('offline', '1'));
+    await context.setOffline(true);
+    await play.tap();
+    const loads = () => page.evaluate(() => Number(sessionStorage.getItem('loads')));
+    await expect.poll(loads).toBe(1);
+    await expect.poll(() => play.getAttribute('aria-label')).not.toBe(playLabel);
+    await play.tap();
+    await expect.poll(() => play.getAttribute('aria-label')).toBe(playLabel);
+    await page.evaluate(() => sessionStorage.removeItem('offline'));
+    await context.setOffline(false);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+    expect(await loads()).toBe(1);
+    await expect(page.locator('audio').first()).toHaveJSProperty('paused', true);
+    await play.tap();
+    await expect.poll(loads).toBe(2);
+    await expect(page.locator('audio').first()).toHaveJSProperty('paused', false);
+});
+
+test('car identifies playback failures in the toolbar and full player', async ({ page }, testInfo) => {
+    await seedCarAudio(page, true);
+    await page.addInitScript(() => localStorage.setItem('folia_tv_play_mode', 'single'));
+    await page.goto('/car.html');
+    const detail = page.locator('.car-song-copy small');
+    await page.route('https://p1.music.126.net/folia-car-fixture*', route => route.abort());
+    for (const [reason, message] of [
+        ['sign-in-needed', '登录后才能播放'],
+        ['subscription-required', '需要会员'],
+        ['taken-down', '歌曲已下架'],
+        ['no-audio', '未返回音频'],
+        ['unreachable', '无法连接'],
+    ]) {
+        await page.evaluate(value => sessionStorage.setItem('failure', value), reason);
+        await page.locator('[data-tv-focus-key="car-play"]').tap();
+        if (reason === 'unreachable') await expect(detail).toContainText('正在重试');
+        await expect(detail).toContainText(message);
+    }
+    await page.locator('[data-tv-focus-key="car-open-player"]').tap();
+    await expect(page.locator('.car-theme-status')).toContainText('无法连接');
+    await expect(page.locator('.car-cockpit')).toBeHidden();
+    await expect(page.locator('.car-theme-status')).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath('car-failure.png') });
+});
+
+test('car limits automatic skips, preserves login failures and cancels on pause', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await seedCarAudio(page, true);
+    await page.goto('/car.html');
+    const key = (id: string) => page.locator(`[data-tv-focus-key="${id}"]`);
+    const toggle = key('settings-skip-unplayable');
+    await key('car-section-settings').tap();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await page.reload();
+    await key('car-section-settings').tap();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await page.screenshot({ path: testInfo.outputPath('skip-setting.png') });
+    const fail = (reason: string) => page.evaluate(value => sessionStorage.setItem('failure', value), reason);
+    const detail = page.locator('.car-song-copy small');
+    const loads = () => page.evaluate(() => Number(sessionStorage.getItem('loads')));
+    await fail('sign-in-needed');
+    await key('car-play').tap();
+    await expect(detail).toContainText('登录后才能播放');
+    await fail('taken-down');
+    await key('car-play').tap();
+    await expect(detail).toContainText('歌曲已下架 · 3 秒后跳到下一首');
+    await key('car-play').tap();
+    await expect(detail).toHaveText('歌曲已下架');
+    expect(await loads()).toBe(2);
+    await key('car-play').tap();
+    await expect.poll(loads, { timeout: 10000 }).toBe(5);
+    await expect(detail).toHaveText('歌曲已下架');
+    await expect(page.locator('.car-song-copy strong')).toHaveText('遥远的海岸线'.repeat(10));
+    await page.evaluate(() => sessionStorage.removeItem('failure'));
+    await key('car-play').tap();
+    await expect(page.locator('audio').first()).toHaveJSProperty('paused', false);
+});
+
+test('car skips missing local tracks and allows cancelling decoder errors', async ({ page }) => {
+    await seedCarAudio(page);
+    await page.addInitScript(() => localStorage.setItem('folia_auto_skip_unplayable', 'true'));
+    await page.goto('/car.html');
+    const play = page.locator('[data-tv-focus-key="car-play"]');
+    const detail = page.locator('.car-song-copy small');
+    await page.evaluate(() => sessionStorage.setItem('failure', 'local-file-unavailable'));
+    await play.tap();
+    await expect(detail).toContainText('本地文件不可用 ·');
+    await page.evaluate(() => sessionStorage.removeItem('failure'));
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    const audio = page.locator('audio').first();
+    await expect(audio).toHaveJSProperty('paused', false);
+    await audio.evaluate((el: HTMLAudioElement) => {
+        el.pause();
+        Object.defineProperty(el, 'error', { configurable: true, value: { code: 3 } });
+        el.dispatchEvent(new Event('error'));
+    });
+    await expect(detail).toContainText('秒后跳到下一首');
+    await play.tap();
+    await expect(detail).not.toContainText('秒后跳到下一首');
+    await expect(audio).toHaveJSProperty('paused', true);
+});
+
+test('car rejects invalid audio, exhausts the online retry budget and skips once', async ({ page }) => {
+    await seedCarAudio(page, true);
+    await page.addInitScript(() => localStorage.setItem('folia_auto_skip_unplayable', 'true'));
+    await page.goto('/car.html');
+    await page.evaluate(() => sessionStorage.setItem('failure', 'broken'));
+    await page.locator('[data-tv-focus-key="car-play"]').tap();
+    const detail = page.locator('.car-song-copy small');
+    await expect(detail).toContainText('音频无法播放 ·');
+    expect(await page.evaluate(() => sessionStorage.getItem('loads'))).toBe('4');
+    await page.evaluate(() => sessionStorage.removeItem('failure'));
+    await expect(page.locator('.car-song-copy strong')).toHaveText('日落公路');
+    await expect(page.locator('audio').first()).toHaveJSProperty('paused', false);
 });

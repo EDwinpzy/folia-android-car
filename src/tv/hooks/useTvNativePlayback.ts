@@ -77,7 +77,8 @@ export const useTvNativePlayback = (
 
     useEffect(() => {
         if (!plugin || exitRequestedRef.current) return;
-        const audioPosition = audioRef.current?.currentTime;
+        const audioPosition = launchTarget === 'car' && !audioRef.current?.readyState
+            ? undefined : audioRef.current?.currentTime;
         const positionSeconds = typeof audioPosition === 'number' && Number.isFinite(audioPosition)
             ? audioPosition
             : currentTime.get();
