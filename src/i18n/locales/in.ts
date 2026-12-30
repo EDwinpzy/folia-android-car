@@ -1852,6 +1852,7 @@ export default {
     "localServiceStopped": "Layanan lokal {{provider}} tidak berjalan",
     "retryLater": "{{provider}}: coba lagi nanti",
     "signInNeeded": "Sesi masuk {{provider}} kedaluwarsa",
+    "signInRequired": "Masuk ke {{provider}} untuk memutar",
     "noAudio": "{{provider}} tidak mengembalikan audio",
     "audioUnplayable": "Audio tidak dapat diputar",
     "refused": "Permintaan ditolak oleh {{provider}}",
@@ -1867,6 +1868,7 @@ export default {
     "noteMaybeRegion": "Mungkin dibatasi di wilayah Anda",
     "skipCountdown": "Lanjut ke lagu berikutnya dalam {{seconds}} detik",
     "signIn": "Masuk",
+    "openLogin": "Masuk",
     "openSetup": "Pengaturan pemutaran"
   },
   "home": {

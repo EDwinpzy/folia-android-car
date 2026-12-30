@@ -8,6 +8,8 @@ import type { TvPlaybackStatus } from '../model/tvTypes';
 
 const TV_CLOCK_FRAME_MS = 1000 / 30;
 
+const readMediaError = (audio: HTMLAudioElement): MediaError | null => audio.error;
+
 export type TvAudioTransport = {
     nativeMedia?: MediaShim | null;
     nativePlayPending?: boolean;
@@ -35,7 +37,7 @@ export const useTvAudioTransport = ({
     onError,
 }: {
     onEnded: () => void;
-    onError: () => void;
+    onError: (error: MediaError | null) => void;
 }): TvAudioTransport => {
     const nativeAudio = useRef<ReturnType<typeof openCarNativeAudio>>(null);
     const media = useRef<MediaShim | null>(null);
@@ -56,6 +58,8 @@ export const useTvAudioTransport = ({
     const [positionRevision, setPositionRevision] = useState(0);
     const endedRef = useRef(onEnded);
     const errorRef = useRef(onError);
+    const hasMediaErrorRef = useRef(false);
+    const loadIdRef = useRef(0);
     endedRef.current = onEnded;
     errorRef.current = onError;
 
@@ -63,6 +67,8 @@ export const useTvAudioTransport = ({
         disposeNative();
         setNativeMedia(null);
         setNativePlayPending(false);
+        loadIdRef.current += 1;
+        hasMediaErrorRef.current = false;
         const audio = audioRef.current;
         if (audio) {
             audio.pause();
@@ -79,6 +85,7 @@ export const useTvAudioTransport = ({
         disposeNative();
         setNativeMedia(null);
         setNativePlayPending(false);
+        hasMediaErrorRef.current = true;
         audioRef.current?.pause();
         setStatus('error');
     }, [disposeNative]);
@@ -86,6 +93,9 @@ export const useTvAudioTransport = ({
     const loadWebSource = useCallback((audioSrc: string, autoPlay: boolean, initialTime = 0) => {
         const audio = audioRef.current;
         if (!audio) return;
+        const currentLoadId = loadIdRef.current + 1;
+        loadIdRef.current = currentLoadId;
+        hasMediaErrorRef.current = false;
         setStatus('loading');
         currentTime.set(initialTime);
         audio.src = audioSrc;
@@ -96,7 +106,14 @@ export const useTvAudioTransport = ({
             return;
         }
         void audio.play().catch(() => {
-            if (audio.src === audioSrc) setStatus(current => current === 'error' || audio.error ? 'error' : 'paused');
+            if (loadIdRef.current !== currentLoadId) return;
+            if (hasMediaErrorRef.current || audio.error) {
+                hasMediaErrorRef.current = true;
+                setStatus('error');
+                errorRef.current(audio.error ?? null);
+                return;
+            }
+            setStatus('paused');
         });
     }, [currentTime]);
 
@@ -148,7 +165,9 @@ export const useTvAudioTransport = ({
         media.current?.markPaused();
         setNativePlayPending(false);
         audioRef.current?.pause();
-        setStatus(current => (current === 'idle' || current === 'error' ? current : 'paused'));
+        setStatus(current => (
+            current === 'error' || current === 'idle' || hasMediaErrorRef.current ? current : 'paused'
+        ));
     }, []);
 
     const resume = useCallback(async (): Promise<boolean> => {
@@ -159,11 +178,24 @@ export const useTvAudioTransport = ({
         }
         const audio = audioRef.current;
         if (!audio?.src) return false;
+        if (audio.error) {
+            hasMediaErrorRef.current = true;
+            setStatus('error');
+            errorRef.current(audio.error);
+            return false;
+        }
         try {
             await audio.play();
             return true;
         } catch {
-            setStatus(current => current === 'error' || audio.error ? 'error' : 'paused');
+            const mediaError = readMediaError(audio);
+            if (hasMediaErrorRef.current || mediaError) {
+                hasMediaErrorRef.current = true;
+                setStatus('error');
+                errorRef.current(mediaError);
+            } else {
+                setStatus('paused');
+            }
             return false;
         }
     }, []);
@@ -210,16 +242,19 @@ export const useTvAudioTransport = ({
         };
         const handlePlaying = () => setStatus('playing');
         const handlePause = () => {
-            if (!audio.ended) setStatus(current => (current === 'loading' || current === 'error' ? current : 'paused'));
+            if (!audio.ended && !hasMediaErrorRef.current) {
+                setStatus(current => (current === 'loading' || current === 'error' ? current : 'paused'));
+            }
         };
         const handleEnded = () => {
             setStatus('paused');
             endedRef.current();
         };
         const handleError = () => {
-            if (!audio.currentSrc) return;
+            if (!audio.currentSrc && !audio.getAttribute('src')) return;
+            hasMediaErrorRef.current = true;
             setStatus('error');
-            errorRef.current();
+            errorRef.current(audio.error ?? null);
         };
         const handleSeeked = () => {
             currentTime.set(audio.currentTime);

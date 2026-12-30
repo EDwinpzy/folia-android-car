@@ -22,6 +22,10 @@
     margin-left: calc(clamp(54px, 7.6vh, 90px) + 8px);
 }
 
+.car-themed-player[data-car-dock]:not([data-car-dock="cinemaFull"]) .car-driving-toggle {
+    margin-left: clamp(8px, 2vw, 24px);
+}
+
 .tv-app.is-car .car-themed-player[data-car-driving] {
     --car-player-action-size: clamp(48px, 8vh, 112px);
     --car-player-transport-height: clamp(64px, 14vh, 148px);

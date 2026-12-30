@@ -1,6 +1,5 @@
 // src/tv/services/tvPlaybackSource.ts
 
-import type { OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 import { getLocalSong } from '../../services/db';
 import { getAudioFromLocalSong } from '../../services/localMusicService';
 import {
@@ -15,6 +14,7 @@ import { isLocalPlaybackSong } from '../../utils/appPlaybackGuards';
 import { resolveLocalSongLyrics } from '../../utils/lyrics/localSongLyrics';
 import { useLyricSettingsStore } from '../../stores/useLyricSettingsStore';
 import { resolveTvCoverUrl, TV_COVER_SIZE } from './tvCoverUrl';
+import type { OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 
 export { resolveTvCoverUrl, TV_COVER_SIZE } from './tvCoverUrl';
 
@@ -30,7 +30,6 @@ export type TvResolvedAudioSource = {
 
 export class TvPlaybackSourceError extends Error {
     readonly reason: string;
-
     readonly failure?: OnlineFailure;
 
     constructor(reason: string, failure?: OnlineFailure) {

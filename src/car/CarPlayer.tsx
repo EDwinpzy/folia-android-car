@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { useMotionValueEvent } from 'framer-motion';
-import { CarFront, ChevronLeft, Play } from 'lucide-react';
+import { CarFront, ChevronLeft, ListMusic, Play } from 'lucide-react';
 import { carPlaybackNotice } from './carPlaybackNotice';
 import { useTranslation } from 'react-i18next';
 import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
+import { getOnlineProviderIdForSong } from '../utils/appPlaybackGuards';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import { TvControlDock } from '../tv/components/TvControlDock';
 import { useTvSongLike } from '../tv/hooks/useTvSongLike';
@@ -12,8 +13,10 @@ import { findTvActiveLineIndex } from '../tv/model/tvLyricTimeline';
 import { resolveTvTouchGesture } from '../tv/model/tvTouchGesture';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { resolveTvSongCoverUrl, TV_COVER_SIZE } from '../tv/services/tvPlaybackSource';
+import { getTvPlaybackErrorNotice } from '../tv/model/tvPlaybackNotice';
 import type { SongResult } from '../types';
 import type { CarPlayerLook } from '../types/carPlayerLook';
+import type { OnlineProviderId } from '../types/onlineMusic';
 import { useCarPlayerEntrance } from './carMotion';
 import { CarDrivingStage } from './CarDrivingStage';
 import { CarPlayerCover } from './CarPlayerCover';
@@ -30,15 +33,15 @@ const hasCarDockMetaLayout = (dock: CarPlayerLook['dock']): boolean => (
 
 // Both layouts share the same controls, focus keys and player model.
 export const CarPlayer = ({
-    player, inert, onBack, onOpenQueue, onOpenEffects, onSeekingChange, onSongLikeChanged,
+    player, inert, onBack, onOpenQueue, onSeekingChange, onSongLikeChanged, onOpenAccount,
 }: {
     player: TvPlayerModel;
     inert: boolean;
     onBack: () => void;
     onOpenQueue: () => void;
-    onOpenEffects: () => void;
     onSeekingChange: (seeking: boolean) => void;
     onSongLikeChanged: (song: SongResult, liked: boolean) => void;
+    onOpenAccount?: (providerId?: OnlineProviderId) => void;
 }) => {
     const { t } = useTranslation();
     const look = useCarPlayerSettingsStore(state => state.carPlayerLook);
@@ -49,9 +52,31 @@ export const CarPlayer = ({
     const copyRef = useRef<HTMLDivElement>(null);
     const [driving, setDriving] = useState(false);
     const dockMetaLayout = hasCarDockMetaLayout(look.dock);
+    const topbarQueue = !driving && look.dock !== 'cinemaFull';
     useCarPlayerEntrance(pageRef, artRef, copyRef);
     const status = carPlaybackNotice(player, t) || (player.status === 'loading' ? t('tv.player.loading')
         : song && player.isLyricsLoading ? t('tv.player.lyricsLoading') : '') || like.notice?.text;
+    const errorNotice = getTvPlaybackErrorNotice(player, t);
+    const errorActionLabel = errorNotice?.action === 'login'
+        ? t('failure.openLogin')
+        : errorNotice?.action === 'retry' ? t('tv.collection.retry') : '';
+    const errorAction = errorActionLabel && !inert && (
+        <button
+            type="button"
+            className="car-playback-error-action"
+            data-tv-focusable="true"
+            data-tv-focus-key="car-playback-error-action"
+            onClick={() => {
+                if (errorNotice?.action === 'login') {
+                    onOpenAccount?.(song ? getOnlineProviderIdForSong(song) ?? undefined : undefined);
+                } else {
+                    player.resumeCurrent();
+                }
+            }}
+        >
+            {errorActionLabel}
+        </button>
+    );
 
     return (
         <div ref={pageRef} id="tv-layer-player" data-tv-layer="controls" data-tv-car-controls
@@ -74,26 +99,38 @@ export const CarPlayer = ({
                     <CarFront size={22} aria-hidden="true" />
                     {t('tv.car.drivingMode')}
                 </button>
+                {topbarQueue && (
+                    <span className="car-player-topbar-actions">
+                        <button type="button" className="is-utility" data-tv-focusable="true"
+                            data-tv-focus-key="controls-queue" disabled={inert}
+                            onClick={onOpenQueue} aria-label={t('tv.player.queue')}>
+                            <ListMusic size={21} />
+                        </button>
+                    </span>
+                )}
             </div>
             {driving
                 ? <CarDrivingStage player={player} status={status} />
-                : <CarThemedStage player={player} look={look} dockMetaLayout={dockMetaLayout} artRef={artRef} copyRef={copyRef} status={status} />}
+                : <CarThemedStage player={player} look={look} dockMetaLayout={dockMetaLayout}
+                    artRef={artRef} copyRef={copyRef} status={status} errorAction={errorAction} />}
             <TvControlDock player={player} like={like} constrained car blocked={inert}
                 photonWave={!driving && (!look.lighting || look.lighting === 'preset') && look.dock === 'violetLyrics'}
-                capsuleTransport={!driving && (look.dock === 'cinemaFull' || dockMetaLayout)}
-                onOpenQueue={onOpenQueue} onOpenEffects={driving ? undefined : onOpenEffects}
+                capsuleTransport={!driving && look.dock === 'cinemaFull'}
+                hideUtilities={topbarQueue}
+                onOpenQueue={onOpenQueue}
                 onPrevious={player.skipPrevious} onSeekingChange={onSeekingChange} />
         </div>
     );
 };
 
-const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status }: {
+const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status, errorAction }: {
     player: TvPlayerModel;
     look: CarPlayerLook;
     dockMetaLayout: boolean;
     artRef: RefObject<HTMLDivElement | null>;
     copyRef: RefObject<HTMLDivElement | null>;
     status?: string;
+    errorAction?: ReactNode;
 }) => {
     const { t } = useTranslation();
     const song = player.currentSong;
@@ -120,7 +157,7 @@ const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status 
     const lyricDragRef = useRef<{ id: number; startY: number; startScrollTop: number; pointerType: string; moved: boolean } | null>(null);
     const settleTimerRef = useRef<number | null>(null);
     const lastLinesRef = useRef(lines);
-    const lastDockRef = useRef(look.dock);
+    const lastDockRef = useRef<string | null>(null);
 
     const clearSettleTimer = useCallback(() => {
         if (settleTimerRef.current !== null) {
@@ -170,6 +207,7 @@ const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status 
     useEffect(() => () => clearSettleTimer(), [clearSettleTimer]);
 
     const index = cursor.lines === lines ? cursor.index : -1;
+    const lyricAnchorRatio = isLiquidMesh ? 0.5 : LYRIC_ANCHOR_RATIO;
 
     const scrollToLine = useCallback((lineIndex: number, behavior: ScrollBehavior) => {
         const viewport = viewportRef.current;
@@ -181,15 +219,15 @@ const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status 
         }
         const targetTop = Math.max(
             0,
-            row.offsetTop - (viewport.clientHeight - row.offsetHeight) * LYRIC_ANCHOR_RATIO,
+            row.offsetTop - (viewport.clientHeight - row.offsetHeight) * lyricAnchorRatio,
         );
         viewport.scrollTo({ top: Math.round(targetTop), behavior });
-    }, []);
+    }, [lyricAnchorRatio]);
 
     const findCenteredLineIndex = useCallback((): number => {
         const viewport = viewportRef.current;
         if (!viewport || !lines?.length) return -1;
-        const anchorY = viewport.scrollTop + viewport.clientHeight * LYRIC_ANCHOR_RATIO;
+        const anchorY = viewport.scrollTop + viewport.clientHeight * lyricAnchorRatio;
         let bestIndex = 0;
         let bestDistance = Number.POSITIVE_INFINITY;
         for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
@@ -203,7 +241,7 @@ const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status 
             }
         }
         return bestIndex;
-    }, [lines]);
+    }, [lines, lyricAnchorRatio]);
 
     const commitScrubLine = useCallback((targetIndex: number) => {
         clearSettleTimer();
@@ -353,7 +391,7 @@ const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status 
     const metaBlock = (
         <div className="car-player-meta">
             <h1 className="car-player-title">{songName}</h1>
-            {!isCinemaFull && <span className="car-theme-artist">{artist}</span>}
+            <span className="car-theme-artist">{artist}</span>
         </div>
     );
 
@@ -397,6 +435,7 @@ const CarThemedStage = ({ player, look, dockMetaLayout, artRef, copyRef, status 
                 <div ref={copyRef} className="car-theme-copy">
                     {!isLiquidMesh && !dockMetaLayout && metaBlock}
                     {status && <p className="car-theme-status" role="status">{status}</p>}
+                    {errorAction}
                     {lines?.length ? (
                         <div className={scrubLine ? 'car-lyrics-shell is-scrubbing' : 'car-lyrics-shell'}>
                             {scrubLine && (

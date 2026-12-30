@@ -33,7 +33,13 @@ export const getTvFocusLayerRoot = (layer: TvLayerId): HTMLElement | null => {
 export const getTvFocusableElements = (layer: TvLayerId): HTMLElement[] => {
     const root = getTvFocusLayerRoot(layer);
     if (!root) return [];
-    return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(element => (
+    const owned = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+    // 车机播放页的「去登录 / 重试」按钮画在舞台文案区（不属于底栏网格，不破坏 6 款主题布局），
+    // 但它属于 controls 交互层，方向键/旋钮要能直接聚焦到它。
+    const delegated = Array.from(document.querySelectorAll<HTMLElement>(
+        `[data-tv-focus-layer="${layer}"] ${FOCUSABLE_SELECTOR}, ${FOCUSABLE_SELECTOR}[data-tv-focus-layer="${layer}"]`,
+    ));
+    return [...new Set([...owned, ...delegated])].filter(element => (
         !element.closest('[inert]') && element.getClientRects().length > 0
     ));
 };

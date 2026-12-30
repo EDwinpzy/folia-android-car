@@ -7,6 +7,9 @@ import {
     ListMusic,
     Pause,
     Play,
+    Repeat,
+    Repeat1,
+    Shuffle,
     SkipBack,
     SkipForward,
     Sparkles,
@@ -69,6 +72,7 @@ export const TvControlDock = ({
     car = false,
     photonWave = false,
     capsuleTransport = false,
+    hideUtilities = false,
     blocked = false,
     onPrevious = player.previous,
 }: {
@@ -81,12 +85,36 @@ export const TvControlDock = ({
     car?: boolean;
     photonWave?: boolean;
     capsuleTransport?: boolean;
+    hideUtilities?: boolean;
     blocked?: boolean;
     onPrevious?: () => void;
 }) => {
     const { t } = useTranslation();
     const song = player.currentSong;
     const coverUrl = resolveTvSongCoverUrl(song, TV_COVER_SIZE.row);
+    const playModeLabel = player.playMode === 'single'
+        ? t('tv.player.playModeSingle')
+        : player.playMode === 'shuffle'
+            ? t('tv.player.playModeShuffle')
+            : t('tv.player.playModeList');
+    const playModeButton = (
+        <button
+            type="button"
+            className={`is-utility${player.playMode !== 'list' ? ' is-active-mode' : ''}`}
+            data-tv-focusable="true"
+            data-tv-focus-key="controls-play-mode"
+            disabled={blocked}
+            onClick={player.cyclePlayMode}
+            aria-label={playModeLabel}
+            title={playModeLabel}
+        >
+            {player.playMode === 'single'
+                ? <Repeat1 size={21} />
+                : player.playMode === 'shuffle'
+                    ? <Shuffle size={21} />
+                    : <Repeat size={21} />}
+        </button>
+    );
     const likeButton = (
         <button
             type="button"
@@ -135,7 +163,12 @@ export const TvControlDock = ({
                     data-tv-focus-group="controls-actions"
                     data-tv-focus-axis="horizontal"
                 >
-                    {car && !capsuleTransport && likeButton}
+                    {car && !capsuleTransport && (
+                        <span className="car-control-actions">
+                            {playModeButton}
+                            {likeButton}
+                        </span>
+                    )}
                     <span className="tv-control-transport">
                         <button
                             type="button"
@@ -170,35 +203,38 @@ export const TvControlDock = ({
                         >
                             <SkipForward size={24} fill="currentColor" />
                         </button>
+                        {car && capsuleTransport && playModeButton}
                         {car && capsuleTransport && likeButton}
                     </span>
-                    <span className="tv-control-utilities">
-                        {!car && likeButton}
-                        <button
-                            type="button"
-                            className="is-utility"
-                            data-tv-focusable="true"
-                            data-tv-focus-key="controls-queue"
-                            disabled={blocked}
-                            onClick={onOpenQueue}
-                            aria-label={t('tv.player.queue')}
-                        >
-                            <ListMusic size={21} />
-                        </button>
-                        {onOpenEffects && (
+                    {!hideUtilities && (
+                        <span className="tv-control-utilities">
+                            {!car && likeButton}
                             <button
                                 type="button"
                                 className="is-utility"
                                 data-tv-focusable="true"
-                                data-tv-focus-key="controls-effects"
+                                data-tv-focus-key="controls-queue"
                                 disabled={blocked}
-                                onClick={onOpenEffects}
-                                aria-label={t(car ? 'tv.carThemes.presets' : 'tv.effects.open')}
+                                onClick={onOpenQueue}
+                                aria-label={t('tv.player.queue')}
                             >
-                                <Sparkles size={21} />
+                                <ListMusic size={21} />
                             </button>
-                        )}
-                    </span>
+                            {onOpenEffects && (
+                                <button
+                                    type="button"
+                                    className="is-utility"
+                                    data-tv-focusable="true"
+                                    data-tv-focus-key="controls-effects"
+                                    disabled={blocked}
+                                    onClick={onOpenEffects}
+                                    aria-label={t(car ? 'tv.carThemes.presets' : 'tv.effects.open')}
+                                >
+                                    <Sparkles size={21} />
+                                </button>
+                            )}
+                        </span>
+                    )}
                 </div>
             </div>
         </section>

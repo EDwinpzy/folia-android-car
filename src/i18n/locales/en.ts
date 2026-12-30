@@ -1957,6 +1957,7 @@ export default {
     "localServiceStopped": "The local {{provider}} service is not running",
     "retryLater": "{{provider}}: try again later",
     "signInNeeded": "{{provider}} sign-in expired",
+    "signInRequired": "Sign in to {{provider}}",
     "noAudio": "{{provider}} returned no audio",
     "audioUnplayable": "The audio cannot be played",
     "refused": "Request refused by {{provider}}",
@@ -1972,6 +1973,7 @@ export default {
     "noteMaybeRegion": "May be restricted in your region",
     "skipCountdown": "Skipping to the next song in {{seconds}}s",
     "signIn": "Sign in",
+    "openLogin": "Sign in",
     "openSetup": "Playback setup"
   },
   "home": {

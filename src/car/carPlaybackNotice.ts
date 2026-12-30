@@ -12,7 +12,10 @@ const failureTitle = (
     if (player.sourceFailure?.case === 'sign-in-needed' && player.sourceFailure.facts.signedOut) {
         return t('status.songLoginRequired');
     }
-    if (player.sourceFailure) return onlineFailureMessage(player.sourceFailure, t).title;
+    if (player.sourceFailure) {
+        const { title, note } = onlineFailureMessage(player.sourceFailure, t);
+        return note ? `${title} · ${note}` : title;
+    }
     if (player.error === 'local-file-unavailable' || player.error === 'local-record-missing') {
         return t('tv.player.localFileUnavailable');
     }

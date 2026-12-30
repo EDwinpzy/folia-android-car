@@ -1,10 +1,8 @@
 // src/tv/hooks/useTvPlaybackQueue.ts
 
-import { mediaFailureOf, type OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 import { carFailureNext } from '../../car/carFailureSkip';
 import { watchCarNetwork } from '../../car/carNetworkRecovery';
 import { matchCarQueue, readCarPosition, saveCarPosition, trackCarPosition } from '../../car/carPlaybackPosition';
-import { getOnlineProviderIdForSong, getPlaybackSongKey } from '../../utils/appPlaybackGuards';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getFromCache, getLocalSong, saveToCache } from '../../services/db';
 import { retireBlobUrl } from '../../services/playbackBlobUrls';
@@ -17,7 +15,8 @@ import type { LyricData, SongResult } from '../../types';
 import type { VisualizerBackgroundMode, VisualizerMode } from '../../types';
 import type { PersonalFmLaunch } from '../../types/personalFm';
 import type { TvAudioTransport } from './useTvAudioTransport';
-import { isLocalPlaybackSong } from '../../utils/appPlaybackGuards';
+import { getOnlineProviderIdForSong, getPlaybackSongKey, isLocalPlaybackSong } from '../../utils/appPlaybackGuards';
+import { mediaFailureOf, onlineFailureOf, type OnlineFailure } from '../../services/onlineMusic/failure/onlineFailureCase';
 import {
     DEFAULT_VISUALIZER_BACKGROUND_MODE,
     DEFAULT_VISUALIZER_MODE,
@@ -74,6 +73,7 @@ export type TvPlaybackQueueModel = {
     skipSeconds: number;
     error: string | null;
     sourceFailure?: OnlineFailure;
+    handleMediaError: (media: { code?: number; message?: string } | null) => void;
     duration: number;
     isLyricsLoading: boolean;
     readPlaybackRevision: () => number;
@@ -321,8 +321,15 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                         ? loadError.message
                         : 'unknown';
                 setRecovering(false);
+                setSourceFailure(loadError instanceof TvPlaybackSourceError
+                    ? loadError.failure
+                    : isLocalPlaybackSong(song)
+                        ? undefined
+                        : onlineFailureOf(
+                            { operation: 'audio', providerId: getOnlineProviderIdForSong(song) ?? undefined },
+                            { error: loadError },
+                        ));
                 setError(reason);
-                if (isCar && loadError instanceof TvPlaybackSourceError) setSourceFailure(loadError.failure);
                 setIsLyricsLoading(false);
                 fail();
                 if (reason === 'unreachable') network.current?.sourceFailed();
@@ -428,6 +435,11 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         pauseTransport();
     }, [cancelSkip, pauseTransport]);
 
+    const handleMediaError = useCallback((media: { code?: number; message?: string } | null) => {
+        setSourceFailure(mediaFailureOf(media, getOnlineProviderIdForSong(tvSongRef.current) ?? undefined));
+        setError('media-error');
+    }, []);
+
     const resumeCurrent = useCallback(() => {
         playbackRevisionRef.current += 1;
         // Explicit system Play advances the pending skip without restarting the failed track.
@@ -439,12 +451,12 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         fmWaitingIndexRef.current = null;
         wantsPlayback.current = true;
         network.current?.resume();
-        if (hasSource && queueRef.current.length > 0 && !(isCar && audioRef.current?.error)) {
+        if (hasSource && transport.status !== 'error' && queueRef.current.length > 0 && !(isCar && audioRef.current?.error)) {
             void resume();
             return;
         }
         startPlayback(queueRef.current, indexRef.current, isCar ? currentTime.get() : 0);
-    }, [audioRef, currentTime, hasSource, isCar, resume, startPlayback]);
+    }, [audioRef, currentTime, hasSource, isCar, resume, startPlayback, transport.status]);
 
     const togglePlayback = useCallback(() => {
         if (transport.status === 'playing' || transport.nativePlayPending || recovering || skipSeconds > 0) {
@@ -648,6 +660,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         skipSeconds,
         error,
         sourceFailure,
+        handleMediaError,
         duration: transport.duration,
         isLyricsLoading,
         readPlaybackRevision,

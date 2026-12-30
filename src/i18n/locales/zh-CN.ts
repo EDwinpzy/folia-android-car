@@ -1957,6 +1957,7 @@ export default {
     "localServiceStopped": "{{provider}}本地服务未启动",
     "retryLater": "{{provider}}要求稍后再试",
     "signInNeeded": "{{provider}}登录已失效",
+    "signInRequired": "登录{{provider}}后播放",
     "noAudio": "{{provider}}未返回音频",
     "audioUnplayable": "音频无法播放",
     "refused": "请求被{{provider}}拒绝",
@@ -1972,6 +1973,7 @@ export default {
     "noteMaybeRegion": "可能受地区限制",
     "skipCountdown": "{{seconds}} 秒后跳到下一首",
     "signIn": "登录",
+    "openLogin": "去登录",
     "openSetup": "播放设置"
   },
   "home": {

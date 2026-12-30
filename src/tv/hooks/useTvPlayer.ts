@@ -15,11 +15,15 @@ import { useTvPlaybackQueue } from './useTvPlaybackQueue';
 export const useTvPlayer = (isCar = false): TvPlayerModel => {
     const usesNativeMediaSession = readTvNativePlaybackPlugin() !== null;
     const endedRef = useRef<() => void>(() => undefined);
+    const mediaErrorRef = useRef<(media: { code?: number; message?: string } | null) => void>(() => undefined);
     const transport = useTvAudioTransport({
         onEnded: () => endedRef.current(),
-        onError: () => undefined,
+        onError: error => {
+            mediaErrorRef.current(error ? { code: error.code, message: error.message } : null);
+        },
     });
     const playback = useTvPlaybackQueue(transport, isCar);
+    mediaErrorRef.current = playback.handleMediaError;
     endedRef.current = playback.handleEnded;
 
     useEffect(() => {
