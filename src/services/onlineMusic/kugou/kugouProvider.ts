@@ -40,6 +40,7 @@ import {
 } from './kugouTransport';
 import { describeKugouLoginFailure } from './kugouLoginFailure';
 import { mapKugouQrLoginState } from './kugouLoginState';
+import { keepKugouSessionFresh, stopKugouSessionRefresh } from './kugouSessionRefresh';
 import { describeKugouFailure, isKugouTimeout, kugouBridgeRefusalOf, kugouNoUrlError, type KugouBridgeRefusal } from './kugouFailure';
 import { errorFields } from '../../../utils/errorText';
 import { LISTENING_RANK_RANGES, listeningRankCollection, listeningRankPage, withListenCount } from '../listeningRank';
@@ -1782,7 +1783,11 @@ export const kugouProvider: OnlineMusicProvider = {
                     hasNickname: Boolean(user.nickname),
                     hasAvatar: Boolean(user.avatarUrl),
                 });
-                return user.id && user.nickname ? user : null;
+                if (user.id && user.nickname) {
+                    keepKugouSessionFresh();
+                    return user;
+                }
+                return null;
             } catch (error) {
                 console.warn('[KugouProvider] login-status:error', error);
                 throw error;
@@ -1791,6 +1796,7 @@ export const kugouProvider: OnlineMusicProvider = {
         // The request takes the session as it is when it is made (`requestKugou`); the session and
         // what was read with it go at once, before the first wait and whatever KuGou answers.
         async logout() {
+            stopKugouSessionRefresh();
             confirmedQrProfile = null;
             const told = requestKugou('logout').catch(() => undefined);
             ['cookie', 'token', 'userid', 'dfid'].forEach(key => removeProviderSessionValue('kugou', key));
@@ -1818,6 +1824,7 @@ export const kugouProvider: OnlineMusicProvider = {
             const response = await requestKugou<{ loggedIn?: boolean; profile?: unknown; stale?: boolean } | null>('login_qr_check', { key, qrcode: key });
             if (response?.stale) return { state: 'expired' };
             const state = mapKugouQrLoginState(response);
+            if (state.state === 'confirmed') keepKugouSessionFresh({ deferInitial: true });
             if (state.state === 'confirmed' && response?.loggedIn && response.profile) {
                 const user = normalizeUser(response.profile);
                 if (user.id && user.nickname) confirmedQrProfile = { user, expiresAt: Date.now() + 30_000 };
@@ -1838,6 +1845,7 @@ export const kugouProvider: OnlineMusicProvider = {
             if (stopped) return;
             const userId = readProviderSessionValue('kugou', 'userid');
             if (!userId) return;
+            keepKugouSessionFresh();
             void ensureKugouYouthVip(String(userId)).catch(error => {
                 console.warn('[KugouProvider] vip-watch:failed', error);
             });
@@ -1846,6 +1854,7 @@ export const kugouProvider: OnlineMusicProvider = {
         return () => {
             stopped = true;
             clearInterval(timer);
+            stopKugouSessionRefresh();
         };
     },
     library: {

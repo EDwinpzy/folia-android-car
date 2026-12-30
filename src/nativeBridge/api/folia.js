@@ -66,6 +66,7 @@ import {
   claimKGYouthDayVip,
   ensureKGCookie,
   getKGYouthUnionVip,
+  refreshKugouSession,
   getKGLoginStatus,
   getKGUserVipDetail,
   handleKGArtistDetail,
@@ -1148,6 +1149,17 @@ async function handleFoliaKugouRequest(input, url) {
   }
   if (operation === 'login_qr_check') {
     return await handleKGLoginQrCheck(firstValue(params.key, params.qrcode), { includeProfile: false });
+  }
+  if (operation === 'login_token') {
+    const result = await refreshKugouSession(await ensureKGCookie());
+    if (result?.authExpired) {
+      return {
+        __foliaBridgeError: 'AUTH_REQUIRED',
+        error_code: result.errorCode || 20018,
+        message: result.message || '酷狗登录已过期，请重新登录',
+      };
+    }
+    return result;
   }
   if (operation === 'login_qr_cancel') {
     cancelQrLogin(String(firstValue(params.key, params.qrcode) || '').trim());

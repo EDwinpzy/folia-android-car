@@ -36,6 +36,8 @@ export const CREDENTIAL_WRITERS = {
     'src/services/onlineMusic/kugou/kugouTransport.ts': {
         // 确认的扫码登录（status 4）带来的 cookie 和账号，token 与 userid 整对写入
         rememberConfirmedSignIn: ['token', 'userid', 'cookie'],
+        // 同一会话的定时续期（login_token）：账号 id 和发出时的 token 都没变才写入新 token 与 cookie
+        rememberRenewedSession: ['token', 'cookie'],
         // 其他响应带回的 cookie：函数自己去掉账号项
         rememberSessionCookies: ['cookie'],
         // 登录提示的账号 id：只从确认的登录（桌面 IPC 或内置桥 status 4）和当前会话的 user_detail 调用
