@@ -235,7 +235,21 @@ export default {
       "sand": "Sand",
       "rose": "Rose",
       "ice": "Ice",
-      "violet": "Violet"
+      "violet": "Violet",
+      "spectrum": "Audio spectrum",
+      "spectrumStyle": {
+        "off": "Off",
+        "neon": "Neon peaks",
+        "mirror": "Mirror pulse",
+        "matrix": "Pixel matrix",
+        "ribbon": "Plasma ribbon",
+        "waterfall": "Spectrum waterfall",
+        "stacks": "Segmented EQ",
+        "terrain": "Holo ridge",
+        "arches": "Energy arches",
+        "scope": "Oscilloscope",
+        "sparks": "Particle fountain"
+      }
     },
     "car": {
       "brand": "Folia",
