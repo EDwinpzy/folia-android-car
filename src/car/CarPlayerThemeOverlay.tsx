@@ -1,13 +1,23 @@
-import { Check, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Circle, Clock, Monitor, Moon, Sparkles, Sun } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import {
     CAR_DAY_START, CAR_LIGHTING_MODES, CAR_NIGHT_START, CAR_PLAYER_COLORS, CAR_PLAYER_PRESETS, parseCarLightingTime,
+    type CarLightingMode,
 } from '../types/carPlayerLook';
 import { TvOverlayCloseButton } from '../tv/components/TvOverlayCloseButton';
 import { useCarModalPresentation } from './carMotion';
 import { adjustCarLightingTime } from './carLighting';
+
+const renderLightingGlyph = (mode: CarLightingMode) => {
+    if (mode === 'day') return <Sun size={16} />;
+    if (mode === 'night') return <Moon size={16} />;
+    if (mode === 'system') return <Monitor size={16} />;
+    if (mode === 'schedule') return <Clock size={16} />;
+    if (mode === 'black') return <Circle size={14} fill="currentColor" />;
+    return <Sparkles size={15} />;
+};
 
 // One choice switches the entire player preset.
 export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () => void; abovePlayer: boolean }) => {
@@ -38,6 +48,7 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
                                 className={dock === selected ? 'tv-effects-option is-selected' : 'tv-effects-option'}
                                 data-tv-focusable="true" data-tv-focus-key={`car-dock-${dock}`}
                                 aria-pressed={dock === selected} onClick={() => setLook({ ...look, dock })}>
+                                <span className="car-preset-thumb" data-preset={dock} aria-hidden="true" />
                                 <strong>{t(`tv.carThemes.${dock}`)}</strong>
                                 {dock === selected && <Check size={18} />}
                             </button>
@@ -51,6 +62,7 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
                                 data-tv-focusable="true" data-tv-focus-key={`car-color-${color}`}
                                 aria-pressed={(look.color ?? 'preset') === color}
                                 onClick={() => setLook({ ...look, color: color === 'preset' ? undefined : color })}>
+                                <span className="car-color-swatch" data-color={color} aria-hidden="true" />
                                 <strong>{t(`tv.carThemes.${color}`)}</strong>
                                 {(look.color ?? 'preset') === color && <Check size={18} />}
                             </button>
@@ -66,6 +78,7 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
                                     data-tv-focusable="true" data-tv-focus-key={`car-lighting-${mode}`}
                                     aria-pressed={active}
                                     onClick={() => setLook({ ...look, lighting: mode === 'preset' ? undefined : mode })}>
+                                    <span className="car-lighting-glyph" aria-hidden="true">{renderLightingGlyph(mode)}</span>
                                     <strong>{t(`tv.carThemes.lightingMode.${mode}`)}</strong>
                                     {active && <Check size={18} />}
                                 </button>

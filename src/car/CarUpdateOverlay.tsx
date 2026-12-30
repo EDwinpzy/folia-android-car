@@ -87,15 +87,23 @@ export const CarUpdateOverlay = ({
                     <TvOverlayCloseButton onClose={onClose} />
                 </header>
                 <div className="car-update-body">
-                    <p className="car-update-headline">{headline}</p>
-                    {update.currentVersion && (
-                        <p className="car-update-meta">
-                            {t('tv.car.currentVersion', { version: update.currentVersion })}
-                        </p>
-                    )}
+                    <div className="car-update-hero">
+                        <p className="car-update-headline">{headline}</p>
+                        {update.currentVersion && (
+                            <p className="car-update-meta">
+                                {t('tv.car.currentVersion', { version: update.currentVersion })}
+                            </p>
+                        )}
+                    </div>
                     {isDownloading && (
-                        <div className="car-update-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={update.percent}>
-                            <span style={{ width: `${update.percent}%` }} />
+                        <div className="car-update-progress-wrap">
+                            <div className="car-update-progress-label">
+                                <span>{version}</span>
+                                <strong>{update.percent}%</strong>
+                            </div>
+                            <div className="car-update-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={update.percent}>
+                                <span style={{ width: `${update.percent}%` }} />
+                            </div>
                         </div>
                     )}
                     {notes && <pre className="car-update-notes">{notes}</pre>}

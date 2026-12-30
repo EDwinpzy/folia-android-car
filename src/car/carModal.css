@@ -1,0 +1,816 @@
+/*
+ * Unified automotive modal & drawer design system ("Cockpit Frosted Capsule")
+ * for all car-mode overlays: login/account, player theme & lighting, online update,
+ * queue sidebar drawer, and chunk-failure recovery.
+ * Scoped to .tv-app.is-car with full day / night / pure-black lighting support
+ * and Chromium 83 WebView fallbacks (explicit top/right/bottom/left + rgba before color-mix).
+ */
+
+.tv-app.is-car {
+    --car-modal-accent: var(--car-accent, var(--apple-accent, #ff526e));
+    --car-modal-accent-ink: #ffffff;
+    --car-modal-accent-soft: rgba(255, 82, 110, 0.16);
+    --car-modal-accent-ring: rgba(255, 82, 110, 0.42);
+    --car-modal-scrim: rgba(6, 8, 13, 0.64);
+    --car-modal-surface: rgba(24, 27, 36, 0.94);
+    --car-modal-surface-elevated: rgba(34, 38, 50, 0.96);
+    --car-modal-surface-sunken: rgba(11, 13, 19, 0.48);
+    --car-modal-fill: rgba(255, 255, 255, 0.068);
+    --car-modal-fill-hover: rgba(255, 255, 255, 0.115);
+    --car-modal-fill-strong: rgba(255, 255, 255, 0.15);
+    --car-modal-border: rgba(255, 255, 255, 0.11);
+    --car-modal-border-subtle: rgba(255, 255, 255, 0.07);
+    --car-modal-specular: rgba(255, 255, 255, 0.15);
+    --car-modal-ink: #f3f5fa;
+    --car-modal-ink-secondary: #a5aec0;
+    --car-modal-ink-tertiary: #798399;
+    --car-modal-danger: #ff5b6e;
+    --car-modal-danger-soft: rgba(255, 91, 110, 0.14);
+    --car-modal-success: #34d399;
+    --car-modal-success-soft: rgba(52, 211, 153, 0.16);
+    --car-modal-warn: #f5b942;
+    --car-modal-warn-soft: rgba(245, 185, 66, 0.16);
+    --car-modal-shadow: 0 28px 72px rgba(0, 0, 0, 0.56), 0 6px 20px rgba(0, 0, 0, 0.34);
+    --car-modal-radius: clamp(18px, 2.6vh, 26px);
+    --car-modal-card-radius: clamp(12px, 1.8vh, 16px);
+    --car-modal-btn-radius: clamp(11px, 1.6vh, 14px);
+}
+
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+    .tv-app.is-car {
+        --car-modal-accent-soft: color-mix(in srgb, var(--car-modal-accent) 16%, transparent);
+        --car-modal-accent-ring: color-mix(in srgb, var(--car-modal-accent) 44%, transparent);
+    }
+}
+
+/* Day lighting tokens */
+.tv-app.is-car[data-car-lighting="day"] {
+    --car-modal-accent: var(--car-accent, #244c70);
+    --car-modal-accent-ink: #ffffff;
+    --car-modal-scrim: rgba(22, 34, 48, 0.34);
+    --car-modal-surface: rgba(248, 250, 253, 0.96);
+    --car-modal-surface-elevated: #ffffff;
+    --car-modal-surface-sunken: rgba(24, 44, 68, 0.055);
+    --car-modal-fill: rgba(24, 44, 68, 0.06);
+    --car-modal-fill-hover: rgba(24, 44, 68, 0.11);
+    --car-modal-fill-strong: rgba(24, 44, 68, 0.15);
+    --car-modal-border: rgba(24, 44, 68, 0.13);
+    --car-modal-border-subtle: rgba(24, 44, 68, 0.085);
+    --car-modal-specular: rgba(255, 255, 255, 0.9);
+    --car-modal-ink: #16212d;
+    --car-modal-ink-secondary: #4e6073;
+    --car-modal-ink-tertiary: #6d8094;
+    --car-modal-danger: #d92d4b;
+    --car-modal-danger-soft: rgba(217, 45, 75, 0.10);
+    --car-modal-success: #0f9d68;
+    --car-modal-success-soft: rgba(15, 157, 104, 0.13);
+    --car-modal-warn: #c77c02;
+    --car-modal-warn-soft: rgba(199, 124, 2, 0.13);
+    --car-modal-shadow: 0 24px 64px rgba(18, 34, 52, 0.22), 0 4px 16px rgba(18, 34, 52, 0.09);
+}
+
+/* Night lighting tokens */
+.tv-app.is-car[data-car-lighting="night"] {
+    --car-modal-accent: var(--car-accent, #d1bba7);
+    --car-modal-accent-ink: #161412;
+    --car-modal-surface: rgba(20, 25, 35, 0.95);
+    --car-modal-surface-elevated: rgba(29, 36, 49, 0.97);
+    --car-modal-surface-sunken: rgba(10, 13, 19, 0.56);
+}
+
+/* Pure black OLED lighting tokens */
+.tv-app.is-car[data-car-lighting="black"] {
+    --car-modal-accent: var(--car-accent, #d1bba7);
+    --car-modal-accent-ink: #111111;
+    --car-modal-scrim: rgba(0, 0, 0, 0.82);
+    --car-modal-surface: #0c0d10;
+    --car-modal-surface-elevated: #14161b;
+    --car-modal-surface-sunken: #050608;
+    --car-modal-border: rgba(255, 255, 255, 0.12);
+    --car-modal-border-subtle: rgba(255, 255, 255, 0.08);
+    --car-modal-specular: rgba(255, 255, 255, 0.08);
+    --car-modal-ink: #e4e7ee;
+    --car-modal-ink-secondary: #8c93a3;
+    --car-modal-ink-tertiary: #5d6474;
+    --car-modal-shadow: 0 28px 80px rgba(0, 0, 0, 0.92);
+}
+
+/* ==========================================================================
+ * 1. UNIFIED BACKDROP & DIALOG SHELL
+ * ========================================================================== */
+
+.tv-app.is-car .tv-overlay {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    padding: clamp(14px, 3vh, 28px) clamp(16px, 3vw, 36px);
+    background: var(--car-modal-scrim);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+.tv-app.is-car[data-car-lighting="black"] .tv-overlay,
+.tv-app.is-car[data-car-lighting="black"] .tv-overlay-panel,
+.tv-app.is-car[data-car-lighting="black"] .tv-queue-panel.car-queue-sidebar {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+.tv-app.is-car .tv-overlay-panel.is-car-sheet,
+.tv-app.is-car .tv-overlay-panel {
+    position: relative;
+    width: min(880px, 100%);
+    max-height: calc(100vh - clamp(28px, 6vh, 56px));
+    border-radius: var(--car-modal-radius);
+    border: 1px solid var(--car-modal-border);
+    background: var(--car-modal-surface);
+    color: var(--car-modal-ink);
+    -webkit-backdrop-filter: blur(26px) saturate(140%);
+    backdrop-filter: blur(26px) saturate(140%);
+    box-shadow: var(--car-modal-shadow), inset 0 1px 0 var(--car-modal-specular);
+    overflow: hidden;
+}
+
+/* Remove legacy neon top line */
+.tv-app.is-car .tv-overlay-panel::before {
+    display: none;
+}
+
+/* Unified Modal Header */
+.tv-app.is-car .tv-overlay-panel:not(.car-queue-sidebar) .tv-overlay-header {
+    min-height: clamp(54px, 8.6vh, 70px);
+    padding: 0 clamp(14px, 1.8vw, 22px) 0 clamp(18px, 2.4vw, 28px);
+    border-bottom: 1px solid var(--car-modal-border-subtle);
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.tv-app.is-car .tv-overlay-header h2 {
+    margin: 0;
+    font-size: clamp(18px, 2.6vh, 24px);
+    font-weight: 680;
+    letter-spacing: -0.02em;
+    color: var(--car-modal-ink);
+}
+
+.tv-app.is-car .tv-overlay-panel .tv-overlay-header > button,
+.tv-app.is-car .tv-overlay-panel .tv-overlay-close {
+    width: clamp(40px, 5.6vh, 46px);
+    height: clamp(40px, 5.6vh, 46px);
+    flex: 0 0 auto;
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--car-modal-border-subtle);
+    background: var(--car-modal-fill);
+    color: var(--car-modal-ink-secondary);
+    display: grid;
+    place-items: center;
+}
+
+.tv-app.is-car .tv-overlay-panel .tv-overlay-header > button:hover,
+.tv-app.is-car .tv-overlay-panel .tv-overlay-close:hover {
+    background: var(--car-modal-fill-hover);
+    color: var(--car-modal-ink);
+}
+
+/* ==========================================================================
+ * 2. ACCOUNT & LOGIN MODAL (TvLoginOverlay)
+ * ========================================================================== */
+
+.tv-app.is-car .tv-login-panel {
+    width: min(880px, 100%);
+}
+
+.tv-app.is-car .tv-account-layout {
+    min-height: clamp(290px, 52vh, 450px);
+    grid-template-columns: clamp(220px, 26vw, 290px) minmax(0, 1fr);
+}
+
+.tv-app.is-car .tv-account-providers {
+    padding: clamp(12px, 1.8vh, 18px) clamp(10px, 1.2vw, 16px);
+    border-right: 1px solid var(--car-modal-border-subtle);
+    background: var(--car-modal-surface-sunken);
+}
+
+.tv-app.is-car .tv-account-providers-title {
+    padding: 2px 10px 8px;
+    font-size: clamp(11px, 1.5vh, 13px);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--car-modal-ink-tertiary);
+}
+
+.tv-app.is-car .tv-account-provider-list {
+    gap: 6px;
+}
+
+.tv-app.is-car .tv-provider-option {
+    min-height: clamp(54px, 7.6vh, 64px);
+    padding: 8px 12px;
+    border-radius: var(--car-modal-card-radius);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--car-modal-ink);
+    gap: 11px;
+}
+
+.tv-app.is-car .tv-provider-option:hover {
+    background: var(--car-modal-fill);
+}
+
+.tv-app.is-car .tv-provider-option.is-active {
+    background: var(--car-modal-surface-elevated) !important;
+    border: 1px solid var(--car-modal-accent-ring) !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+}
+
+.tv-app.is-car .tv-provider-mark {
+    position: relative;
+    width: clamp(36px, 4.8vh, 42px);
+    height: clamp(36px, 4.8vh, 42px);
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 12px;
+    background: var(--car-modal-fill-strong);
+    color: var(--car-modal-ink);
+    font-weight: 700;
+}
+
+.tv-app.is-car .tv-provider-option.is-signed-in .tv-provider-mark {
+    background: var(--car-modal-accent-soft);
+    color: var(--car-modal-accent);
+}
+
+.tv-app.is-car .tv-provider-option.is-signed-in .tv-provider-mark::after {
+    content: "";
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--car-modal-success);
+    border: 2px solid var(--car-modal-surface-elevated);
+}
+
+.tv-app.is-car .tv-provider-copy strong {
+    color: var(--car-modal-ink);
+    font-weight: 620;
+}
+
+.tv-app.is-car .tv-provider-copy small {
+    color: var(--car-modal-ink-secondary);
+}
+
+.tv-app.is-car .tv-provider-action {
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--car-modal-fill);
+    color: var(--car-modal-ink-secondary);
+    font-size: clamp(11px, 1.5vh, 12.5px);
+    font-weight: 600;
+}
+
+.tv-app.is-car .tv-provider-option.is-active .tv-provider-action {
+    background: var(--car-modal-accent-soft);
+    color: var(--car-modal-accent);
+}
+
+.tv-app.is-car .tv-account-detail {
+    padding: clamp(16px, 2.8vh, 30px) clamp(18px, 2.6vw, 34px);
+}
+
+.tv-app.is-car .tv-account-intro,
+.tv-app.is-car .tv-account-pending {
+    width: 100%;
+    max-width: 420px;
+    padding: clamp(18px, 2.8vh, 28px) clamp(16px, 2.2vw, 26px);
+    border-radius: 20px;
+    background: var(--car-modal-fill);
+    border: 1px solid var(--car-modal-border-subtle);
+}
+
+.tv-app.is-car .tv-account-intro > strong,
+.tv-app.is-car .tv-account-pending > strong {
+    color: var(--car-modal-ink);
+    font-size: clamp(17px, 2.4vh, 22px);
+    font-weight: 680;
+}
+
+.tv-app.is-car .tv-account-user,
+.tv-app.is-car .tv-account-pending > p {
+    color: var(--car-modal-ink-secondary);
+}
+
+.tv-app.is-car .tv-account-intro-actions,
+.tv-app.is-car .tv-account-pending-actions,
+.tv-app.is-car .tv-login-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.tv-app.is-car .tv-overlay-empty button,
+.tv-app.is-car .tv-account-intro > button,
+.tv-app.is-car .tv-account-intro-actions button,
+.tv-app.is-car .tv-account-pending-actions button,
+.tv-app.is-car .tv-login-actions button {
+    min-height: clamp(46px, 6.2vh, 52px);
+    padding: 0 22px;
+    border-radius: var(--car-modal-btn-radius);
+    border: 1px solid transparent;
+    background: var(--car-modal-accent);
+    color: var(--car-modal-accent-ink);
+    font-size: clamp(14px, 1.95vh, 16px);
+    font-weight: 620;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.tv-app.is-car .tv-account-intro-actions .tv-account-logout-btn {
+    background: var(--car-modal-danger-soft);
+    color: var(--car-modal-danger);
+    border-color: rgba(255, 91, 110, 0.30);
+    box-shadow: none;
+}
+
+.tv-app.is-car .tv-account-pending-actions button:last-child {
+    background: var(--car-modal-fill);
+    color: var(--car-modal-ink);
+    border-color: var(--car-modal-border);
+    box-shadow: none;
+}
+
+.tv-app.is-car .tv-login-qr {
+    width: clamp(160px, 26vh, 212px);
+    height: clamp(160px, 26vh, 212px);
+    flex-basis: clamp(160px, 26vh, 212px);
+    min-width: 156px;
+    min-height: 156px;
+    padding: clamp(10px, 1.8vh, 16px);
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.tv-app.is-car .tv-login-status > strong {
+    color: var(--car-modal-ink);
+    font-size: clamp(15px, 2.2vh, 20px);
+    font-weight: 640;
+}
+
+.tv-app.is-car .tv-login-status > p {
+    color: var(--car-modal-ink-secondary);
+}
+
+/* ==========================================================================
+ * 3. PLAYER THEME & LIGHTING MODAL (CarPlayerThemeOverlay)
+ * ========================================================================== */
+
+.tv-app.is-car .tv-effects-panel.is-car-sheet {
+    width: min(880px, 100%);
+}
+
+.tv-app.is-car .tv-effects-panel.is-car-sheet .tv-effects-body {
+    padding: clamp(14px, 2.2vh, 22px) clamp(18px, 2.4vw, 28px) clamp(18px, 2.4vh, 26px);
+    gap: clamp(12px, 1.8vh, 18px);
+}
+
+.tv-app.is-car .car-color-heading {
+    margin: 2px 0 -4px;
+    font-size: clamp(12px, 1.7vh, 14px);
+    font-weight: 650;
+    color: var(--car-modal-ink-secondary);
+    letter-spacing: 0.01em;
+}
+
+.tv-app.is-car .car-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-gap: clamp(8px, 1.1vh, 12px);
+    gap: clamp(8px, 1.1vh, 12px);
+}
+
+.tv-app.is-car .car-preset-grid .tv-effects-option {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    min-height: clamp(76px, 11.2vh, 96px);
+    padding: 9px 10px 10px;
+    gap: 8px;
+    border-radius: var(--car-modal-card-radius) !important;
+    border: 1.5px solid var(--car-modal-border-subtle) !important;
+    background: var(--car-modal-fill) !important;
+    color: var(--car-modal-ink) !important;
+}
+
+.tv-app.is-car .car-preset-thumb {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: clamp(32px, 4.8vh, 42px);
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: var(--car-modal-surface-sunken);
+    border: 1px solid var(--car-modal-border-subtle);
+    overflow: hidden;
+}
+
+.tv-app.is-car .car-preset-thumb::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, var(--car-modal-accent), #4f5bd5);
+}
+
+.tv-app.is-car .car-preset-thumb[data-preset="vinyl"]::before {
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--car-modal-ink-tertiary) 20%, rgba(255, 255, 255, 0.25) 26%, #2a3040 100%);
+}
+
+.tv-app.is-car .car-preset-thumb[data-preset="violetLyrics"]::before,
+.tv-app.is-car .car-preset-thumb[data-preset="cinemaFull"]::before,
+.tv-app.is-car .car-preset-thumb[data-preset="driving"]::before {
+    display: none;
+}
+
+.tv-app.is-car .car-preset-thumb::after {
+    content: "";
+    flex: 1 1 auto;
+    height: 12px;
+    border-radius: 3px;
+    background: linear-gradient(
+        180deg,
+        var(--car-modal-ink) 0,
+        var(--car-modal-ink) 4px,
+        transparent 4px,
+        transparent 8px,
+        var(--car-modal-ink-tertiary) 8px,
+        var(--car-modal-ink-tertiary) 12px
+    );
+    opacity: 0.65;
+}
+
+.tv-app.is-car .car-color-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    grid-gap: 8px;
+    gap: 8px;
+}
+
+.tv-app.is-car .car-color-grid .tv-effects-option {
+    min-height: clamp(44px, 6.2vh, 50px);
+    padding: 0 12px;
+    gap: 8px;
+    border-radius: var(--car-modal-btn-radius) !important;
+    border: 1.5px solid var(--car-modal-border-subtle) !important;
+    background: var(--car-modal-fill) !important;
+    color: var(--car-modal-ink) !important;
+}
+
+.tv-app.is-car .car-color-swatch {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.tv-app.is-car .car-color-swatch[data-color="preset"] {
+    background: conic-gradient(#ff526e, #d4a973, #52b6ff, #9b7bff, #ff526e);
+}
+.tv-app.is-car .car-color-swatch[data-color="sand"] { background: #d4a973; }
+.tv-app.is-car .car-color-swatch[data-color="rose"] { background: #ff526e; }
+.tv-app.is-car .car-color-swatch[data-color="ice"] { background: #52b6ff; }
+.tv-app.is-car .car-color-swatch[data-color="violet"] { background: #9b7bff; }
+
+.tv-app.is-car .car-lighting-glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--car-modal-ink-secondary);
+    flex: 0 0 auto;
+}
+
+.tv-app.is-car .tv-effects-option.is-selected .car-lighting-glyph {
+    color: var(--car-modal-accent);
+}
+
+.tv-app.is-car .tv-effects-option:hover {
+    background: var(--car-modal-fill-hover) !important;
+}
+
+.tv-app.is-car .tv-effects-option.is-selected {
+    border-color: var(--car-modal-accent) !important;
+    background: var(--car-modal-accent-soft) !important;
+    box-shadow: none !important;
+}
+
+.tv-app.is-car .tv-effects-option strong {
+    font-size: clamp(13px, 1.8vh, 15px);
+    font-weight: 600;
+    color: var(--car-modal-ink);
+}
+
+.tv-app.is-car .tv-effects-option > svg:last-child {
+    position: absolute;
+    top: auto;
+    bottom: 10px;
+    right: 10px;
+    width: 15px;
+    height: 15px;
+    color: var(--car-modal-accent);
+}
+
+.tv-app.is-car .car-color-grid .tv-effects-option > svg:last-child {
+    position: static;
+    margin-left: auto;
+}
+
+.tv-app.is-car .car-lighting-times {
+    margin-top: 6px;
+    grid-gap: 10px 14px;
+}
+
+.tv-app.is-car .car-lighting-time {
+    padding: 10px 12px;
+    border-radius: var(--car-modal-btn-radius);
+    background: var(--car-modal-surface-sunken);
+    border: 1px solid var(--car-modal-border-subtle);
+}
+
+.tv-app.is-car .car-lighting-time label {
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--car-modal-ink-secondary);
+}
+
+.tv-app.is-car .car-lighting-time input,
+.tv-app.is-car .car-lighting-time button {
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--car-modal-border);
+    background: var(--car-modal-fill);
+    color: var(--car-modal-ink);
+}
+
+/* ==========================================================================
+ * 4. ONLINE UPDATE MODAL (CarUpdateOverlay)
+ * ========================================================================== */
+
+.tv-app.is-car .car-update-panel {
+    width: min(560px, 90vw);
+    max-height: min(520px, calc(100vh - 36px));
+}
+
+.tv-app.is-car .car-update-body {
+    padding: clamp(16px, 2.4vh, 24px) clamp(18px, 2.4vw, 28px) clamp(18px, 2.6vh, 26px);
+    gap: 14px;
+}
+
+.tv-app.is-car .car-update-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    border-radius: var(--car-modal-card-radius);
+    background: var(--car-modal-fill);
+    border: 1px solid var(--car-modal-border-subtle);
+}
+
+.tv-app.is-car .car-update-headline {
+    margin: 0;
+    font-size: clamp(15px, 2.1vh, 18px);
+    font-weight: 660;
+    color: var(--car-modal-ink);
+}
+
+.tv-app.is-car .car-update-meta {
+    margin: 0;
+    font-size: clamp(12.5px, 1.7vh, 14px);
+    color: var(--car-modal-ink-secondary);
+}
+
+.tv-app.is-car .car-update-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: var(--car-modal-card-radius);
+    background: var(--car-modal-surface-sunken);
+    border: 1px solid var(--car-modal-border-subtle);
+}
+
+.tv-app.is-car .car-update-progress-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 13px;
+    color: var(--car-modal-ink-secondary);
+}
+
+.tv-app.is-car .car-update-progress-label strong {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--car-modal-accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.tv-app.is-car .car-update-progress {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--car-modal-fill-strong);
+}
+
+.tv-app.is-car .car-update-progress > span {
+    background: var(--car-modal-accent);
+}
+
+.tv-app.is-car .car-update-notes {
+    padding: 14px 16px;
+    max-height: 164px;
+    border-radius: var(--car-modal-card-radius);
+    background: var(--car-modal-surface-sunken);
+    border: 1px solid var(--car-modal-border-subtle);
+    color: var(--car-modal-ink-secondary);
+    font-size: clamp(13px, 1.75vh, 14.5px);
+    line-height: 1.6;
+}
+
+.tv-app.is-car .car-update-actions {
+    gap: 12px;
+    margin-top: 2px;
+}
+
+.tv-app.is-car .car-update-btn {
+    min-height: clamp(48px, 6.4vh, 54px);
+    border-radius: var(--car-modal-btn-radius);
+    border: 1px solid var(--car-modal-border);
+    background: var(--car-modal-fill);
+    color: var(--car-modal-ink);
+    font-size: clamp(14px, 1.95vh, 16px);
+    font-weight: 620;
+}
+
+.tv-app.is-car .car-update-btn:hover:not(:disabled) {
+    background: var(--car-modal-fill-hover);
+}
+
+.tv-app.is-car .car-update-btn.is-primary {
+    border-color: transparent;
+    background: var(--car-modal-accent);
+    color: var(--car-modal-accent-ink);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+/* ==========================================================================
+ * 5. QUEUE FLOATING SIDEBAR DRAWER (TvQueueOverlay)
+ * ========================================================================== */
+
+.tv-app.is-car .tv-queue-panel.car-queue-sidebar {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--car-queue-width);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+    border-radius: clamp(18px, 2.4vh, 24px) 0 0 clamp(18px, 2.4vh, 24px);
+    border: 0;
+    border-left: 1px solid var(--car-modal-border);
+    background: var(--car-modal-surface);
+    color: var(--car-modal-ink);
+    -webkit-backdrop-filter: blur(26px) saturate(145%);
+    backdrop-filter: blur(26px) saturate(145%);
+    box-shadow: var(--car-modal-shadow), inset 0 1px 0 var(--car-modal-specular);
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-overlay-header {
+    min-height: clamp(54px, 8.2vh, 68px);
+    padding: 0 14px 0 20px;
+    border-bottom: 1px solid var(--car-modal-border-subtle);
+    background: transparent;
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-overlay-header small {
+    color: var(--car-modal-ink-secondary);
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-track-row {
+    border-radius: var(--car-modal-card-radius);
+    border: 1px solid transparent;
+    color: var(--car-modal-ink);
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-track-row:hover {
+    background: var(--car-modal-fill) !important;
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-track-row.is-current {
+    background: var(--car-modal-accent-soft) !important;
+    border-color: var(--car-modal-accent-ring);
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-track-row.is-current strong,
+.tv-app.is-car .car-queue-sidebar .tv-track-row.is-current .tv-track-index {
+    color: var(--car-modal-accent);
+}
+
+.tv-app.is-car .car-queue-sidebar .tv-track-copy small {
+    color: var(--car-modal-ink-secondary);
+}
+
+/* ==========================================================================
+ * 6. COMPACT ALERT / CHUNK FAILURE MODAL (TvChunkFailureOverlay)
+ * ========================================================================== */
+
+.tv-app.is-car .tv-chunk-failure-overlay .tv-exit-panel {
+    width: min(460px, 90vw);
+}
+
+.tv-app.is-car .tv-chunk-failure-overlay .tv-exit-body {
+    padding: 30px 28px 26px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+}
+
+.tv-app.is-car .tv-chunk-failure-overlay .tv-overlay-icon {
+    display: grid !important;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 18px;
+    background: var(--car-modal-warn-soft);
+    color: var(--car-modal-warn);
+}
+
+.tv-app.is-car .tv-chunk-failure-overlay h2 {
+    margin: 0;
+    font-size: clamp(18px, 2.5vh, 22px);
+    font-weight: 680;
+    color: var(--car-modal-ink);
+}
+
+.tv-app.is-car .tv-chunk-failure-overlay .tv-chunk-failure-hint {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--car-modal-ink-secondary);
+}
+
+.tv-app.is-car .tv-chunk-failure-overlay .tv-exit-actions {
+    width: 100%;
+    margin-top: 6px;
+}
+
+.tv-app.is-car .tv-chunk-failure-overlay .tv-exit-option {
+    width: 100%;
+    min-height: 50px;
+    border-radius: var(--car-modal-btn-radius);
+    border: 0;
+    background: var(--car-modal-accent);
+    color: var(--car-modal-accent-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+/* ==========================================================================
+ * 7. COMPACT HEAD-UNIT RESPONSIVE TUNING (e.g. 800x480)
+ * ========================================================================== */
+
+@media (max-height: 540px) {
+    .tv-app.is-car .tv-overlay {
+        padding: 12px 18px;
+    }
+    .tv-app.is-car .tv-overlay-panel.is-car-sheet,
+    .tv-app.is-car .tv-overlay-panel {
+        max-height: calc(100vh - 24px);
+    }
+    .tv-app.is-car .car-preset-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .tv-app.is-car .car-preset-thumb {
+        display: none;
+    }
+    .tv-app.is-car .car-preset-grid .tv-effects-option {
+        min-height: 46px;
+        flex-direction: row;
+        align-items: center;
+    }
+    .tv-app.is-car .tv-account-layout {
+        min-height: 240px;
+    }
+}
