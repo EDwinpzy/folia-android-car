@@ -439,6 +439,27 @@ describe('TV Personal FM queue', () => {
     });
 });
 
+it('car refuses a stale native queue request before React renders the reordered queue', async () => {
+    const transport: TvAudioTransport = { ...createTransport(), status: 'paused' };
+    await renderQueue(transport, true);
+    await act(async () => {
+        queue.playQueue(seed, 0);
+        await settleQueue();
+    });
+    await act(async () => {
+        queue.editCarQueue({ type: 'next', index: 2 });
+        queue.playQueueItem(1, 'online:netease:b');
+        await settleQueue();
+    });
+    expect(queue.currentIndex).toBe(0);
+    expect(queue.queue[1]).toBe(seed[2]);
+    await act(async () => {
+        queue.playQueueItem(1, 'online:netease:c');
+        await settleQueue();
+    });
+    expect(queue.currentSong).toBe(seed[2]);
+});
+
 it('car auto-skips unplayable songs by default and system play advances a pending skip', async () => {
     const transport = createTransport();
     transport.audioRef.current = document.createElement('audio');

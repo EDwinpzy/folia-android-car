@@ -90,7 +90,7 @@ export type TvPlaybackQueueModel = {
     playMode: TvPlayMode;
     playQueue: (songs: SongResult[], startIndex?: number) => void;
     playPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch, startIndex?: number) => void;
-    playQueueItem: (index: number) => void;
+    playQueueItem: (index: number, expectedSongKey?: string) => void;
     editCarQueue: (edit: CarQueueEdit) => void;
     canEditCarQueue: boolean;
     togglePlayback: () => void;
@@ -414,9 +414,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         startPlayback(songs, startIndex);
     }, [setPersonalFmSession, startPlayback]);
 
-    const playQueueItem = useCallback((index: number) => {
+    const playQueueItem = useCallback((index: number, expectedSongKey?: string) => {
         const songs = queueRef.current;
         if (index < 0 || index >= songs.length) return;
+        if (expectedSongKey !== undefined && expectedSongKey !== getPlaybackSongKey(songs[index])) return;
         startPlayback(songs, index);
     }, [startPlayback]);
 

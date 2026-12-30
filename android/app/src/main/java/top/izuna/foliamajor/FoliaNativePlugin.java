@@ -113,6 +113,7 @@ public class FoliaNativePlugin extends Plugin {
     private static String pendingCarCatalogGroup;
     private static String pendingCarCatalogKey;
     private static int pendingQueuePlayIndex = -1;
+    private static String pendingQueuePlaySongKey = "";
     private static long pendingQueuePlayAt;
     private static final Object WIDGET_ACTION_LOCK = new Object();
     private static final Object WIDGET_OPEN_LOCK = new Object();
@@ -334,10 +335,11 @@ public class FoliaNativePlugin extends Plugin {
     }
 
     /** Queues a concrete playback-queue selection made by a system media browser. */
-    static void offerQueuePlayRequest(int index) {
-        if (index < 0) return;
+    static void offerQueuePlayRequest(int index, String songKey) {
+        if (index < 0 || songKey.isEmpty()) return;
         synchronized (QUEUE_PLAY_LOCK) {
             pendingQueuePlayIndex = index;
+            pendingQueuePlaySongKey = songKey;
             pendingQueuePlayAt = SystemClock.elapsedRealtime();
         }
 
@@ -388,16 +390,19 @@ public class FoliaNativePlugin extends Plugin {
     @PluginMethod
     public void consumeQueuePlayRequest(PluginCall call) {
         int index = -1;
+        String songKey = "";
         synchronized (QUEUE_PLAY_LOCK) {
             if (pendingQueuePlayIndex >= 0
                 && SystemClock.elapsedRealtime() - pendingQueuePlayAt <= VOICE_PLAY_REQUEST_TTL_MS) {
                 index = pendingQueuePlayIndex;
+                songKey = pendingQueuePlaySongKey;
             }
             pendingQueuePlayIndex = -1;
+            pendingQueuePlaySongKey = "";
             pendingQueuePlayAt = 0L;
         }
         JSObject result = new JSObject();
-        if (index >= 0) result.put("index", index);
+        if (index >= 0) result.put("index", index).put("songKey", songKey);
         call.resolve(result);
     }
 

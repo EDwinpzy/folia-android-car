@@ -807,6 +807,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                         currentIndex={player.currentIndex}
                         car={isCar}
                         onEdit={player.editCarQueue}
+                        canScheduleNext={player.playMode === 'list'}
                         onClose={isCar ? goBack : undefined}
                         onPlay={index => {
                             cancelRadioPlayback();

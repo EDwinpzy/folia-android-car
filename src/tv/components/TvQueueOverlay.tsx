@@ -17,6 +17,7 @@ type QueueProps = {
     currentIndex: number;
     onPlay: (index: number) => void;
     onEdit?: (edit: CarQueueEdit) => void;
+    canScheduleNext?: boolean;
     onClose?: () => void;
     showCloseButton?: boolean;
     car?: boolean;
@@ -28,6 +29,7 @@ const QueueContents = ({
     currentIndex,
     onPlay,
     onEdit,
+    canScheduleNext,
     onClose,
     showCloseButton = true,
     car,
@@ -36,14 +38,22 @@ const QueueContents = ({
     const { t } = useTranslation();
     const listRef = useRef<HTMLDivElement>(null);
     const positionedRef = useRef(false);
+    const editButtonRef = useRef<HTMLButtonElement>(null);
+    const editActionsRef = useRef<HTMLDivElement>(null);
     const [editing, setEditing] = useState(false);
     const [selection, setSelection] = useState<{ queue: SongResult[]; index: number }>();
-    const editMode = Boolean(onEdit) && editing;
+    const editMode = Boolean(car) && editing;
     const selected = selection?.queue === queue && selection.index > currentIndex ? selection.index : undefined;
     const applyEdit = (action: CarQueueEdit) => {
+        editButtonRef.current?.focus();
         onEdit?.(action);
         setSelection(undefined);
     };
+
+    useLayoutEffect(() => {
+        if (!editMode || selected === undefined || !listRef.current?.contains(document.activeElement)) return;
+        editActionsRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    }, [editMode, selected]);
 
     useLayoutEffect(() => {
         if (!car || positionedRef.current || currentIndex < 0) return;
@@ -114,8 +124,8 @@ const QueueContents = ({
                         {car && <small>{t('tv.common.trackCount', { count: queue.length })}</small>}
                     </span>
                 </div>
-                {onEdit && (
-                    <button type="button" className="car-queue-edit-button"
+                {(onEdit || editMode) && (
+                    <button ref={editButtonRef} type="button" className="car-queue-edit-button"
                         data-tv-focusable="true" data-tv-focus-key="queue-edit" aria-pressed={editMode}
                         onClick={() => { setEditing(value => !value); setSelection(undefined); }}>
                         {t(editMode ? 'tv.car.queueEditingDone' : 'tv.car.queueEditing')}
@@ -124,11 +134,12 @@ const QueueContents = ({
                 {onClose && showCloseButton && <TvOverlayCloseButton onClose={onClose} />}
             </header>
             {editMode && (
-                <div className="car-queue-edit-actions" data-tv-focus-group="queue-edits">
+                <div ref={editActionsRef} className="car-queue-edit-actions" data-tv-focus-group="queue-edits">
                     {(['next', 'up', 'down', 'remove'] as const).map(type => (
+                        type === 'next' && !canScheduleNext ? null :
                         <button type="button" key={type} className="car-queue-edit-button"
                             data-tv-focusable="true" data-tv-focus-key={`queue-edit-${type}`}
-                            disabled={selected === undefined || (type === 'down' && selected === queue.length - 1)
+                            disabled={!onEdit || selected === undefined || (type === 'down' && selected === queue.length - 1)
                                 || ((type === 'up' || type === 'next') && selected === currentIndex + 1)}
                             onClick={() => { if (selected !== undefined) applyEdit({ type, index: selected }); }}>
                             {t(`tv.car.queueEditActions.${type}`)}
@@ -136,6 +147,7 @@ const QueueContents = ({
                     ))}
                     <button type="button" className="car-queue-edit-button"
                         data-tv-focusable="true" data-tv-focus-key="queue-edit-clear"
+                        disabled={!onEdit}
                         onClick={() => applyEdit({ type: 'clear' })}>
                         {t('tv.car.queueEditActions.clear')}
                     </button>

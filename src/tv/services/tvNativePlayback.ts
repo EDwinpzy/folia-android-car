@@ -62,7 +62,7 @@ export type TvNativePlaybackPlugin = {
     }>;
     updatePlaybackState: (payload: TvNativePlaybackPayload) => Promise<unknown>;
     clearPlaybackState: () => Promise<unknown>;
-    consumeQueuePlayRequest?: () => Promise<{ index?: number } | undefined>;
+    consumeQueuePlayRequest?: () => Promise<{ index?: number; songKey?: string } | undefined>;
     consumeWidgetMediaActions?: () => Promise<{ actions?: string[] } | undefined>;
     consumeOpenPlayerRequest?: () => Promise<{ open?: boolean } | undefined>;
     moveTaskToBack?: () => Promise<unknown>;

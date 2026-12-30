@@ -180,14 +180,17 @@ export const useTvNativePlayback = (
             try {
                 const request = await plugin.consumeQueuePlayRequest?.();
                 const index = request?.index;
+                const songKey = request?.songKey;
                 if (
                     !disposed
                     && typeof index === 'number'
                     && Number.isInteger(index)
                     && index >= 0
                     && index < queue.length
+                    && typeof songKey === 'string'
+                    && songKey.length > 0
                 ) {
-                    playQueueItem(index);
+                    playQueueItem(index, songKey);
                 }
             } catch {
                 // A stale browser selection is harmless; the user can choose again.
