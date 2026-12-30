@@ -1,7 +1,12 @@
 package top.izuna.foliamajor;
 
 import android.content.Context;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Base64;
 
@@ -24,11 +29,23 @@ import androidx.media3.exoplayer.audio.TeeAudioProcessor;
 @UnstableApi
 final class CarAudioEngine {
     private final ExoPlayer player;
+    private final AudioManager audioManager;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final CarAudioEffectsProcessor effectsProcessor = new CarAudioEffectsProcessor();
     private final SpectrumTap spectrumTap = new SpectrumTap();
+    private final CarAudioFocusController focusController;
+    private final AudioManager.OnAudioFocusChangeListener focusListener;
+    private AudioFocusRequest focusRequest;
+    private boolean hasCustomFocus = false;
+
+    private static final AudioAttributes MEDIA_AUDIO_ATTRIBUTES = new AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+        .build();
 
     CarAudioEngine(Context context, Player.Listener listener) {
         Context app = context.getApplicationContext();
+        audioManager = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(app) {
             @Override
             protected AudioSink buildAudioSink(Context environment, boolean floatOutput, boolean playbackParameters) {
@@ -40,13 +57,33 @@ final class CarAudioEngine {
             }
         };
         player = new ExoPlayer.Builder(app, renderers)
-            .setAudioAttributes(new AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                .build(), true)
+            .setAudioAttributes(MEDIA_AUDIO_ATTRIBUTES, true)
             .setHandleAudioBecomingNoisy(true)
             .build();
         player.addListener(listener);
+        focusController = new CarAudioFocusController(new CarAudioFocusController.Sink() {
+            @Override
+            public boolean isPlayingOrWillPlay() {
+                return player.getPlayWhenReady() || player.isPlaying();
+            }
+
+            @Override
+            public void pausePlayback() {
+                player.pause();
+            }
+
+            @Override
+            public void resumePlayback() {
+                effectsProcessor.triggerFadeIn();
+                player.play();
+            }
+
+            @Override
+            public void setVolume(float volume) {
+                player.setVolume(volume);
+            }
+        });
+        focusListener = focusChange -> mainHandler.post(() -> focusController.onFocusChange(focusChange));
     }
 
     void load(Uri uri, String trackId, long positionMs, boolean play) {
@@ -55,11 +92,19 @@ final class CarAudioEngine {
         player.setMediaItem(new MediaItem.Builder().setUri(uri).setMediaId(trackId).build(),
             Math.max(0L, positionMs));
         player.prepare();
-        if (play) effectsProcessor.triggerFadeIn();
+        if (play) {
+            focusController.onUserPlay();
+            requestCustomFocusIfNeeded();
+            effectsProcessor.triggerFadeIn();
+        } else {
+            focusController.onUserPause();
+        }
         player.setPlayWhenReady(play);
     }
 
     void play() {
+        focusController.onUserPlay();
+        requestCustomFocusIfNeeded();
         if (player.getPlaybackState() == Player.STATE_IDLE) player.prepare();
         if (player.getPlaybackState() == Player.STATE_ENDED) player.seekToDefaultPosition();
         effectsProcessor.triggerFadeIn();
@@ -70,7 +115,58 @@ final class CarAudioEngine {
         effectsProcessor.setEffects(eqEnabled, gainsDb, loudnessGainDb, fadeEnabled);
     }
 
+    void setNavigationAudioMode(String wireMode) {
+        CarAudioFocusController.Mode nextMode = CarAudioFocusController.Mode.fromWire(wireMode);
+        if (focusController.mode() == nextMode) return;
+        abandonCustomFocus();
+        focusController.setMode(nextMode);
+        boolean custom = focusController.usesCustomFocus();
+        player.setAudioAttributes(MEDIA_AUDIO_ATTRIBUTES, !custom);
+        if (custom && (player.getPlayWhenReady() || player.isPlaying())) {
+            requestCustomFocusIfNeeded();
+        }
+    }
+
+    private void requestCustomFocusIfNeeded() {
+        if (!focusController.usesCustomFocus() || audioManager == null || hasCustomFocus) return;
+        int result;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (focusRequest == null) {
+                android.media.AudioAttributes platformAttributes = new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build();
+                focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(platformAttributes)
+                    .setAcceptsDelayedFocusGain(false)
+                    .setWillPauseWhenDucked(focusController.mode() == CarAudioFocusController.Mode.PAUSE)
+                    .setOnAudioFocusChangeListener(focusListener, mainHandler)
+                    .build();
+            }
+            result = audioManager.requestAudioFocus(focusRequest);
+        } else {
+            result = audioManager.requestAudioFocus(
+                focusListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN
+            );
+        }
+        hasCustomFocus = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    }
+
+    private void abandonCustomFocus() {
+        if (audioManager == null || !hasCustomFocus) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
+            audioManager.abandonAudioFocusRequest(focusRequest);
+            focusRequest = null;
+        } else {
+            audioManager.abandonAudioFocus(focusListener);
+        }
+        hasCustomFocus = false;
+    }
+
     void pause() {
+        focusController.onUserPause();
         player.pause();
     }
 
@@ -81,6 +177,8 @@ final class CarAudioEngine {
     }
 
     void reset() {
+        focusController.onUserPause();
+        abandonCustomFocus();
         player.stop();
         player.clearMediaItems();
     }
@@ -141,6 +239,8 @@ final class CarAudioEngine {
     }
 
     void release() {
+        focusController.onUserPause();
+        abandonCustomFocus();
         player.release();
     }
 }

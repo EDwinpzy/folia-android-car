@@ -1043,3 +1043,74 @@ test('car rail puts search above settings, settings offer folder browser, recomm
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem('autoResumePlayCalled'))).toBe('1');
     await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(11.5, 0);
 });
+
+test('car split-screen layouts, queue search/duration, audio FX center, and navigation focus persist', async ({ page }) => {
+    const key = (name: string) => page.locator(`[data-tv-focus-key="${name}"]`);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 720, height: 540 });
+    await page.addInitScript(() => {
+        localStorage.setItem('folia_app_language', 'zh-CN');
+    });
+    await page.route('**/src/services/db.ts*', async route => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.has('original')) return route.continue();
+        url.searchParams.set('original', '1');
+        const original = JSON.stringify(url.pathname + url.search);
+        await route.fulfill({ contentType: 'application/javascript', body: `
+            export * from ${original};
+            import { getFromCache as read } from ${original};
+            const songs = [
+                {
+                    id: 'split-1',
+                    name: '海边日落',
+                    artists: [{ id: 'a1', name: '林间风' }],
+                    album: { id: 'al1', name: '海岸线', picUrl: '' },
+                    durationMs: 185000,
+                    sourceRef: { kind: 'local', mediaId: 'split-1' },
+                    localRef: { songId: 'split-1' },
+                },
+                {
+                    id: 'split-2',
+                    name: '高速巡航',
+                    artists: [{ id: 'a2', name: '夜行者' }],
+                    album: { id: 'al2', name: '午夜公路', picUrl: '' },
+                    durationMs: 240000,
+                    sourceRef: { kind: 'local', mediaId: 'split-2' },
+                    localRef: { songId: 'split-2' },
+                },
+            ];
+            export const getFromCache = key => key === 'last_queue'
+                ? Promise.resolve(songs)
+                : key === 'last_song' ? Promise.resolve(songs[0]) : read(key);
+        ` });
+    });
+
+    await page.goto('/car.html');
+    await expect(page.locator('.car-cockpit')).toBeVisible();
+    await expect(key('car-section-settings')).toBeVisible();
+
+    // Verify audio FX center and navigation audio focus persistence in split-screen size.
+    await key('car-section-settings').tap();
+    await key('settings-nav-audio').tap();
+    expect(await page.evaluate(() => localStorage.getItem('folia_car_nav_audio_mode'))).toBe('duck');
+    await key('settings-nav-audio').tap();
+    expect(await page.evaluate(() => localStorage.getItem('folia_car_nav_audio_mode'))).toBe('pause');
+
+    await key('settings-audio-fx').tap();
+    await expect(page.locator('.car-audio-fx-panel')).toBeVisible();
+    await page.locator('.car-audio-fx-toggles button').first().tap();
+    expect(await page.evaluate(() => localStorage.getItem('folia_car_loudness_balance'))).toBe('true');
+    await page.locator('.car-audio-fx-presets button').nth(1).tap();
+    await expect(key('settings-audio-fx')).toContainText('重低音');
+
+    // Open queue in narrow split-screen (640x720) and verify duration + search filtering.
+    await page.setViewportSize({ width: 640, height: 720 });
+    await key('car-open-player').click();
+    await key('controls-queue').click();
+    await expect(page.locator('#tv-layer-queue')).toBeVisible();
+    await expect(page.locator('#tv-layer-queue header small')).toContainText('7:05');
+    const searchInput = page.locator('.car-queue-search input');
+    await searchInput.fill('夜行者');
+    await expect(page.locator('#tv-layer-queue .tv-track-row')).toHaveCount(1);
+    await expect(page.locator('#tv-layer-queue .tv-track-row').first()).toHaveAttribute('data-car-queue-index', '1');
+});

@@ -166,6 +166,7 @@ export const STORAGE_KEYS = [
     'web:folia_car_recommend_target',
     'web:folia_car_performance_tier',
     'web:folia_car_loudness_balance',
+    'web:folia_car_nav_audio_mode',
     'web:folia_tv_play_mode',
     'web:folia_tv_visualizer_mode',
     'web:folia_transition_animation',

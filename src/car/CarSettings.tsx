@@ -22,6 +22,7 @@ import { requestAndroidAllFilesAccess } from '../services/nativeLocalMusic';
 import { useAudioSettingsStore } from '../stores/useAudioSettingsStore';
 import { normalizeCarLocalDirPath, useCarLibrarySettingsStore } from '../stores/useCarLibrarySettingsStore';
 import {
+    CAR_NAVIGATION_AUDIO_MODES,
     CAR_RECOMMEND_TARGETS,
     useCarPlaybackSettingsStore,
     type CarRecommendTarget,
@@ -85,6 +86,8 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
     const setRecommendTarget = useCarPlaybackSettingsStore(state => state.setRecommendTarget);
     const loudnessBalanceEnabled = useCarPlaybackSettingsStore(state => state.loudnessBalanceEnabled);
     const setLoudnessBalanceEnabled = useCarPlaybackSettingsStore(state => state.setLoudnessBalanceEnabled);
+    const navigationAudioMode = useCarPlaybackSettingsStore(state => state.navigationAudioMode);
+    const setNavigationAudioMode = useCarPlaybackSettingsStore(state => state.setNavigationAudioMode);
     const audioEqualizer = useAudioSettingsStore(state => state.audioEqualizerSettings);
     const setAudioEqualizerSettings = useAudioSettingsStore(state => state.handleSetAudioEqualizerSettings);
     const setAudioEqualizerEnabled = useAudioSettingsStore(state => state.handleSetAudioEqualizerEnabled);
@@ -248,6 +251,20 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                     <span className="car-settings-icon is-purple"><Gauge size={17} /></span>
                     <span className="car-settings-label">{t('tv.car.performancePreference')}</span>
                     <small>{t(`tv.car.performanceMode.${performancePreference}`)}</small>
+                </button>
+                <button
+                    type="button"
+                    data-tv-focusable="true"
+                    data-tv-focus-key="settings-nav-audio"
+                    onClick={() => {
+                        const current = CAR_NAVIGATION_AUDIO_MODES.indexOf(navigationAudioMode);
+                        const next = CAR_NAVIGATION_AUDIO_MODES[(current + 1) % CAR_NAVIGATION_AUDIO_MODES.length];
+                        setNavigationAudioMode(next);
+                    }}
+                >
+                    <span className="car-settings-icon is-purple"><Radio size={17} /></span>
+                    <span className="car-settings-label">{t('tv.car.navigationAudioTitle')}</span>
+                    <small>{t(`tv.car.navigationAudioMode.${navigationAudioMode}`)}</small>
                 </button>
                 <button
                     type="button"

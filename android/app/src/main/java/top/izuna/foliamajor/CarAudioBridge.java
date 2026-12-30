@@ -40,6 +40,10 @@ final class CarAudioBridge {
                     }
                 }
                 service.setCarAudioEffects(eqEnabled, gains, loudnessGainDb, fadeEnabled);
+                String navAudioMode = call.getString("navAudioMode");
+                if (navAudioMode != null) {
+                    service.setCarNavigationAudioMode(navAudioMode);
+                }
                 call.resolve(new JSObject().put("accepted", true));
                 return;
             }

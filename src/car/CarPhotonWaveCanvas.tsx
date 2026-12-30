@@ -106,8 +106,9 @@ export const CarPhotonWaveCanvas = ({
             if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
                 return;
             }
-            if (minFrameIntervalMs > 0 && lastDrawAt > 0 && now - lastDrawAt < minFrameIntervalMs) {
-                if (!reducedMotion && (status === 'playing' || smoothEnergyRef.current > 0.015)) {
+            const isPlaying = status === 'playing';
+            if (isPlaying && minFrameIntervalMs > 0 && lastDrawAt > 0 && now - lastDrawAt < minFrameIntervalMs) {
+                if (!reducedMotion) {
                     frameId = window.requestAnimationFrame(draw);
                 }
                 return;
@@ -116,7 +117,6 @@ export const CarPhotonWaveCanvas = ({
             const dt = Math.min(0.05, Math.max(0.004, (now - lastFrameAt) / 1000));
             lastFrameAt = now;
 
-            const isPlaying = status === 'playing';
             const spectrum = audioBands.spectrum?.get();
             let spectrumSum = 0;
             if (spectrum && spectrum.length > 0) {

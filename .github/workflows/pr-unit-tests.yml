@@ -191,7 +191,14 @@ jobs:
         run: npm run verify:android -- --car
 
       - name: Install Android platform and native toolchain
-        run: sdkmanager 'platforms;android-36.1' 'ndk;28.2.13676358' 'cmake;3.22.1'
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" 'platforms;android-36.1' 'ndk;28.2.13676358' 'cmake;3.22.1'
 
       - name: Run Android unit tests and compile debug Java
         working-directory: ./android

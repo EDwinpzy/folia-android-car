@@ -328,6 +328,12 @@ export default {
                 lofi: 'Lo-Fi',
                 radio: 'Radio',
             },
+            navigationAudioTitle: 'Navigation audio focus',
+            navigationAudioMode: {
+                system: 'System default',
+                duck: 'Duck volume',
+                pause: 'Pause & resume',
+            },
             performanceMode: { auto: 'Automatic', high: 'High performance', balanced: 'Balanced', eco: 'Resource saver' },
             recommendTargetSaved: 'Default recommendation playback saved.',
       onlineUpdate: 'Online update',

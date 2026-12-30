@@ -887,6 +887,12 @@ public class FoliaPlaybackService extends MediaBrowserService {
         }
     }
 
+    void setCarNavigationAudioMode(String mode) {
+        if (carAudio != null) {
+            carAudio.setNavigationAudioMode(mode);
+        }
+    }
+
     static void releaseCarAudioAfterRendererLoss() {
         FoliaPlaybackService service = foregroundInstance;
         if (service != null) service.stopCarAudio(service.carAudioRequest);

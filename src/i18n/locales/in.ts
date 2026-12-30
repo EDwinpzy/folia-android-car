@@ -108,6 +108,12 @@ export default {
                 lofi: 'Lo-Fi',
                 radio: 'Radio',
             },
+            navigationAudioTitle: 'Fokus audio navigasi',
+            navigationAudioMode: {
+                system: 'Default sistem',
+                duck: 'Kecilkan volume',
+                pause: 'Jeda & lanjutkan',
+            },
             performanceMode: { auto: 'Otomatis', high: 'Performa tinggi', balanced: 'Seimbang', eco: 'Hemat sumber daya' },
             recommendTargetSaved: 'Pengaturan putar rekomendasi disimpan.',
       onlineUpdate: 'Pembaruan daring',

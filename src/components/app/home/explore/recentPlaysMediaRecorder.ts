@@ -95,9 +95,13 @@ export const useMediaRecentPlaysRecorder = ({
             if (!heard || !source || source.kind === 'stage') return;
             // The account at that moment: a listener can sign out or in during the song. A Navidrome
             // song's is the user at its server; a local file has none.
-            const accountId = source.kind === 'online'
-                ? String(useOnlineProviderAccountStore.getState().accounts[source.providerId].user?.id ?? '')
-                : source.kind === 'navidrome' ? navidromePlayAccount(getNavidromeConfig()) : '';
+            let accountId = '';
+            if (source.kind === 'online') {
+                const accounts = useOnlineProviderAccountStore.getState().accounts as Partial<Record<string, { user?: { id?: string | number } | null }>>;
+                accountId = String(accounts[source.providerId]?.user?.id ?? '');
+            } else if (source.kind === 'navidrome') {
+                accountId = navidromePlayAccount(getNavidromeConfig());
+            }
             if (reports === 0) noteSongPlayed(heard, accountId);
             else noteSongListened(heard, accountId, lengthOf(audio, heard) * 1000, reports > 1);
         });

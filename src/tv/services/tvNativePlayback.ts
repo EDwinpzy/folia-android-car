@@ -57,6 +57,7 @@ export type TvNativePlaybackPlugin = {
         gains?: number[];
         loudnessGainDb?: number;
         fadeEnabled?: boolean;
+        navAudioMode?: string;
     }) => Promise<{
         accepted: boolean;
         state?: 'loading' | 'playing' | 'paused' | 'ended' | 'error';

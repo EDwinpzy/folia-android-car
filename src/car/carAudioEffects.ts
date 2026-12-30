@@ -1,4 +1,5 @@
 import type { ReplayGainInfo } from '../types';
+import type { CarNavigationAudioMode } from '../stores/useCarPlaybackSettingsStore';
 import { AUDIO_EQUALIZER_BANDS, type AudioEqualizerSettings } from '../utils/audioEqualizer';
 import { readTvNativePlaybackPlugin } from '../tv/services/tvNativePlayback';
 
@@ -68,7 +69,10 @@ export const computeCarAudioEffectsParams = ({
     };
 };
 
-export const syncCarNativeAudioEffects = (params: CarAudioEffectsParams): void => {
+export const syncCarNativeAudioEffects = (
+    params: CarAudioEffectsParams,
+    navAudioMode: CarNavigationAudioMode = 'system',
+): void => {
     const plugin = readTvNativePlaybackPlugin();
     if (!plugin?.carAudio) return;
     void plugin.carAudio({
@@ -78,6 +82,7 @@ export const syncCarNativeAudioEffects = (params: CarAudioEffectsParams): void =
         gains: params.gains,
         loudnessGainDb: params.loudnessGainDb,
         fadeEnabled: params.fadeEnabled,
+        navAudioMode,
     }).catch(() => undefined);
 };
 

@@ -328,6 +328,12 @@ export default {
                 lofi: 'Lo-Fi',
                 radio: '复古电台',
             },
+            navigationAudioTitle: '导航混音策略',
+            navigationAudioMode: {
+                system: '跟随系统',
+                duck: '播报压低音量',
+                pause: '播报暂停恢复',
+            },
             performanceMode: { auto: '自动', high: '高性能', balanced: '均衡', eco: '省资源' },
             recommendTargetSaved: '已保存推荐默认播放设置',
       onlineUpdate: '在线更新',

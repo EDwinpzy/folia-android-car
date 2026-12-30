@@ -121,6 +121,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     const audioEqualizerSettings = useAudioSettingsStore(state => state.audioEqualizerSettings);
     const playbackFadeEnabled = useAudioSettingsStore(state => state.playbackFadeEnabled);
     const loudnessBalanceEnabled = useCarPlaybackSettingsStore(state => state.loudnessBalanceEnabled);
+    const navigationAudioMode = useCarPlaybackSettingsStore(state => state.navigationAudioMode);
     const activeProviderId = useOnlineProviderAccountStore(state => state.activeProviderId);
     const userId = useOnlineProviderAccountStore(state => {
         const providerId = state.activeProviderId;
@@ -762,7 +763,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             replayGain: tvSong?.replayGain,
             fadeEnabled: playbackFadeEnabled,
         });
-        syncCarNativeAudioEffects(params);
+        syncCarNativeAudioEffects(params, navigationAudioMode);
         if (!transport.nativeMedia) {
             applyCarWebAudioEffects(audioRef.current, params);
         }
@@ -771,6 +772,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         audioRef,
         isCar,
         loudnessBalanceEnabled,
+        navigationAudioMode,
         playbackFadeEnabled,
         transport.nativeMedia,
         tvSong?.replayGain,

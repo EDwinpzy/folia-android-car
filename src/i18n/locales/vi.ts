@@ -327,6 +327,12 @@ export default {
                 lofi: 'Lo-Fi',
                 radio: 'Đài phát thanh',
             },
+            navigationAudioTitle: 'Âm thanh dẫn đường',
+            navigationAudioMode: {
+                system: 'Mặc định hệ thống',
+                duck: 'Giảm âm lượng',
+                pause: 'Tạm dừng & tiếp tục',
+            },
             performanceMode: { auto: 'Tự động', high: 'Hiệu năng cao', balanced: 'Cân bằng', eco: 'Tiết kiệm tài nguyên' },
             recommendTargetSaved: 'Đã lưu tùy chọn phát mặc định cho mục Gợi ý.',
       onlineUpdate: 'Cập nhật trực tuyến',
