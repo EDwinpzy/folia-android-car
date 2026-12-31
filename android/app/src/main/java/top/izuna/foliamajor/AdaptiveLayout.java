@@ -44,7 +44,7 @@ final class AdaptiveLayout {
 
     /** 返回是否成功应用；失败时调用方可以决定是否把开关回滚，避免启动即崩的循环。 */
     static boolean apply(Activity activity, WebView webView, boolean enabled) {
-        if (activity == null) return false;
+        if (activity == null || activity instanceof CarActivity) return false;
         try {
             Window window = activity.getWindow();
             View decor = window.getDecorView();

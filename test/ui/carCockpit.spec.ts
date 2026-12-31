@@ -1244,3 +1244,69 @@ test('clicking recommend opens its queue in the right pane, focuses the recommen
     await key('recommend-queue-1').click();
     await expect(page.locator('.car-song-copy strong')).toHaveText('午后晴空');
 });
+
+test('all four player themes keep circular dock buttons in both modern and legacy WebView fallback modes', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await seedCarAudio(page);
+    const themes = ['vinyl', 'violetLyrics', 'liquidMesh', 'filmWidescreen'] as const;
+    const buttonKeys = [
+        'controls-prev',
+        'controls-play',
+        'controls-next',
+        'controls-play-mode',
+        'controls-like',
+    ];
+
+    const assertCircularButtons = async (label: string) => {
+        const metrics = await page.evaluate((keys) => keys.map(focusKey => {
+            const el = document.querySelector<HTMLElement>(`.car-themed-player [data-tv-focus-key="${focusKey}"]`);
+            const rect = el?.getBoundingClientRect();
+            return {
+                focusKey,
+                width: rect?.width ?? 0,
+                height: rect?.height ?? 0,
+            };
+        }), buttonKeys);
+        for (const item of metrics) {
+            expect(item.width, `${label} ${item.focusKey} width`).toBeGreaterThanOrEqual(36);
+            expect(item.height, `${label} ${item.focusKey} height`).toBeGreaterThanOrEqual(36);
+            expect(Math.abs(item.width - item.height), `${label} ${item.focusKey} aspect (${item.width}x${item.height})`).toBeLessThanOrEqual(1.5);
+        }
+    };
+
+    for (const dock of themes) {
+        if (dock === themes[0]) {
+            await page.goto('/car.html');
+        }
+        await page.evaluate((targetDock) => {
+            localStorage.setItem('folia_car_player_look', JSON.stringify({ dock: targetDock }));
+        }, dock);
+        await page.reload();
+        await page.locator('[data-tv-focus-key="car-play"]').click();
+        await expect(page.locator('.car-song-copy strong')).toHaveText('山间晚风');
+        await page.locator('[data-tv-focus-key="car-open-player"]').click();
+        const player = page.locator(`.car-themed-player[data-car-dock="${dock}"]`);
+        await expect(player).toBeVisible();
+        await assertCircularButtons(`${dock}:modern`);
+
+        // Simulate Chromium 83 WebView: strip @supports (width: 1cqw) rules and enable legacy-flex-gap.
+        await page.evaluate(() => {
+            document.documentElement.classList.add('legacy-flex-gap');
+            for (const sheet of Array.from(document.styleSheets)) {
+                let rules: CSSRuleList;
+                try {
+                    rules = sheet.cssRules;
+                } catch {
+                    continue;
+                }
+                for (let index = rules.length - 1; index >= 0; index -= 1) {
+                    const rule = rules[index];
+                    if (rule instanceof CSSSupportsRule && rule.conditionText.includes('cqw')) {
+                        sheet.deleteRule(index);
+                    }
+                }
+            }
+        });
+        await assertCircularButtons(`${dock}:legacy`);
+    }
+});

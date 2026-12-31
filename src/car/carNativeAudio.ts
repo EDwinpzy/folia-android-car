@@ -95,7 +95,7 @@ export const openCarNativeAudio = (
             return;
         }
         if (!result.accepted) {
-            if (attempt < 5) timer = window.setTimeout(() => void connect(attempt + 1), 100);
+            if (attempt < 5) timer = window.setTimeout(() => void connect(attempt + 1), 250);
             else fallBackToWebAudio();
             return;
         }

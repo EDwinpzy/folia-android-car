@@ -19,6 +19,7 @@ import com.getcapacitor.CapConfig;
  * registration, but starts Capacitor at the lightweight /tv.html root and keeps the window landscape.
  */
 public class TvActivity extends MainActivity {
+    private static final int CAR_SYSTEM_BAR_COLOR = 0xFF07070C;
     private static final String MENU_KEY_DOWN_SCRIPT =
         "window.dispatchEvent(new KeyboardEvent('keydown',{key:'Menu',code:'ContextMenu',bubbles:true,cancelable:true}))";
     private static final String MENU_KEY_UP_SCRIPT =
@@ -125,13 +126,23 @@ public class TvActivity extends MainActivity {
     private void enterTvMode() {
         applyRequestedOrientation();
         Window window = getWindow();
-        WindowCompat.setDecorFitsSystemWindows(window, false);
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
             window,
             window.getDecorView()
         );
+        if (shouldKeepSystemBarsVisible()) {
+            WindowCompat.setDecorFitsSystemWindows(window, true);
+            window.setStatusBarColor(CAR_SYSTEM_BAR_COLOR);
+            window.setNavigationBarColor(CAR_SYSTEM_BAR_COLOR);
+            controller.show(WindowInsetsCompat.Type.systemBars());
+            controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+            return;
+        }
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        window.setStatusBarColor(Color.TRANSPARENT);
+        window.setNavigationBarColor(Color.TRANSPARENT);
         controller.hide(WindowInsetsCompat.Type.systemBars());
         controller.setSystemBarsBehavior(
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
