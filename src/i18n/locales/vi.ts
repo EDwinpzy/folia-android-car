@@ -218,6 +218,16 @@ export default {
       "vinyl": "Đĩa than bên phải",
       "violetLyrics": "Lời nhạc tím",
       "liquidMesh": "Ánh sáng lỏng",
+      "palette": "Bảng màu ánh sáng lỏng",
+      "paletteName": {
+        "classic": "Xanh lam và hổ phách",
+        "deepTeal": "Xanh biển sâu",
+        "plumMist": "Tím mận sương",
+        "smokedAmber": "Hổ phách khói",
+        "glacierBlue": "Xanh băng hà",
+        "cedarGreen": "Xanh tuyết tùng",
+        "graphite": "Xám than chì"
+      },
       "filmWidescreen": "Màn ảnh rộng 35mm",
       "preset": "Theo bố cục",
       "spectrum": "Phổ âm thanh",
