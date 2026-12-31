@@ -27,6 +27,10 @@ public class TvActivity extends MainActivity {
 
     @Override
     protected void load() {
+        WebView initialWebView = findViewById(com.getcapacitor.android.R.id.webview);
+        if (initialWebView != null) {
+            CarSettingsBackupStore.attachBridge(this, initialWebView);
+        }
         boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         config = new CapConfig.Builder(this)
             .setHTML5mode(true)

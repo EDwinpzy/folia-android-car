@@ -1043,6 +1043,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         setState("installing", 100, "");
         emitStatus();
         try {
+            CarSettingsBackupStore.flushCookiesQuietly();
             activity.startActivity(intent);
             if (!alreadyPrompted(expected)) prefs().edit().putString(KEY_LAST_PROMPTED_TAG, expected.tag).apply();
         } catch (Exception error) {

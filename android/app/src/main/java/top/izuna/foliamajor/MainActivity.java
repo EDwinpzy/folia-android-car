@@ -300,6 +300,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onPause() {
+        CarSettingsBackupStore.flushCookiesQuietly();
+        super.onPause();
+    }
+
+    @Override
     protected void onUserLeaveHint() {
         long now = SystemClock.elapsedRealtime();
         if (now - lastUserLeaveRecordAt < 3000L) {

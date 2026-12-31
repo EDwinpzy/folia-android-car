@@ -7,6 +7,7 @@ import { editUpcomingCarQueue, type CarQueueEdit } from '../../car/carQueueEdit'
 import { matchCarQueue, readCarPosition, saveCarPosition, trackCarPosition } from '../../car/carPlaybackPosition';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getFromCache, getLocalSong, saveToCache } from '../../services/db';
+import { syncCarSettingsToNativeBackup } from '../../services/carSettingsBackup';
 import {
     applyCloudEmbeddedCover,
     isCloudVariantSong,
@@ -668,8 +669,9 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         setPlayModeState(nextMode);
         if (typeof localStorage !== 'undefined') {
             localStorage.setItem(TV_PLAY_MODE_STORAGE_KEY, nextMode);
+            if (isCar) syncCarSettingsToNativeBackup();
         }
-    }, []);
+    }, [isCar]);
 
     const setVisualizerMode = useCallback((mode: VisualizerMode) => {
         if (!isBuiltinVisualizerMode(mode)) return;
