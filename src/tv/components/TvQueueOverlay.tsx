@@ -173,22 +173,9 @@ const CarQueueSidebar = (props: QueueProps) => {
 };
 
 export const TvQueueOverlay = ({ open = true, ...props }: QueueProps & { open?: boolean }) => {
-    const reducedMotion = useReducedMotion();
     if (props.car) {
         return (
             <AnimatePresence>
-                {open && props.onClose && (
-                    <motion.div
-                        key="queue-backdrop"
-                        className="car-queue-backdrop"
-                        aria-hidden="true"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: reducedMotion ? 0 : 0.2 }}
-                        onClick={props.onClose}
-                    />
-                )}
                 {open && <CarQueueSidebar key="queue" {...props} />}
             </AnimatePresence>
         );
