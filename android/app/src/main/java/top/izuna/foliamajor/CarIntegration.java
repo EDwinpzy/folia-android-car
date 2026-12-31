@@ -31,9 +31,12 @@ final class CarIntegration {
         prefs(context).edit().putBoolean(PREF_PENDING_BOOT, value).apply();
     }
 
+    // Car integration options are always on; the car settings UI no longer exposes them.
     static boolean enabled(Context context, String key) {
-        if ("lyrics".equals(key)) return CarPresentationLyrics.approved(context);
-        return prefs(context).getBoolean(key, !"boot".equals(key) && !"lyrics".equals(key));
+        for (String option : OPTIONS) {
+            if (option.equals(key)) return true;
+        }
+        return false;
     }
 
     static boolean set(Context context, String key, boolean value) {
