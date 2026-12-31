@@ -549,36 +549,6 @@ html.legacy-flex-gap .tv-app.is-car .car-settings .car-dir-browser-entry > * + *
     overflow-wrap: anywhere;
 }
 
-.tv-app.is-car .car-integration-hint,
-.tv-app.is-car .car-integration-report {
-    display: block;
-    color: var(--apple-secondary);
-    font-size: clamp(13px, 1.75vh, 18px);
-    font-weight: 400;
-    line-height: 1.45;
-    margin: 0.3em 0 0;
-}
-
-.tv-app.is-car .car-integration-report {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    padding: 0 1.15vw;
-}
-
 .tv-app.is-car .car-integration button:disabled {
     opacity: 0.65;
-}
-
-.tv-app.is-car .car-integration-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.tv-app.is-car .car-integration-heading button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5em;
-    color: var(--apple-label);
-    font-size: clamp(14px, 1.9vh, 20px);
 }

@@ -33,12 +33,11 @@ final class CarPresentationLyrics {
         confirmed = null;
     }
 
+    // External lyrics are on by default: follow whichever remote TV the user has selected in the system.
     static boolean approved(Context context) {
-        if (confirmed == null) return false;
         Display selected = selectedDisplay(context);
-        if (!confirmed.isValid() || selected == null || selected.getDisplayId() != confirmed.getDisplayId()
-            || !confirmed.getName().equals(selected.getName())) revoke();
-        return confirmed != null;
+        confirmed = selected;
+        return selected != null;
     }
 
     // Confirmation lasts only for this process and the approved display.
