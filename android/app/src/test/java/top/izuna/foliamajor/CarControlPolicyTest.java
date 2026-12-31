@@ -32,4 +32,12 @@ public class CarControlPolicyTest {
         assertFalse(CarControlPolicy.resume(true, -1, 5, true));
         assertFalse(CarControlPolicy.resume(true, 5, -1, true));
     }
+
+    @Test public void bootBroadcastDeduplicatesSameBootAndRespectsToggle() {
+        assertFalse(CarControlPolicy.bootBroadcastAllowed(false, -1, 3));
+        assertTrue(CarControlPolicy.bootBroadcastAllowed(true, -1, 3));
+        assertFalse(CarControlPolicy.bootBroadcastAllowed(true, 3, 3));
+        assertTrue(CarControlPolicy.bootBroadcastAllowed(true, 3, 4));
+        assertTrue(CarControlPolicy.bootBroadcastAllowed(true, -1, -1));
+    }
 }

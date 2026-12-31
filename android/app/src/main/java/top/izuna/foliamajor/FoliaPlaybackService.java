@@ -14,6 +14,7 @@ import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.media.MediaDescription;
 import android.media.MediaMetadata;
+import android.media.Rating;
 import android.media.browse.MediaBrowser;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -60,6 +61,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     private static final String BROWSER_QUEUE_ITEM_PREFIX = "queue:";
     private static final int MAX_BROWSER_QUEUE_ITEMS = 300;
     public static final String ACTION_REFRESH_METADATA = "top.izuna.foliamajor.action.REFRESH_METADATA";
+    private static final String ACTION_TOGGLE_LIKE = "music.toggle_like";
     // Accessed only on the Android main thread by the car playback bridge and media callbacks.
     private static FoliaPlaybackService foregroundInstance;
     private static final String INTERNAL_UPDATE_TOKEN = UUID.randomUUID().toString();
@@ -149,6 +151,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
     private volatile long cachedDurationMs = 0L;
     private volatile long cachedPositionMs = 0L;
     private volatile boolean cachedPlaying = false;
+    private volatile boolean cachedLiked = false;
+    private volatile boolean cachedCanLike = false;
     private volatile List<QueuedTrack> cachedQueue = Collections.emptyList();
     private static final java.util.concurrent.atomic.AtomicLong QUEUE_IDS =
         new java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.elapsedRealtime() * 1000L + 1);
@@ -249,11 +253,24 @@ public class FoliaPlaybackService extends MediaBrowserService {
                 openTargetActivity(cachedLaunchTarget);
             }
             @Override public void onCustomAction(String action, Bundle extras) {
-                if ("music.liked".equals(action) || "music.personal_fm".equals(action)) {
+                if (ACTION_TOGGLE_LIKE.equals(action)) {
+                    if (cachedCanLike) {
+                        CarIntegration.note("session:toggleLike");
+                        FoliaNativePlugin.emitMediaAction("toggleLike");
+                    }
+                } else if ("music.liked".equals(action) || "music.personal_fm".equals(action)) {
                     FoliaNativePlugin.offerVoiceEntryRequest(action, null);
                     openTargetActivity(cachedLaunchTarget);
                 } else {
                     super.onCustomAction(action, extras);
+                }
+            }
+            @Override public void onSetRating(Rating rating) {
+                if (!cachedCanLike || rating == null || !rating.isRated()
+                    || rating.getRatingStyle() != Rating.RATING_HEART) return;
+                if (rating.hasHeart() != cachedLiked) {
+                    CarIntegration.note("session:rating");
+                    FoliaNativePlugin.emitMediaAction("toggleLike");
                 }
             }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
@@ -264,6 +281,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
             MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
                 | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
         );
+        mediaSession.setRatingType(Rating.RATING_HEART);
         mediaSession.setSessionActivity(buildSessionActivityIntent());
         mediaSession.setPlaybackState(new PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PLAY_FROM_MEDIA_ID | PlaybackState.ACTION_PLAY_FROM_SEARCH)
@@ -326,6 +344,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
         if (queueJson != null) updateBrowseQueue(queueJson);
         boolean isRedelivery = (flags & START_FLAG_REDELIVERY) != 0;
         cachedPlaying = !isRedelivery && intent.getBooleanExtra("playing", false);
+        cachedLiked = intent.getBooleanExtra("liked", false);
+        cachedCanLike = intent.getBooleanExtra("canLike", false);
         cachedPositionMs = intent.getLongExtra("position", 0);
         cachedDurationMs = intent.getLongExtra("duration", 0);
         if (cachedTitle == null) cachedTitle = "";
@@ -426,6 +446,9 @@ public class FoliaPlaybackService extends MediaBrowserService {
             metadata.putBitmap(MediaMetadata.METADATA_KEY_ART, artwork);
             metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork);
         }
+        if (cachedCanLike) {
+            metadata.putRating(MediaMetadata.METADATA_KEY_USER_RATING, Rating.newHeartRating(cachedLiked));
+        }
         ColorOsLyricBridge.attach(metadata, songKey);
         return metadata.build();
     }
@@ -457,19 +480,19 @@ public class FoliaPlaybackService extends MediaBrowserService {
     }
 
     private PlaybackState buildPlaybackState(boolean playing, long position, String songKey) {
+        long actions = PlaybackState.ACTION_PLAY
+            | PlaybackState.ACTION_PAUSE
+            | PlaybackState.ACTION_PLAY_PAUSE
+            | PlaybackState.ACTION_PLAY_FROM_MEDIA_ID
+            | PlaybackState.ACTION_PLAY_FROM_SEARCH
+            | PlaybackState.ACTION_SKIP_TO_NEXT
+            | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+            | PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM
+            | PlaybackState.ACTION_SEEK_TO
+            | PlaybackState.ACTION_STOP;
+        if (cachedCanLike) actions |= PlaybackState.ACTION_SET_RATING;
         PlaybackState.Builder builder = new PlaybackState.Builder()
-            .setActions(
-                PlaybackState.ACTION_PLAY
-                    | PlaybackState.ACTION_PAUSE
-                    | PlaybackState.ACTION_PLAY_PAUSE
-                    | PlaybackState.ACTION_PLAY_FROM_MEDIA_ID
-                    | PlaybackState.ACTION_PLAY_FROM_SEARCH
-                    | PlaybackState.ACTION_SKIP_TO_NEXT
-                    | PlaybackState.ACTION_SKIP_TO_PREVIOUS
-                    | PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM
-                    | PlaybackState.ACTION_SEEK_TO
-                    | PlaybackState.ACTION_STOP
-            )
+            .setActions(actions)
             .setState(
                 playing ? PlaybackState.STATE_PLAYING
                     : wantsPlayback() ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED,
@@ -477,6 +500,13 @@ public class FoliaPlaybackService extends MediaBrowserService {
                 playing ? 1f : 0f,
                 SystemClock.elapsedRealtime()
             );
+        if (cachedCanLike) {
+            builder.addCustomAction(
+                ACTION_TOGGLE_LIKE,
+                getString(cachedLiked ? R.string.media_action_unlike : R.string.media_action_like),
+                cachedLiked ? R.drawable.ic_shortcut_liked : R.drawable.ic_media_like_outline
+            );
+        }
         if (ColorOsLyricBridge.hasTranslationFor(songKey)) {
             builder.addCustomAction(new PlaybackState.CustomAction.Builder(
                 ColorOsLyricBridge.ACTION_TOGGLE_TRANSLATION,
@@ -1015,9 +1045,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
     }
 
     static boolean dispatchCarAudioAction(String action) {
-        CarIntegration.cancelResumeOnStop(action);
+        FoliaPlaybackService service = foregroundInstance;
+        CarIntegration.cancelResumeOnStop(service, action);
         FoliaNativePlugin.cancelCarCatalogSelection();
-        return foregroundInstance != null && foregroundInstance.handleCarAudioAction(action);
+        return service != null && service.handleCarAudioAction(action);
     }
 
     boolean handleCarAudioAction(String action) {
@@ -1048,7 +1079,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     private void emit(String action) {
         CarIntegration.note("session:" + action);
-        CarIntegration.cancelResumeOnStop(action);
+        CarIntegration.cancelResumeOnStop(this, action);
         if (resumeColdController(action)) return;
         FoliaNativePlugin.cancelCarCatalogSelection();
         if (!handleCarAudioAction(action)) FoliaNativePlugin.emitMediaAction(action);
@@ -1146,6 +1177,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
         mainHandler.removeCallbacks(carCheck);
         if (presentation != null) presentation.close();
         hasCurrentTrack = false;
+        cachedLiked = false;
+        cachedCanLike = false;
         mainHandler.removeCallbacks(serviceHeartbeatRunnable);
         mainHandler.removeCallbacks(widgetRefreshRunnable);
         FoliaWidgetStore.setPausedFromService(this, true);

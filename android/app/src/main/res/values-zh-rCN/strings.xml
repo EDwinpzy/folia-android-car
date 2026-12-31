@@ -22,4 +22,6 @@
     <string name="tile_music_action">Folia，%1$s</string>
     <string name="car_no_display">请先在系统中选择兼容的外接电视。</string>
     <string name="car_confirm_display">本次使用期间在“%1$s”上显示歌词？请确认这是外接屏，切勿在驾驶仪表上显示。</string>
+    <string name="media_action_like">收藏</string>
+    <string name="media_action_unlike">取消收藏</string>
 </resources>

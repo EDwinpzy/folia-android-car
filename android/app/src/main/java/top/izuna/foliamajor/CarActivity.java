@@ -40,6 +40,7 @@ public class CarActivity extends TvActivity {
         String action = mediaActionFor(event.getKeyCode());
         if (action == null) return super.dispatchKeyEvent(event);
         if (CarIntegration.accept(this, event, "activity:", action)) {
+            CarIntegration.cancelResumeOnStop(this, action);
             if (!FoliaPlaybackService.dispatchCarAudioAction(action)) {
                 if (("play".equals(action) || "toggle".equals(action)) && !FoliaNativePlugin.hasMediaListener()) {
                     FoliaNativePlugin.offerVoiceResumeRequest();

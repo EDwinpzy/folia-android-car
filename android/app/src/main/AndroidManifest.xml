@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Same APK keeps the phone entry; Leanback is advertised, not required. -->
     <uses-feature
         android:name="android.software.leanback"
@@ -67,6 +69,16 @@
         <receiver
             android:name=".PlaybackActionReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".CarBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".FoliaMusicWidgetProvider"
             android:exported="true"

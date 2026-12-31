@@ -17,7 +17,7 @@ const rows = {
     lyrics: { icon: Monitor, color: 'amber' },
 };
 
-export const CarIntegrationSettings = ({ autoResumeOnLaunch }: { autoResumeOnLaunch: boolean }) => {
+export const CarIntegrationSettings = () => {
     const { t } = useTranslation();
     const [snapshot, setSnapshot] = useState<CarIntegration | null>();
     const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ export const CarIntegrationSettings = ({ autoResumeOnLaunch }: { autoResumeOnLau
     };
 
     const update = async (key?: IntegrationKey) => {
-        if (!snapshot || busy || (key === 'boot' && autoResumeOnLaunch)) return;
+        if (!snapshot || busy) return;
         setBusy(true);
         setCopyNotice('');
         const next = key ? await setCarIntegration({ key, enabled: !snapshot[key] }) : await getCarIntegration();
@@ -71,13 +71,12 @@ export const CarIntegrationSettings = ({ autoResumeOnLaunch }: { autoResumeOnLau
                 {defaultsNotice && <p className="car-settings-footnote" role="status">{t(defaultsNotice)}</p>}
                 {snapshot && integrationKeys.map(key => {
                     const { icon: Icon, color } = rows[key];
-                    const included = key === 'boot' && autoResumeOnLaunch;
-                    const hint = included ? 'included' : key === 'voice' || key === 'boot' || key === 'lyrics' ? key : null;
+                    const hint = key === 'voice' || key === 'boot' || key === 'lyrics' ? key : null;
                     return (
                         <button key={key} type="button" role="switch" aria-checked={snapshot[key]}
                             aria-labelledby={`integration-${key}`} aria-describedby={hint ? `hint-${key}` : undefined}
                             data-tv-focusable="true" data-tv-focus-key={`settings-integration-${key}`}
-                            disabled={included || busy} onClick={() => void update(key)}>
+                            disabled={busy} onClick={() => void update(key)}>
                             <span className={`car-settings-icon is-${color}`}><Icon size={17} /></span>
                             <span className="car-settings-label">
                                 <span id={`integration-${key}`}>{t(`tv.car.integration.${key}`)}</span>

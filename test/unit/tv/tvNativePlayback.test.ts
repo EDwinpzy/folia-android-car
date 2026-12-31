@@ -136,8 +136,33 @@ describe('TV native playback bridge', () => {
         expect(resolveTvNativeMediaAction('previous')).toBe('previous');
         expect(resolveTvNativeMediaAction('stop')).toBe('stop');
         expect(resolveTvNativeMediaAction('seek')).toBe('seek');
+        expect(resolveTvNativeMediaAction('toggleLike')).toBe('toggleLike');
         expect(resolveTvNativeMediaAction('seekto')).toBeNull();
         expect(resolveTvNativeMediaAction(undefined)).toBeNull();
+    });
+
+    it('includes favorite state in payload and identity for system media controls', () => {
+        const unliked = buildTvNativePlaybackPayload({
+            song,
+            status: 'playing',
+            positionSeconds: 10,
+            durationSeconds: 215,
+            liked: false,
+            canLike: true,
+        })!;
+        const liked = buildTvNativePlaybackPayload({
+            song,
+            status: 'playing',
+            positionSeconds: 10,
+            durationSeconds: 215,
+            liked: true,
+            canLike: true,
+        })!;
+
+        expect(unliked.liked).toBe(false);
+        expect(unliked.canLike).toBe(true);
+        expect(liked.liked).toBe(true);
+        expect(buildTvNativePlaybackIdentity(unliked)).not.toBe(buildTvNativePlaybackIdentity(liked));
     });
 
     it('maps car previous to a real track skip without changing TV behavior', () => {

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TvPlayerModel } from '../model/tvTypes';
+import type { TvSongLikeModel } from './useTvSongLike';
 import { useTvWidgetMediaActions } from './useTvWidgetBridge';
 import {
     buildTvNativePlaybackIdentity,
@@ -29,12 +30,15 @@ export type TvNativePlaybackController = {
 export const useTvNativePlayback = (
     player: TvPlayerModel,
     launchTarget: 'tv' | 'car' = 'tv',
+    songLike?: TvSongLikeModel,
 ): TvNativePlaybackController => {
     const [plugin, setPlugin] = useState<TvNativePlaybackPlugin | null>(null);
     const [foregroundRevision, setForegroundRevision] = useState(0);
     const lastIdentityRef = useRef('');
     const actionLockRef = useRef<'background' | 'exit' | null>(null);
     const exitRequestedRef = useRef(false);
+    const songLikeRef = useRef(songLike);
+    songLikeRef.current = songLike;
 
     const {
         audioRef,
@@ -92,6 +96,8 @@ export const useTvNativePlayback = (
             durationSeconds: duration,
             launchTarget: launchTarget === 'car' ? 'car' : 'tv',
             lyrics,
+            liked: songLike?.isLiked ?? false,
+            canLike: Boolean(songLike && !songLike.disabled),
         });
 
         if (!payload) {
@@ -120,6 +126,8 @@ export const useTvNativePlayback = (
         plugin,
         positionRevision,
         queue,
+        songLike?.disabled,
+        songLike?.isLiked,
         status,
     ]);
 
@@ -139,6 +147,9 @@ export const useTvNativePlayback = (
             else if (resolved === 'stop') pause();
             else if (resolved === 'seek' && typeof position === 'number') {
                 seekTo(position / 1000);
+            } else if (resolved === 'toggleLike') {
+                const currentLike = songLikeRef.current;
+                if (currentLike && !currentLike.disabled) currentLike.toggle();
             }
         });
 

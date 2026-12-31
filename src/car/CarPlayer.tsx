@@ -7,7 +7,7 @@ import { getSongArtistLabel } from '../services/onlineMusic/songMetadata';
 import { getOnlineProviderIdForSong, getPlaybackSongKey } from '../utils/appPlaybackGuards';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import { TvControlDock } from '../tv/components/TvControlDock';
-import { useTvSongLike } from '../tv/hooks/useTvSongLike';
+import { useTvSongLike, type TvSongLikeModel } from '../tv/hooks/useTvSongLike';
 import { formatTvTime } from '../tv/model/tvLyricFill';
 import { findTvActiveLineIndex } from '../tv/model/tvLyricTimeline';
 import { resolveTvTouchGesture } from '../tv/model/tvTouchGesture';
@@ -37,9 +37,10 @@ const hasCarDockMetaLayout = (dock: CarPlayerLook['dock']): boolean => (
 
 // Both layouts share the same controls, focus keys and player model.
 export const CarPlayer = ({
-    player, inert, queueOpen = false, onBack, onOpenQueue, onSeekingChange, onSongLikeChanged, onOpenAccount,
+    player, like: sharedLike, inert, queueOpen = false, onBack, onOpenQueue, onSeekingChange, onSongLikeChanged, onOpenAccount,
 }: {
     player: TvPlayerModel;
+    like?: TvSongLikeModel;
     inert: boolean;
     queueOpen?: boolean;
     onBack: () => void;
@@ -51,7 +52,8 @@ export const CarPlayer = ({
     const { t } = useTranslation();
     const look = useCarPlayerSettingsStore(state => state.carPlayerLook);
     const song = player.currentSong;
-    const like = useTvSongLike(song, onSongLikeChanged);
+    const localLike = useTvSongLike(sharedLike ? null : song, onSongLikeChanged);
+    const like = sharedLike ?? localLike;
     const pageRef = useRef<HTMLDivElement>(null);
     const artRef = useRef<HTMLDivElement>(null);
     const copyRef = useRef<HTMLDivElement>(null);

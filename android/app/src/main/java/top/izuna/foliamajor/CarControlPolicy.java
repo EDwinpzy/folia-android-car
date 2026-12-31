@@ -26,4 +26,9 @@ final class CarControlPolicy {
     static boolean resume(boolean enabled, int previous, int current, boolean ordinaryLaunch) {
         return enabled && previous >= 0 && current > previous && ordinaryLaunch;
     }
+
+    static boolean bootBroadcastAllowed(boolean enabled, int lastBroadcastBoot, int currentBoot) {
+        if (!enabled) return false;
+        return currentBoot < 0 || lastBroadcastBoot != currentBoot;
+    }
 }

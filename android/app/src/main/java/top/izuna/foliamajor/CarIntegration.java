@@ -20,10 +20,15 @@ final class CarIntegration {
     private static final String[] OPTIONS = {"recovery", "keys", "metadata", "voice", "boot", "lyrics"};
     private static final ArrayDeque<String> events = new ArrayDeque<>();
     private static final CarControlPolicy buttons = new CarControlPolicy();
-    private static boolean pendingBoot;
+    private static final String PREF_PENDING_BOOT = "pendingBoot";
 
     private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("carIntegration", Context.MODE_PRIVATE);
+    }
+
+    private static void setPendingBoot(Context context, boolean value) {
+        if (context == null) return;
+        prefs(context).edit().putBoolean(PREF_PENDING_BOOT, value).apply();
     }
 
     static boolean enabled(Context context, String key) {
@@ -40,7 +45,7 @@ final class CarIntegration {
             } else {
                 prefs(context).edit().putBoolean(option, value).apply();
             }
-            if ("boot".equals(key)) pendingBoot = false;
+            if ("boot".equals(key)) setPendingBoot(context, false);
             FoliaPlaybackService service = FoliaPlaybackService.foregroundInstance();
             if (service != null) service.refreshCarOptions();
             return true;
@@ -64,22 +69,50 @@ final class CarIntegration {
         int previous = settings.getInt("lastBoot", -1);
         if (previous != boot) {
             settings.edit().putInt("lastBoot", boot).apply();
-            pendingBoot = CarControlPolicy.resume(enabled(context, "boot"), previous, boot, ordinary);
+            if (CarControlPolicy.resume(enabled(context, "boot"), previous, boot, ordinary)) {
+                setPendingBoot(context, true);
+            }
         }
-        if (!ordinary) pendingBoot = false;
+        if (!ordinary) setPendingBoot(context, false);
     }
 
-    static void cancelResumeOnStop(String action) {
+    // Attempts to launch CarActivity on system boot when enabled; falls back to first-launch resume if blocked.
+    static void onBootCompleted(Context context) {
+        int boot = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        SharedPreferences settings = prefs(context);
+        int lastBroadcast = settings.getInt("lastBootBroadcast", -1);
+        if (!CarControlPolicy.bootBroadcastAllowed(enabled(context, "boot"), lastBroadcast, boot)) return;
+        settings.edit()
+            .putInt("lastBootBroadcast", boot)
+            .putInt("lastBoot", boot)
+            .putBoolean(PREF_PENDING_BOOT, true)
+            .apply();
+        note("boot-broadcast");
+        try {
+            Intent launch = new Intent(context, CarActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            context.startActivity(launch);
+            note("boot-launch");
+        } catch (RuntimeException blocked) {
+            note("boot-blocked");
+        }
+    }
+
+    static void cancelResumeOnStop(Context context, String action) {
         if ("pause".equals(action) || "stop".equals(action)) {
-            pendingBoot = false;
+            setPendingBoot(context, false);
             FoliaNativePlugin.cancelPendingResume();
         }
     }
 
-    static boolean consumeBoot() {
-        boolean resume = pendingBoot;
-        pendingBoot = false;
-        return resume;
+    static boolean consumeBoot(Context context) {
+        if (context == null) return false;
+        SharedPreferences settings = prefs(context);
+        boolean resume = settings.getBoolean(PREF_PENDING_BOOT, false);
+        if (resume) settings.edit().putBoolean(PREF_PENDING_BOOT, false).apply();
+        return resume && enabled(context, "boot");
     }
 
     static boolean accept(Context context, KeyEvent event, String source, String action) {

@@ -14,7 +14,8 @@ export type TvNativePlaybackAction =
     | 'next'
     | 'previous'
     | 'stop'
-    | 'seek';
+    | 'seek'
+    | 'toggleLike';
 
 export type TvNativePlaybackCommand = TvNativePlaybackAction | 'skipPrevious';
 
@@ -37,6 +38,8 @@ export type TvNativePlaybackPayload = {
     coverUrl: string;
     songKey: string;
     playing: boolean;
+    liked: boolean;
+    canLike: boolean;
     position: number;
     duration: number;
     launchTarget: TvNativePlaybackLaunchTarget;
@@ -177,6 +180,8 @@ export const buildTvNativePlaybackPayload = ({
     durationSeconds,
     launchTarget = 'tv',
     lyrics = null,
+    liked = false,
+    canLike = false,
 }: {
     song: SongResult | null;
     queue?: SongResult[];
@@ -186,6 +191,8 @@ export const buildTvNativePlaybackPayload = ({
     durationSeconds: number;
     launchTarget?: TvNativePlaybackLaunchTarget;
     lyrics?: LyricData | null;
+    liked?: boolean;
+    canLike?: boolean;
 }): TvNativePlaybackPayload | null => {
     if (!song) return null;
     const duration = Number.isFinite(durationSeconds) ? Math.max(0, durationSeconds) : 0;
@@ -197,6 +204,8 @@ export const buildTvNativePlaybackPayload = ({
         coverUrl: resolveTvSongCoverUrl(song) ?? '',
         songKey: getPlaybackSongKey(song),
         playing: status === 'playing',
+        liked: Boolean(liked),
+        canLike: Boolean(canLike),
         position: Math.round(position * 1000),
         duration: Math.round(duration * 1000),
         launchTarget,
@@ -215,6 +224,8 @@ export const buildTvNativePlaybackIdentity = (payload: TvNativePlaybackPayload):
         payload.coverUrl,
         payload.songKey,
         payload.playing,
+        payload.liked,
+        payload.canLike,
         payload.position,
         payload.duration,
         payload.launchTarget,
@@ -234,6 +245,7 @@ export const resolveTvNativeMediaAction = (
         || action === 'previous'
         || action === 'stop'
         || action === 'seek'
+        || action === 'toggleLike'
     ) {
         return action;
     }

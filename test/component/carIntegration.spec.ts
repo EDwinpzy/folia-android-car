@@ -48,12 +48,6 @@ test('FoliaNative controls, boot overlap, default player and redacted diagnostic
     await page.screenshot({ path: testInfo.outputPath('integration.png') });
     await row('default').click();
     await expect(region.getByRole('status')).toBeVisible();
-    const boot = row('integration-boot');
-    await row('auto-resume').click();
-    await expect(boot).toBeDisabled();
-    await expect(boot).toContainText('已包含');
-    await row('auto-resume').click();
-    await expect(boot).toBeEnabled();
     for (const key of ['recovery', 'keys', 'metadata', 'voice', 'boot', 'lyrics']) {
         const button = row('integration-' + key);
         const initial = key !== 'boot' && key !== 'lyrics';

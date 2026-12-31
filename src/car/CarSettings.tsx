@@ -343,7 +343,7 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                 <CarOnlineUpdate />
             </div>
             {notice && <p className="car-settings-footnote" role="status">{t(notice)}</p>}
-            <CarIntegrationSettings autoResumeOnLaunch={autoResumeOnLaunch} />
+            <CarIntegrationSettings />
         </section>
     );
 };

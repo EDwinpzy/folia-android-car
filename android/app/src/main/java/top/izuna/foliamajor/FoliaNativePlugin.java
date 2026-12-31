@@ -1353,7 +1353,7 @@ public class FoliaNativePlugin extends Plugin {
     public void consumeBootResume(PluginCall call) {
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             JSObject result = new JSObject();
-            result.put("resume", CarIntegration.consumeBoot());
+            result.put("resume", CarIntegration.consumeBoot(getContext()));
             call.resolve(result);
         });
     }
@@ -1894,6 +1894,8 @@ public class FoliaNativePlugin extends Plugin {
         }
         intent.putExtra("queue", queueJson);
         intent.putExtra("playing", Boolean.TRUE.equals(call.getBoolean("playing", false)));
+        intent.putExtra("liked", Boolean.TRUE.equals(call.getBoolean("liked", false)));
+        intent.putExtra("canLike", Boolean.TRUE.equals(call.getBoolean("canLike", false)));
         Double position = call.getDouble("position");
         Double duration = call.getDouble("duration");
         intent.putExtra("position", position == null ? 0L : position.longValue());
