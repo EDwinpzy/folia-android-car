@@ -145,8 +145,12 @@ public class CarAudioEngineTest {
             await(() -> FoliaPlaybackService.foregroundInstance() != null);
             onMain(() -> {
                 FoliaPlaybackService service = FoliaPlaybackService.foregroundInstance();
-                assertTrue(!service.loadCarAudio(Uri.fromFile(file), "unrelated-track", "test1", 0L, true));
+                // A nonempty key may now arrive before its metadata. Replacing it must retire the old request.
+                assertTrue(!service.loadCarAudio(Uri.fromFile(file), "", "empty", 0L, true));
+                assertTrue(service.loadCarAudio(Uri.fromFile(file), "local:before-metadata", "test1", 0L, false));
+                assertNotNull(service.carAudioPlayer("test1"));
                 assertTrue(service.loadCarAudio(Uri.fromFile(file), "local:service-test", "test2", 1000L, true));
+                assertNull(service.carAudioPlayer("test1"));
                 controller.set(new MediaController(context, service.getSessionToken()));
             });
             await(() -> mediaState(controller, PlaybackState.STATE_PLAYING));
