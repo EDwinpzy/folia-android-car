@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     applyCarPerformanceAttribute,
     CAR_PERFORMANCE_TIER_KEY,
+    createCarFrameBudget,
     resolveCarPerformanceTier,
 } from '../../../src/car/carPerformance';
 
@@ -44,4 +45,17 @@ describe('automatic car performance tier', () => {
         expect(values.has(CAR_PERFORMANCE_TIER_KEY)).toBe(false);
         expect(dataset.carPerf).toBe('eco');
     });
+});
+
+it('reduces drawing after sustained load and raises it only with enough headroom', () => {
+    const budget = createCarFrameBudget(30);
+    for (let frame = 0; frame < 3; frame++) budget.observe(16, 16);
+    expect(budget.intervalMs).toBeCloseTo(1000 / 30);
+    budget.observe(16, 16);
+    expect(budget.intervalMs).toBeCloseTo(1000 / 15);
+    for (let frame = 0; frame < 100; frame++) budget.observe(1, 50);
+    expect(budget.intervalMs).toBeCloseTo(1000 / 15);
+    for (let frame = 0; frame < 90; frame++) budget.observe(1, 16);
+    expect(budget.intervalMs).toBeCloseTo(1000 / 30);
+    expect(createCarFrameBudget(8).intervalMs).toBe(125);
 });
