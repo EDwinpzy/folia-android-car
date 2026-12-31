@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.media.MediaDescription;
@@ -24,6 +25,7 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.service.media.MediaBrowserService;
 
+import androidx.core.app.ServiceCompat;
 import androidx.media3.common.Player;
 
 import java.io.InputStream;
@@ -296,7 +298,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
         FoliaNativePlugin.notePlaybackArtworkApplied(retainedArtwork != null);
 
         Notification notification = buildNotification(cachedTitle, cachedArtist, wantsPlayback(), retainedArtwork);
-        startForeground(NOTIFICATION_ID, notification);
+        int foregroundType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            : 0;
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, foregroundType);
         foregroundInstance = this;
         updatePlaybackLocks(cachedPlaying);
         String requestedCover = currentArtworkUrl;
@@ -831,11 +836,14 @@ public class FoliaPlaybackService extends MediaBrowserService {
         return foregroundInstance;
     }
 
-    /** The native engine only takes ownership of the current car song already published to the service. */
+    /** Accepts car playback ownership even when load arrives before the metadata state push. */
     boolean loadCarAudio(Uri uri, String songKey, String request, long position, boolean play) {
-        if (!"car".equals(cachedLaunchTarget) || songKey.isEmpty() || !songKey.equals(cachedSongKey)) {
+        if (songKey == null || songKey.isEmpty()) {
             return false;
         }
+        cachedLaunchTarget = "car";
+        cachedSongKey = songKey;
+        hasCurrentTrack = true;
         if (carAudio == null) {
             carAudio = new CarAudioEngine(this, new Player.Listener() {
                 @Override public void onEvents(Player player, Player.Events events) {

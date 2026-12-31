@@ -140,7 +140,6 @@
 
 .tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
     --car-dock-song-left: clamp(20px, 3.2vw, 48px);
-    --car-dock-song-left: clamp(20px, 3.2cqw, 48px);
     max-width: calc(100% - var(--car-dock-song-left) - 8px) !important;
     margin-left: var(--car-dock-song-left) !important;
     gap: 12px;
@@ -153,8 +152,15 @@
 
 .tv-app.is-car.is-queue-open .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
     --car-dock-song-left: clamp(16px, 2.4vw, 36px);
-    --car-dock-song-left: clamp(16px, 2.4cqw, 36px);
     gap: 10px;
+}
+
+html.legacy-flex-gap .tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song > * + * {
+    margin-left: 12px;
+}
+
+html.legacy-flex-gap .tv-app.is-car.is-queue-open .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song > * + * {
+    margin-left: 10px;
 }
 
 .tv-app.is-car [data-car-dock="violetLyrics"] .car-seek-edge.is-photon-wave .car-seek-track-wrap {
@@ -221,7 +227,11 @@
     justify-self: end;
 }
 .tv-app.is-car .car-themed-player .tv-control-transport {
+    gap: clamp(10px, 1.8vw, 28px);
     gap: clamp(10px, 1.8cqw, 28px);
+}
+html.legacy-flex-gap .tv-app.is-car .car-themed-player .tv-control-transport button + button {
+    margin-left: clamp(10px, 1.8vw, 28px);
 }
 .tv-app.is-car .car-themed-player .tv-control-utilities { gap: .5vw; gap: .7cqw; }
 .tv-app.is-car .car-themed-player .tv-control-buttons > [data-tv-focus-key="controls-like"],
@@ -236,9 +246,9 @@
 
 .tv-app.is-car .car-themed-player .tv-control-buttons button:not(.is-primary) {
     width: min(var(--car-player-action-size), var(--car-control-width));
-    width: min(var(--car-player-action-size), 9cqw);
     min-width: 0;
-    height: var(--car-player-action-size);
+    height: min(var(--car-player-action-size), var(--car-control-width));
+    flex: 0 0 auto;
     color: var(--car-ink) !important;
     transition:
         transform 140ms ease,
@@ -252,9 +262,8 @@
 
 .tv-app.is-car .car-themed-player .tv-control-transport button:not(.is-primary) {
     width: min(var(--car-player-transport-side-size), var(--car-transport-side-width));
-    width: min(var(--car-player-transport-side-size), 11.5cqw);
     height: min(var(--car-player-transport-side-size), var(--car-transport-side-width));
-    height: min(var(--car-player-transport-side-size), 11.5cqw);
+    flex: 0 0 auto;
     border: 1px solid rgba(255, 255, 255, 0.16) !important;
     background: linear-gradient(155deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.06)) !important;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
@@ -273,10 +282,9 @@
 .tv-app.is-car .car-themed-player .tv-control-buttons button.is-primary,
 .tv-app.is-car.is-touch-input .car-themed-player .tv-control-buttons button.is-primary:focus {
     width: min(var(--car-player-transport-height), var(--car-primary-width));
-    width: min(var(--car-player-transport-height), 17cqw);
     min-width: 0;
     height: min(var(--car-player-transport-height), var(--car-primary-width));
-    height: min(var(--car-player-transport-height), 17cqw);
+    flex: 0 0 auto;
     color: #111524 !important;
     border: 1px solid rgba(255, 255, 255, 0.38) !important;
     background: #fff !important;
@@ -304,7 +312,12 @@
 }
 
 .tv-app.is-car.is-queue-open .car-themed-player .tv-control-transport {
+    gap: clamp(6px, 1.1vw, 16px);
     gap: clamp(6px, 1.1cqw, 16px);
+}
+
+html.legacy-flex-gap .tv-app.is-car.is-queue-open .car-themed-player .tv-control-transport button + button {
+    margin-left: clamp(6px, 1.1vw, 16px);
 }
 
 .tv-app.is-car .car-themed-player .tv-control-buttons button.is-liked,
@@ -335,6 +348,32 @@
     .car-theme-cover { grid-area: 1 / 1; }
 }
 
+@supports (width: 1cqw) {
+    .tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
+        --car-dock-song-left: clamp(20px, 3.2cqw, 48px);
+    }
+
+    .tv-app.is-car.is-queue-open .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
+        --car-dock-song-left: clamp(16px, 2.4cqw, 36px);
+    }
+
+    .tv-app.is-car .car-themed-player .tv-control-buttons button:not(.is-primary) {
+        width: min(var(--car-player-action-size), 9cqw);
+        height: min(var(--car-player-action-size), 9cqw);
+    }
+
+    .tv-app.is-car .car-themed-player .tv-control-transport button:not(.is-primary) {
+        width: min(var(--car-player-transport-side-size), 11.5cqw);
+        height: min(var(--car-player-transport-side-size), 11.5cqw);
+    }
+
+    .tv-app.is-car .car-themed-player .tv-control-buttons button.is-primary,
+    .tv-app.is-car.is-touch-input .car-themed-player .tv-control-buttons button.is-primary:focus {
+        width: min(var(--car-player-transport-height), 17cqw);
+        height: min(var(--car-player-transport-height), 17cqw);
+    }
+}
+
 @media (max-aspect-ratio: 3/2) {
     .tv-app.is-car.is-queue-open {
         --car-control-width: 5vw;
@@ -344,6 +383,7 @@
 
     .tv-app.is-car.is-queue-open .car-themed-player .tv-control-buttons button:not(.is-primary) {
         width: min(var(--car-player-action-size), var(--car-control-width));
+        height: min(var(--car-player-action-size), var(--car-control-width));
     }
 
     .tv-app.is-car.is-queue-open .car-themed-player .tv-control-transport button:not(.is-primary) {

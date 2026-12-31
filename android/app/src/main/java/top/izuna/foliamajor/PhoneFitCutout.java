@@ -48,7 +48,7 @@ final class PhoneFitCutout {
 
     /** 应用完整的铺满屏幕策略；启动、回前台、获焦、开关变化时都会调用。 */
     static boolean apply(Activity activity) {
-        if (activity == null) {
+        if (activity == null || activity instanceof CarActivity) {
             return false;
         }
         try {
