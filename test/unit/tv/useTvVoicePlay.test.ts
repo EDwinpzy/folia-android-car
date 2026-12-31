@@ -22,7 +22,7 @@ afterEach(() => {
     vi.resetAllMocks();
 });
 
-it.each(['song', 'entry', 'bridge', 'resume', 'native-pause'])('drops a delayed %s request after pause', async kind => {
+it.each(['song', 'entry', 'bridge', 'resume', 'native-pause', 'native-seek'])('drops a delayed %s request after pause', async kind => {
     let revision = 0;
     let nativeAction: (event: { action: string }) => void = () => undefined;
     const request = kind === 'resume'
@@ -59,7 +59,8 @@ it.each(['song', 'entry', 'bridge', 'resume', 'native-pause'])('drops a delayed 
     });
 
     await new Promise(resolve => setTimeout(resolve, 0));
-    if (kind === 'native-pause') nativeAction({ action: 'carTransportIntent' });
+    if (kind === 'native-pause') nativeAction({ action: 'carTransportPause' });
+    else if (kind === 'native-seek') nativeAction({ action: 'carTransportIntent' });
     else revision += 1;
     finishBridge(request);
     finishSearch({ items: [{ id: 2, name: 'Song B', artists: [], album: { id: 0, name: '' } }] });
@@ -68,5 +69,42 @@ it.each(['song', 'entry', 'bridge', 'resume', 'native-pause'])('drops a delayed 
     await Promise.resolve();
 
     expect(play).not.toHaveBeenCalled();
-    expect(runtime.searchSongs).toHaveBeenCalledTimes(kind === 'song' || kind === 'native-pause' ? 1 : 0);
+    expect(runtime.searchSongs).toHaveBeenCalledTimes(kind === 'song' || kind.startsWith('native-') ? 1 : 0);
+});
+
+it('supersedes the older search as soon as a new voice request arrives', async () => {
+    let wake: () => void = () => undefined;
+    let revision = 0;
+    let finishFirst: (value: unknown) => void = () => undefined;
+    let finishSecond: (value: { query: string }) => void = () => undefined;
+    const first = new Promise(resolve => { finishFirst = resolve; });
+    const second = new Promise<{ query: string }>(resolve => { finishSecond = resolve; });
+    const songB = { id: 2, name: 'Song B', artists: [], album: { id: 0, name: '' } };
+    runtime.searchSongs.mockReturnValueOnce(first).mockResolvedValueOnce({ items: [songB] });
+    vi.stubGlobal('window', { Capacitor: {
+        getPlatform: () => 'android',
+        Plugins: { FoliaNative: {
+            addListener: (event: string, callback: () => void) => {
+                if (event === 'voicePlayRequest') wake = callback;
+                return { remove: vi.fn() };
+            },
+            consumeVoicePlayRequest: vi.fn()
+                .mockResolvedValueOnce({ query: 'Song A' })
+                .mockReturnValueOnce(second),
+        } },
+    } });
+    const play = vi.fn(() => { revision += 1; });
+    useTvVoicePlay({
+        readRevision: () => revision,
+        onPlayTracks: play,
+        onPlayEntry: () => false,
+        onResume: vi.fn(),
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    wake();
+    finishFirst({ items: [{ ...songB, id: 1, name: 'Song A' }] });
+    await Promise.resolve();
+    finishSecond({ query: 'Song B' });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(play).toHaveBeenCalledExactlyOnceWith([songB], 0);
 });

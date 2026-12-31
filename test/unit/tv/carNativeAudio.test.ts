@@ -131,7 +131,7 @@ it('prebuffers only registered proxy streams and cancels the matching request', 
 it('gives a native stream on weak Wi-Fi time to buffer and reports a sustained stall once', async () => {
     vi.stubGlobal('navigator', { onLine: true, connection: { effectiveType: '3g' } });
     bridge.mockResolvedValue({ accepted: true, state: 'loading', position: 8, playWhenReady: true });
-    const onWeakNetworkStall = vi.fn();
+    const onWeakNetworkStall = vi.fn().mockReturnValue(true);
     const session = openCarNativeAudio('http://127.0.0.1:39211/remote-audio/token',
         'online:qq:1', true, 8, vi.fn(), vi.fn(), onWeakNetworkStall);
 
@@ -157,5 +157,29 @@ it('reads the native end immediately and ignores wakeups from an older track', a
     event({ request });
     await vi.advanceTimersByTimeAsync(0);
     expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'ended' }));
+    session?.dispose();
+});
+
+it('falls back promptly when a weak network stall cannot lower quality further', async () => {
+    vi.stubGlobal('navigator', { onLine: true, connection: { effectiveType: '2g' } });
+    bridge.mockResolvedValue({ accepted: true, state: 'loading', position: 8, playWhenReady: true });
+    const fallback = vi.fn();
+    openCarNativeAudio('http://127.0.0.1:39211/remote-audio/token', 'online:qq:1',
+        true, 8, vi.fn(), fallback, () => false);
+    await vi.advanceTimersByTimeAsync(12500);
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(8, true);
+});
+
+it('reports a second end after seeking back even without polling a playing snapshot', async () => {
+    bridge.mockResolvedValue({ accepted: true, state: 'ended', position: 0.1 });
+    const onState = vi.fn();
+    const session = openCarNativeAudio(url, 'local:1', true, 0, onState, vi.fn());
+    await vi.advanceTimersByTimeAsync(1);
+    const request = (bridge.mock.calls[0]?.[0] as { request?: string } | undefined)?.request;
+    const event = listen.mock.calls[0]?.[1] as (payload: { request?: string }) => void;
+    session?.seekTo(0);
+    event({ request });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onState).toHaveBeenCalledTimes(2);
     session?.dispose();
 });

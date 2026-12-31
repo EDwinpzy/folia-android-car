@@ -5,7 +5,7 @@ import { isCarWeakConnection } from './carNetworkRecovery';
 export type CarNativeAudioOptions = {
     songKey: string;
     onPosition: (seconds: number) => void;
-    onWeakNetworkStall?: (seconds: number) => void;
+    onWeakNetworkStall?: (seconds: number) => boolean;
 };
 type Snapshot = {
     accepted: boolean;
@@ -43,7 +43,7 @@ export const openCarNativeAudio = (
     position: number,
     onState: (snapshot: Snapshot) => void,
     fallback: (position: number, play: boolean) => void,
-    onWeakNetworkStall?: (position: number) => void,
+    onWeakNetworkStall?: (position: number) => boolean,
 ) => {
     if (!/^http:\/\/127\.0\.0\.1:\d+\/(?:audio|remote-audio)\//.test(url)) return null;
     const plugin = readTvNativePlaybackPlugin();
@@ -72,6 +72,7 @@ export const openCarNativeAudio = (
         }
     };
     const dispose = () => {
+        if (!active) return;
         active = false;
         if (spectrumReader === readSpectrum) spectrumReader = undefined;
         window.clearTimeout(timer);
@@ -110,7 +111,7 @@ export const openCarNativeAudio = (
             bufferingSince ??= now;
             if (now - bufferingSince >= 12000) {
                 bufferingSince = Infinity;
-                onWeakNetworkStall(current);
+                if (!onWeakNetworkStall(current)) fallBackToWebAudio();
                 if (!isActive()) return;
             }
         } else {
@@ -162,6 +163,7 @@ export const openCarNativeAudio = (
         seekTo: (seconds: number) => {
             current = seconds;
             seekVersion++;
+            ended = false;
             if (connected) void command('seek', { position: seconds });
         },
     };

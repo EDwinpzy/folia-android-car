@@ -11,7 +11,6 @@ import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.cache.CacheDataSource;
-import androidx.media3.datasource.cache.CacheWriter;
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.SimpleCache;
 
@@ -37,7 +36,6 @@ final class CarAudioReadAhead {
     private final DefaultDataSource.Factory upstream;
     private volatile CacheDataSource.Factory cachedPlayback;
     private CacheDataSource.Factory preloadSource;
-    private CacheWriter active;
     private String activeRequest;
 
     private CarAudioReadAhead(Context context) {
@@ -80,7 +78,6 @@ final class CarAudioReadAhead {
     }
 
     synchronized Future<?> preload(Uri uri, String request) {
-        if (active != null) active.cancel();
         activeRequest = request;
         return WORKER.submit(() -> warm(uri, request));
     }
@@ -91,13 +88,22 @@ final class CarAudioReadAhead {
                 if (!request.equals(activeRequest)) return;
             }
             initializeCache();
-            DataSpec spec = new DataSpec.Builder().setUri(uri).setLength(PREFIX_BYTES).build();
-            CacheWriter writer = new CacheWriter(preloadSource.createDataSource(), spec, null, null);
-            synchronized (this) {
-                if (!request.equals(activeRequest)) return;
-                active = writer;
+            DataSpec spec = new DataSpec.Builder().setUri(uri).build();
+            DataSource reader = preloadSource.createDataSource();
+            try {
+                // Open without a bounded DataSpec so Media3 records the complete media length.
+                // Only read and cache the prefix, leaving the rest for ordinary playback.
+                reader.open(spec);
+                byte[] buffer = new byte[16 * 1024];
+                long remaining = PREFIX_BYTES;
+                while (remaining > 0 && isCurrent(request)) {
+                    int count = reader.read(buffer, 0, (int) Math.min(buffer.length, remaining));
+                    if (count <= 0) break;
+                    remaining -= count;
+                }
+            } finally {
+                reader.close();
             }
-            writer.cache();
         } catch (IOException ignored) {
             // Ordinary playback can still open the stream directly.
         } catch (RuntimeException error) {
@@ -105,17 +111,17 @@ final class CarAudioReadAhead {
         } finally {
             synchronized (this) {
                 if (request.equals(activeRequest)) {
-                    active = null;
                     activeRequest = null;
                 }
             }
         }
     }
 
+    private synchronized boolean isCurrent(String request) {
+        return request.equals(activeRequest);
+    }
+
     synchronized void cancel(String request) {
-        if (!request.equals(activeRequest)) return;
-        if (active != null) active.cancel();
-        active = null;
-        activeRequest = null;
+        if (isCurrent(request)) activeRequest = null;
     }
 }

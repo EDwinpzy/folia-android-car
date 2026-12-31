@@ -48,9 +48,8 @@ public class CarAudioReadAheadTest {
                     requests.incrementAndGet();
                     int count = 384 * 1024;
                     var output = client.getOutputStream();
-                    output.write(("HTTP/1.1 206 Partial Content\r\n"
-                        + "Content-Range: bytes 0-" + (count - 1) + "/" + payload.length + "\r\n"
-                        + "Content-Length: " + count + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    output.write(("HTTP/1.1 200 OK\r\n"
+                        + "Content-Length: " + payload.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                     output.write(payload, 0, count);
                 }
                 return null;
@@ -61,11 +60,11 @@ public class CarAudioReadAheadTest {
             served.get(8, TimeUnit.SECONDS);
             listener.close();
 
-            DataSpec spec = new DataSpec.Builder().setUri(uri).setPosition(128).setLength(64).build();
+            DataSpec spec = new DataSpec.Builder().setUri(uri).setPosition(128).build();
             DataSource source = cache.playbackSource().createDataSource();
             byte[] fromCache = new byte[64];
             try {
-                assertEquals(64L, source.open(spec));
+                assertEquals(payload.length - 128L, source.open(spec));
                 int read = 0;
                 while (read < fromCache.length) {
                     int size = source.read(fromCache, read, fromCache.length - read);

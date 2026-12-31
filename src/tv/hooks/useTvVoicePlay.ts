@@ -76,15 +76,15 @@ export const useTvVoicePlay = ({
         let requestId = 0;
 
         const consume = async () => {
+            const id = ++requestId;
             try {
                 const revision = readRevision?.();
                 const intent = externalIntent;
                 const songKey = activeSongKeyRef.current;
                 const request = await plugin.consumeVoicePlayRequest();
-                if (disposed || !request || intent !== externalIntent || revision !== readRevision?.()
+                if (disposed || !request || id !== requestId || intent !== externalIntent || revision !== readRevision?.()
                     || songKey !== activeSongKeyRef.current) return;
 
-                const id = ++requestId;
                 const canPlay = () => !disposed && id === requestId
                     && intent === externalIntent && revision === readRevision?.() && songKey === activeSongKeyRef.current;
                 if (request.entry) {
@@ -128,9 +128,10 @@ export const useTvVoicePlay = ({
         void Promise.all([
             listen('voicePlayRequest', () => { if (!disposed) void consume(); }),
             listen('mediaAction', event => {
-                if (event?.action === 'carTransportIntent') externalIntent += 1;
-            }),
-        ]).then(() => { if (!disposed) void consume(); }).catch(() => undefined);
+                if (event?.action === 'carTransportIntent' || event?.action === 'carTransportPause'
+                    || event?.action === 'carTransportPlay') externalIntent += 1;
+            }).catch(() => undefined),
+        ]).then(() => { if (!disposed && requestId === 0) void consume(); }).catch(() => undefined);
 
         return () => {
             disposed = true;

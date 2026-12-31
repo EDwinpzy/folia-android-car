@@ -93,6 +93,7 @@ export type TvPlaybackQueueModel = {
     isLyricsLoading: boolean;
     queueRestored: boolean;
     readPlaybackRevision: () => number;
+    syncExternalCarPlayback: (playing: boolean) => void;
     visualizerMode: VisualizerMode;
     backgroundMode: VisualizerBackgroundMode;
     playMode: TvPlayMode;
@@ -536,16 +537,23 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         if (personalFmRef.current !== null) void extendPersonalFm(false);
     }, [extendPersonalFm]);
 
-    const pause = useCallback(() => {
+    const syncExternalCarPlayback = useCallback((playing: boolean) => {
         playbackRevisionRef.current += 1;
+        wantsPlayback.current = playing;
         playBeforeRestore.current = false;
         cancelSkip();
         fmWaitingIndexRef.current = null;
-        wantsPlayback.current = false;
-        network.current?.pause();
-        setRecovering(false);
+        if (playing) network.current?.resume();
+        else {
+            network.current?.pause();
+            setRecovering(false);
+        }
+    }, [cancelSkip]);
+
+    const pause = useCallback(() => {
+        syncExternalCarPlayback(false);
         pauseTransport();
-    }, [cancelSkip, pauseTransport]);
+    }, [syncExternalCarPlayback, pauseTransport]);
 
     const handleMediaError = useCallback((media: { code?: number; message?: string } | null) => {
         setSourceFailure(mediaFailureOf(media, getOnlineProviderIdForSong(tvSongRef.current) ?? undefined));
@@ -599,6 +607,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     }, [extendPersonalFm, resolvePlannedShuffleNext, startPlayback]);
 
     const handleEnded = useCallback(() => {
+        if (isCar && !wantsPlayback.current) return;
         if (personalFmRef.current === null && playModeRef.current === 'single' && queueRef.current.length > 0) {
             fmWaitingIndexRef.current = null;
             if (hasSource) {
@@ -610,9 +619,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             return;
         }
         next();
-    }, [hasSource, next, resume, seekTransportTo, startPlayback]);
+    }, [hasSource, isCar, next, resume, seekTransportTo, startPlayback]);
 
     const seekTo = useCallback((seconds: number) => {
+        if (isCar) playbackRevisionRef.current += 1;
         fmWaitingIndexRef.current = null;
         seekTransportTo(seconds);
         const song = indexRef.current >= 0 ? queueRef.current[indexRef.current] : undefined;
@@ -859,6 +869,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         isLyricsLoading,
         queueRestored,
         readPlaybackRevision,
+        syncExternalCarPlayback,
         visualizerMode,
         backgroundMode,
         playMode,

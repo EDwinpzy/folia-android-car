@@ -823,8 +823,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     private void emitSeek(long position) {
         if (position < 0L) return;
-        if (ownsCarAudio()) carAudio.seekTo(position);
-        else FoliaNativePlugin.emitMediaAction("seek", position);
+        if (ownsCarAudio()) {
+            carAudio.seekTo(position);
+            FoliaNativePlugin.emitCarAudioEvent("mediaAction", new JSObject().put("action", "carTransportIntent"));
+        } else FoliaNativePlugin.emitMediaAction("seek", position);
     }
 
     private void openTargetActivity(String target) {
@@ -1061,7 +1063,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     private boolean handleExternalCarAudioAction(String action) {
         if (!handleCarAudioAction(action)) return false;
-        FoliaNativePlugin.emitCarAudioEvent("mediaAction", new JSObject().put("action", "carTransportIntent"));
+        String intent = carAudio.player().getPlayWhenReady() ? "carTransportPlay" : "carTransportPause";
+        FoliaNativePlugin.emitCarAudioEvent("mediaAction", new JSObject().put("action", intent));
         return true;
     }
 
