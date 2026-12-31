@@ -99,3 +99,18 @@ it('does not replenish an exhausted retry budget during a long stall', () => {
     expect(retry).not.toHaveBeenCalled();
     watch?.dispose();
 });
+
+it('gives a weak link extra time to refill before replacing a stalled source', () => {
+    vi.stubGlobal('navigator', { onLine: true, connection: { effectiveType: '3g' } });
+    const audio = makeAudio();
+    const retry = vi.fn();
+    const watch = watchCarNetwork(audio, song, 0, retry);
+    audio.dispatchEvent(new Event('waiting'));
+    vi.advanceTimersByTime(8000);
+    expect(retry).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3999);
+    expect(retry).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(retry).toHaveBeenCalledExactlyOnceWith(1);
+    watch?.dispose();
+});

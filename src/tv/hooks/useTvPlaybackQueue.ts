@@ -2,7 +2,7 @@
 
 import { consumeBootResume } from '../../car/androidCarSettings';
 import { carFailureNext } from '../../car/carFailureSkip';
-import { watchCarNetwork } from '../../car/carNetworkRecovery';
+import { isCarWeakConnection, watchCarNetwork } from '../../car/carNetworkRecovery';
 import { editUpcomingCarQueue, type CarQueueEdit } from '../../car/carQueueEdit';
 import { matchCarQueue, readCarPosition, saveCarPosition, trackCarPosition } from '../../car/carPlaybackPosition';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -294,8 +294,8 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                 if (!isCurrent() || !wantsPlayback.current || fmWaitingIndexRef.current !== null) return;
                 const audio = audioRef.current;
                 const position = audio?.readyState ? audio.currentTime : currentTime.get();
-                // Refresh the same quality first. A repeated format error can try the next supported tier.
-                const retryQuality = nextAttempt >= 2 && audio?.error?.code === 4
+                // Use a lower tier for this track after repeated failures on a weak link.
+                const retryQuality = nextAttempt >= 2 && (audio?.error?.code === 4 || isCarWeakConnection())
                     ? nextLowerQuality(nextAttempt >= 3) ?? requestedQuality
                     : requestedQuality;
                 start(queueRef.current, indexRef.current, position, nextAttempt, failed, retryQuality);

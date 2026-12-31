@@ -1,6 +1,12 @@
 import type { SongResult } from '../types';
 import { isOnlinePlaybackSong } from '../utils/appPlaybackGuards';
 
+export const isCarWeakConnection = (): boolean => {
+    const connection = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection;
+    return connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g'
+        || connection?.effectiveType === '3g';
+};
+
 // Scope network recovery to one online track. A replacement source inherits the retry count.
 export const watchCarNetwork = (
     audio: HTMLAudioElement,
@@ -40,7 +46,11 @@ export const watchCarNetwork = (
         failed = failure;
         waiting = true;
         onWaiting?.(true);
-        if (navigator.onLine) timer = window.setTimeout(reconnect, failure ? 800 * (2 ** count) : 8000);
+        if (navigator.onLine) {
+            // Let slow links refill the existing buffer before replacing the source.
+            const stallGraceMs = isCarWeakConnection() ? 12000 : 8000;
+            timer = window.setTimeout(reconnect, failure ? 800 * (2 ** count) : stallGraceMs);
+        }
     };
     const stalled = () => {
         if (!audio.paused && !audio.ended && audio.readyState < 3) schedule(false);
