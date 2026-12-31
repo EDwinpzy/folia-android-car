@@ -1920,7 +1920,7 @@ public class FoliaNativePlugin extends Plugin {
                 Set<String> knownPaths = new HashSet<>();
                 JSArray tracks = scanMediaStoreAudio(port, knownPaths, allowedDirs);
                 boolean allFiles = hasAllFilesAccess();
-                if (allFiles && (tracks.length() == 0 || includeFileSystem)) {
+                if (allFiles) {
                     appendFileSystemAudio(port, tracks, knownPaths, allowedDirs);
                 }
                 JSObject result = new JSObject();

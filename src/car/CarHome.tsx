@@ -62,7 +62,7 @@ export const CarHome = ({
     const { t } = useTranslation();
     const { section, limit } = view;
     const openAccountSettings = () => onViewChange({ section: 'settings', limit: CAR_HOME_ROW_SIZE });
-    const { busy, needsAllFilesAccess, scanAllFilesMusic } =
+    const { busy, needsAllFilesAccess, scanDeviceMusic } =
         useCarLibraryActions(library.refreshLocalSongs);
     const playRecommendedTracks = onPlayRecommendedTracks ?? onPlayTracks;
     const lastAutoSection = useRef<string | null>(null);
@@ -73,8 +73,8 @@ export const CarHome = ({
         }
         if (lastAutoSection.current === 'local') return;
         lastAutoSection.current = 'local';
-        void scanAllFilesMusic();
-    }, [scanAllFilesMusic, section]);
+        void scanDeviceMusic();
+    }, [scanDeviceMusic, section]);
     useEffect(() => {
         void initCarAppUpdater(useCarUpdateSettingsStore.getState().autoUpdate);
     }, []);
@@ -165,7 +165,7 @@ export const CarHome = ({
                                 {!loading && !scanning && (
                                     <button type="button" className="car-primary-pill" data-tv-focusable="true"
                                         data-tv-focus-key="car-empty-action"
-                                        onClick={section === 'local' ? () => void scanAllFilesMusic()
+                                        onClick={section === 'local' ? () => void scanDeviceMusic()
                                             : needsLogin ? openAccountSettings : onOpenSearch}>
                                         {section === 'local' && <RefreshCw />}
                                         {section === 'local' ? t('tv.car.rescan') : needsLogin ? t('options.settingsWindowName') : t('tv.search.action')}
