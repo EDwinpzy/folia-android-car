@@ -58,10 +58,12 @@
 }
 
 .car-themed-player[data-car-dock="liquidMesh"] .car-player-title {
+    font-size: clamp(18px, min(2.2vw, 3.6vh), 30px);
     font-size: clamp(18px, min(2.2cqw, 3.6vh), 30px);
 }
 
 .car-themed-player[data-car-dock="liquidMesh"] .car-theme-artist {
+    font-size: clamp(13px, min(1.3vw, 2.2vh), 18px);
     font-size: clamp(13px, min(1.3cqw, 2.2vh), 18px);
 }
 
@@ -95,10 +97,12 @@
 
 .car-themed-player[data-car-dock="liquidMesh"] .car-lyric-line {
     color: rgba(255, 255, 255, 0.56);
+    font-size: clamp(20px, min(2.3vw, 3.6vh), 36px);
     font-size: clamp(20px, min(2.3cqw, 3.6vh), 36px);
 }
 
 .car-themed-player[data-car-dock="liquidMesh"] .car-lyric-line.is-near {
+    font-size: clamp(24px, min(2.8vw, 4.4vh), 44px);
     font-size: clamp(24px, min(2.8cqw, 4.4vh), 44px);
 }
 
@@ -110,6 +114,7 @@
 
 .car-themed-player[data-car-dock="liquidMesh"] .car-lyric-line.is-active {
     color: #ffffff;
+    font-size: clamp(32px, min(4.8vw, 8.2vh), 76px);
     font-size: clamp(32px, min(4.8cqw, 8.2vh), 76px);
     font-weight: 800;
     text-shadow: 0 6px 32px rgba(155, 198, 255, 0.38);
@@ -186,7 +191,12 @@
     width: 100%;
     align-items: center;
     justify-content: space-between;
+    gap: clamp(2px, 0.6vw, 8px);
     gap: clamp(2px, 0.6cqw, 8px);
+}
+
+html.legacy-flex-gap .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons button + button {
+    margin-left: 0;
 }
 
 .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .tv-control-transport,
@@ -203,7 +213,9 @@
 
 .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons button:not(.is-primary) {
     width: clamp(38px, 6vh, 46px);
+    min-width: 0;
     height: clamp(38px, 6vh, 46px);
+    flex: 0 0 auto;
     background: transparent !important;
     border: 0 !important;
     box-shadow: none !important;
@@ -212,7 +224,9 @@
 .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons button.is-primary,
 .tv-app.is-car.is-touch-input .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons button.is-primary:focus {
     width: clamp(50px, 8.2vh, 64px);
+    min-width: 0;
     height: clamp(50px, 8.2vh, 64px);
+    flex: 0 0 auto;
     border-radius: 50% !important;
     background: #ffffff !important;
     color: #111524 !important;
