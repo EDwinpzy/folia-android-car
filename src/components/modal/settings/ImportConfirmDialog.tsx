@@ -273,7 +273,7 @@ const ImportConfirmDialog: React.FC<ImportConfirmDialogProps> = ({
                 return (
                     <span className={`grid min-w-0 max-w-[36%] gap-0.5 break-words ${cls}`}>
                         <span>{t(`tv.carThemes.${look.dock}`)}</span>
-                        <span>{t(`tv.carThemes.paletteName.${look.liquidMeshPalette ?? 'classic'}`)}</span>
+                        <span>{look.liquidMeshPalette ? t(`tv.carThemes.paletteName.${look.liquidMeshPalette}`) : t('tv.carThemes.preset')}</span>
                         <span>{look.spectrum ? t(`tv.carThemes.spectrumStyle.${look.spectrum}`) : t('tv.carThemes.preset')}</span>
                     </span>
                 );

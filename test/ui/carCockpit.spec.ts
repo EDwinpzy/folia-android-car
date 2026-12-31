@@ -610,8 +610,10 @@ test('theme settings omit lyric color and day/night controls and reset legacy sa
     await expect(themePanel.getByText('歌词颜色设置')).toHaveCount(0);
     await expect(themePanel.getByText('日夜模式')).toHaveCount(0);
     await expect(themePanel.getByRole('heading', { name: '播放主题' })).toBeVisible();
+    await expect(themePanel.getByRole('heading', { name: '主题配色' })).toBeVisible();
     await expect(themePanel.getByRole('heading', { name: '音乐频谱' })).toBeVisible();
-    await expect(themePanel.locator('.car-theme-section-current')).toHaveText(['紫色大字歌词', '霓虹峰值']);
+    await expect(themePanel.locator('.car-theme-section-current')).toHaveText(['紫色大字歌词', '跟随预设', '霓虹峰值']);
+    await expect(key('car-palette-classic')).toHaveAttribute('aria-pressed', 'true');
     await expect(key('car-spectrum-preset')).toHaveAttribute('aria-label', '跟随预设');
     await expect(key('car-spectrum-neon')).toHaveAttribute('aria-pressed', 'true');
     await expect(app).not.toHaveAttribute('data-car-color');
@@ -619,6 +621,9 @@ test('theme settings omit lyric color and day/night controls and reset legacy sa
 
     await key('car-dock-filmWidescreen').tap();
     await expect(themePanel.locator('.car-theme-section-current').first()).toHaveText('胶片宽银幕');
+    await key('car-palette-deepTeal').tap();
+    await expect(themePanel.locator('.car-theme-section-current').nth(1)).toHaveText('深海青');
+    await expect(app).toHaveAttribute('data-liquid-palette', 'deepTeal');
     await key('car-spectrum-preset').tap();
     await expect(themePanel.locator('.car-theme-section-current').last()).toHaveText('跟随预设');
     await key('car-spectrum-neon').tap();
@@ -626,7 +631,7 @@ test('theme settings omit lyric color and day/night controls and reset legacy sa
     await page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
     await expect(themePanel).toHaveCount(0);
     const saved = await page.evaluate(() => localStorage.getItem('folia_car_player_look'));
-    expect(saved).toBe(JSON.stringify({ dock: 'filmWidescreen', spectrum: 'neon' }));
+    expect(saved).toBe(JSON.stringify({ dock: 'filmWidescreen', spectrum: 'neon', liquidMeshPalette: 'deepTeal' }));
 });
 
 test('car spectrum options persist and reserve space beside the open queue', async ({ page }) => {

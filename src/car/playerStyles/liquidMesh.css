@@ -54,11 +54,16 @@
     --liquid-lyric: rgb(var(--liquid-lyric-rgb));
 }
 
+.tv-app.is-car[data-car-preset][data-liquid-palette],
 .car-themed-player[data-car-dock="liquidMesh"][data-liquid-palette] {
     --car-bg: var(--liquid-base);
     --car-deep: var(--liquid-base);
     --car-glow: rgba(var(--liquid-glow-primary-rgb), 0.45);
+    --car-panel: var(--liquid-base);
     --car-accent: var(--liquid-palette-accent);
+    --apple-accent: var(--car-accent);
+    --apple-action: var(--car-accent);
+    --apple-red: var(--car-accent);
     --tv-accent: var(--car-accent);
     --tv-accent-strong: var(--car-accent);
     --tv-accent-soft: rgba(var(--liquid-lyric-rgb), 0.2);

@@ -218,7 +218,7 @@ export default {
       "vinyl": "Đĩa than bên phải",
       "violetLyrics": "Lời nhạc tím",
       "liquidMesh": "Ánh sáng lỏng",
-      "palette": "Bảng màu ánh sáng lỏng",
+      "palette": "Bảng màu chủ đề",
       "paletteName": {
         "classic": "Xanh lam và hổ phách",
         "deepTeal": "Xanh biển sâu",

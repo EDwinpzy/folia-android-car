@@ -218,7 +218,7 @@ export default {
       "vinyl": "右置黑胶",
       "violetLyrics": "紫色大字歌词",
       "liquidMesh": "液态流光",
-      "palette": "液态流光配色",
+      "palette": "主题配色",
       "paletteName": {
         "classic": "蓝橙流光",
         "deepTeal": "深海青",

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import { useTvAudioAnalyser } from '../tv/hooks/useTvAudioAnalyser';
 import type { TvPlaybackStatus } from '../tv/model/tvTypes';
 import { getCarTargetFps } from './carPerformance';
@@ -42,6 +43,7 @@ export const CarPhotonWaveCanvas = ({
     progressRef: RefObject<number>;
     wakeRef: { current: (() => void) | null };
 }) => {
+    const palette = useCarPlayerSettingsStore(state => state.carPlayerLook.liquidMeshPalette);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const particlesRef = useRef<PhotonParticle[] | null>(null);
     const smoothEnergyRef = useRef(0);
@@ -313,7 +315,7 @@ export const CarPhotonWaveCanvas = ({
                 document.removeEventListener('visibilitychange', handleVisibilityChange);
             }
         };
-    }, [audioBands, audioPower, audioRef, progressRef, status, wakeRef]);
+    }, [audioBands, audioPower, audioRef, palette, progressRef, status, wakeRef]);
 
     return <canvas ref={canvasRef} className="car-photon-wave-canvas" aria-hidden="true" />;
 };
