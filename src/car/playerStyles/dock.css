@@ -139,9 +139,22 @@
 }
 
 .tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
-    max-width: calc(45% - 3vw) !important;
-    margin-left: clamp(24px, 3.2vw, 48px) !important;
+    --car-dock-song-left: clamp(20px, 3.2vw, 48px);
+    --car-dock-song-left: clamp(20px, 3.2cqw, 48px);
+    max-width: calc(100% - var(--car-dock-song-left) - 8px) !important;
+    margin-left: var(--car-dock-song-left) !important;
     gap: 12px;
+}
+
+.tv-app.is-car.is-queue-open .car-themed-player[data-car-dock-meta] .tv-control-main {
+    gap: clamp(8px, 1.2vw, 18px);
+    gap: clamp(8px, 1.2cqw, 18px);
+}
+
+.tv-app.is-car.is-queue-open .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
+    --car-dock-song-left: clamp(16px, 2.4vw, 36px);
+    --car-dock-song-left: clamp(16px, 2.4cqw, 36px);
+    gap: 10px;
 }
 
 .tv-app.is-car [data-car-dock="violetLyrics"] .car-seek-edge.is-photon-wave .car-seek-track-wrap {

@@ -227,6 +227,18 @@ test('recent songs open the full player and return to the library', async ({ pag
     const queueTransportBox = await page.locator('.tv-control-transport').boundingBox();
     if (!queueTransportBox) throw new Error('Playback controls are hidden behind the queue');
     expect(Math.abs(queueTransportBox.x + queueTransportBox.width / 2 - 800 / 3)).toBeLessThan(2);
+    const queueSongLayout = await page.locator('.tv-control-main > .tv-control-song').evaluate(el => {
+        const title = el.querySelector('strong');
+        if (!title) throw new Error('Missing song title while queue is open');
+        const songRect = el.getBoundingClientRect();
+        return {
+            songRight: songRect.right,
+            titleClientWidth: title.clientWidth,
+            titleScrollWidth: title.scrollWidth,
+        };
+    });
+    expect(queueSongLayout.songRight).toBeLessThanOrEqual(queueTransportBox.x + 1);
+    expect(queueSongLayout.titleClientWidth).toBeGreaterThanOrEqual(queueSongLayout.titleScrollWidth - 1);
     await page.screenshot({ path: testInfo.outputPath('queue.png') });
     await queue.locator('[aria-current="true"]').focus();
     await page.keyboard.press('ArrowLeft');
@@ -510,7 +522,37 @@ test('car gestures switch tracks on home cover and open/dismiss queue from right
     await edgeTouch.detach();
 
     await expect(page.locator('#tv-layer-queue')).toBeVisible();
-    await page.locator('.car-queue-backdrop').click({ position: { x: 80, y: 120 } });
+    await expect(page.locator('.car-queue-backdrop')).toHaveCount(0);
+    const stageBox = await page.locator('.car-theme-stage').boundingBox();
+    if (!stageBox) throw new Error('Missing player stage while queue is open');
+    await page.mouse.click(stageBox.x + 24, stageBox.y + stageBox.height - 24);
+    await expect(page.locator('#tv-layer-queue')).toBeVisible();
+
+    const modeButton = page.locator('[data-tv-focus-key="controls-play-mode"]');
+    const modeLabelBefore = await modeButton.getAttribute('aria-label');
+    await modeButton.click();
+    await expect(modeButton).not.toHaveAttribute('aria-label', modeLabelBefore || '');
+    await expect(page.locator('#tv-layer-queue')).toBeVisible();
+
+    const songTitleBeforeSwipe = await page.locator('.tv-control-main > .tv-control-song strong').textContent();
+    const stageTouch = await page.context().newCDPSession(page);
+    const stageCenterX = stageBox.x + stageBox.width / 2;
+    const stageCenterY = stageBox.y + stageBox.height / 2;
+    await stageTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 3, x: stageCenterX + 48, y: stageCenterY }] });
+    await stageTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 3, x: stageCenterX - 56, y: stageCenterY }] });
+    await stageTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await stageTouch.detach();
+    await expect(page.locator('.tv-control-main > .tv-control-song strong')).not.toHaveText(songTitleBeforeSwipe || '');
+    await expect(page.locator('#tv-layer-queue')).toBeVisible();
+
+    const queueBox = await page.locator('#tv-layer-queue').boundingBox();
+    if (!queueBox) throw new Error('Missing queue sidebar');
+    const dismissTouch = await page.context().newCDPSession(page);
+    const queueY = queueBox.y + queueBox.height / 2;
+    await dismissTouch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 4, x: queueBox.x + 28, y: queueY }] });
+    await dismissTouch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 4, x: queueBox.x + 120, y: queueY }] });
+    await dismissTouch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await dismissTouch.detach();
     await expect(page.locator('#tv-layer-queue')).toBeHidden();
 });
 
