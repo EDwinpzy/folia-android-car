@@ -12,6 +12,16 @@ export default {
       "vinyl": "Vinil di kanan",
       "violetLyrics": "Lirik ungu",
       "liquidMesh": "Cahaya cair",
+      "palette": "Warna cahaya cair",
+      "paletteName": {
+        "classic": "Biru dan Ambar",
+        "deepTeal": "Hijau Laut Dalam",
+        "plumMist": "Kabut Ungu Plum",
+        "smokedAmber": "Ambar Asap",
+        "glacierBlue": "Biru Gletser",
+        "cedarGreen": "Hijau Aras",
+        "graphite": "Grafit"
+      },
       "filmWidescreen": "Layar lebar film",
       "preset": "Ikuti preset",
       "spectrum": "Spektrum audio",

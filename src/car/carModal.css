@@ -633,6 +633,63 @@ html.legacy-flex-gap .tv-app.is-car .tv-login-panel .tv-login-actions > * + * {
     white-space: nowrap;
 }
 
+.tv-app.is-car .car-palette-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
+    grid-gap: 8px;
+    gap: 8px;
+}
+
+.tv-app.is-car .car-palette-option {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    min-height: 48px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--car-modal-border-subtle);
+    border-radius: 12px;
+    background: var(--car-modal-surface-sunken);
+    color: var(--car-modal-ink);
+    text-align: start;
+}
+
+.tv-app.is-car .car-palette-option:hover {
+    border-color: var(--car-modal-border);
+}
+
+.tv-app.is-car .car-palette-option[aria-pressed="true"] {
+    border-color: var(--car-modal-accent);
+    background: var(--car-modal-accent-soft);
+}
+
+.tv-app.is-car:not(.is-touch-input) .car-palette-option[data-tv-focusable="true"]:focus {
+    box-shadow: 0 0 0 2px var(--car-modal-accent) !important;
+}
+
+.tv-app.is-car .car-palette-swatch {
+    flex: 0 0 27px;
+    height: 25px;
+    margin-inline-end: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--liquid-glow-primary, #5686e8), var(--liquid-palette-accent, #ff8f6b));
+}
+
+.tv-app.is-car .car-palette-name {
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.tv-app.is-car .car-palette-check {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+    color: var(--car-modal-accent);
+}
+
 .tv-app.is-car .car-preset-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

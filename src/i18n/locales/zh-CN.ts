@@ -218,6 +218,16 @@ export default {
       "vinyl": "右置黑胶",
       "violetLyrics": "紫色大字歌词",
       "liquidMesh": "液态流光",
+      "palette": "液态流光配色",
+      "paletteName": {
+        "classic": "蓝橙流光",
+        "deepTeal": "深海青",
+        "plumMist": "梅子雾紫",
+        "smokedAmber": "烟熏琥珀",
+        "glacierBlue": "冰川蓝",
+        "cedarGreen": "雪松绿",
+        "graphite": "石墨灰"
+      },
       "filmWidescreen": "胶片宽银幕",
       "preset": "跟随预设",
       "spectrum": "音乐频谱",

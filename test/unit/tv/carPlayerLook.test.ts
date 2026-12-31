@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { parseCarPlayerLook } from '../../../src/types/carPlayerLook';
+import { CAR_LIQUID_MESH_PALETTES, parseCarPlayerLook } from '../../../src/types/carPlayerLook';
 import { compressConfig, decompressConfig } from '../../../src/utils/appearanceCodec';
 import { useCarPlayerSettingsStore } from '../../../src/stores/useCarPlayerSettingsStore';
 import {
@@ -51,14 +51,24 @@ describe('car player presets', () => {
         expect(parseCarPlayerLook({ dock: 'vinyl', spectrum: 'unknown' })).toEqual({ dock: 'vinyl' });
     });
 
-    it('restores the original display from a backup with the same layout', () => {
+    it('round-trips Liquid Mesh colors even while another theme is active', () => {
+        for (const liquidMeshPalette of CAR_LIQUID_MESH_PALETTES) {
+            const carPlayerLook = { dock: 'vinyl', spectrum: 'off', liquidMeshPalette } as const;
+            const expected = liquidMeshPalette === 'classic' ? { dock: 'vinyl', spectrum: 'off' } : carPlayerLook;
+            expect(parseCarPlayerLook(carPlayerLook)).toEqual(expected);
+            expect(decompressConfig(compressConfig({ carPlayerLook }))).toEqual({ carPlayerLook: expected });
+        }
+        expect(parseCarPlayerLook({ dock: 'liquidMesh', liquidMeshPalette: 'unknown' })).toEqual({ dock: 'liquidMesh' });
+    });
+
+    it('restores the original palette and spectrum from a backup with the same layout', () => {
         const controls: ConfigThemeControls = {
             bgMode: 'default', isCustomThemePreferred: false, songThemeAutoSwitchEnabled: false, songThemeAutoGenerateEnabled: false,
             onSaveCustomTheme: () => {}, onApplyCustomTheme: () => {}, onToggleSongThemeAutoSwitch: () => {},
             onToggleSongThemeAutoGenerate: () => {}, onChangeThemeGenerationSource: () => {},
         };
-        const original = { dock: 'vinyl' } as const;
-        useCarPlayerSettingsStore.getState().setCarPlayerLook({ ...original, spectrum: 'neon' });
+        const original = { dock: 'liquidMesh', liquidMeshPalette: 'cedarGreen' } as const;
+        useCarPlayerSettingsStore.getState().setCarPlayerLook({ ...original, liquidMeshPalette: 'deepTeal', spectrum: 'neon' });
         const backup = compressConfig({ carPlayerLook: original });
         const { plan } = planConfigImport(backup, controls);
         const config: unknown = decompressConfig(backup);
