@@ -227,6 +227,18 @@ test('recent songs open the full player and return to the library', async ({ pag
     const queueTransportBox = await page.locator('.tv-control-transport').boundingBox();
     if (!queueTransportBox) throw new Error('Playback controls are hidden behind the queue');
     expect(Math.abs(queueTransportBox.x + queueTransportBox.width / 2 - 800 / 3)).toBeLessThan(2);
+    const queueSongLayout = await page.locator('.tv-control-main > .tv-control-song').evaluate(el => {
+        const title = el.querySelector('strong');
+        if (!title) throw new Error('Missing song title while queue is open');
+        const songRect = el.getBoundingClientRect();
+        return {
+            songRight: songRect.right,
+            titleClientWidth: title.clientWidth,
+            titleScrollWidth: title.scrollWidth,
+        };
+    });
+    expect(queueSongLayout.songRight).toBeLessThanOrEqual(queueTransportBox.x + 1);
+    expect(queueSongLayout.titleClientWidth).toBeGreaterThanOrEqual(queueSongLayout.titleScrollWidth - 1);
     await page.screenshot({ path: testInfo.outputPath('queue.png') });
     await queue.locator('[aria-current="true"]').focus();
     await page.keyboard.press('ArrowLeft');
