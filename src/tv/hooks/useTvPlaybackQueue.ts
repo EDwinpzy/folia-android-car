@@ -15,7 +15,6 @@ import { omni } from '../../services/onlineMusic/omni';
 import { retireBlobUrl } from '../../services/playbackBlobUrls';
 import { resolvePrefetchAudioUrl, type PrefetchedAudioUrl } from '../../services/prefetchAudioUrl';
 import { useAudioSettingsStore } from '../../stores/useAudioSettingsStore';
-import { useCarPlayerSettingsStore } from '../../stores/useCarPlayerSettingsStore';
 import { useCarPlaybackSettingsStore } from '../../stores/useCarPlaybackSettingsStore';
 import {
     useOnlineProviderAccountStore,
@@ -367,11 +366,8 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                     };
                 }
                 let savedPosition = startSeconds;
-                const look = useCarPlayerSettingsStore.getState().carPlayerLook;
-                const requiresWebSpectrum = look.spectrum === undefined && look.dock === 'violetLyrics';
-                const carNative = isCar && (isLocalPlaybackSong(song) || (attempt === 0
-                    && !requiresWebSpectrum
-                    && resolved.audioSrc.startsWith('http://127.0.0.1:')
+                const carNative = isCar && (isLocalPlaybackSong(song) || (
+                    resolved.audioSrc.startsWith('http://127.0.0.1:')
                     && resolved.audioSrc.includes('/remote-audio/'))) ? {
                     songKey: getPlaybackSongKey(song),
                     onPosition: (seconds: number) => {

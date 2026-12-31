@@ -88,7 +88,7 @@ final class LocalAudioServer {
      * （表现是 MEDIA_ELEMENT_ERROR: Format error）。
      */
     private static final String[] REMOTE_AUDIO_HOST_SUFFIXES = withSuffixes(
-        new String[] { "kuwo.cn", "music.126.net", "kugou.com", "qqmusic.qq.com", "aqqmusic.tc.qq.com" },
+        new String[] { "kuwo.cn", "music.126.net", "kugou.com", "kugou.net", "kgimg.com", "qqmusic.qq.com", "aqqmusic.tc.qq.com" },
         BYTEDANCE_AUDIO_HOST_SUFFIXES
     );
     private static final String REMOTE_AUDIO_USER_AGENT =

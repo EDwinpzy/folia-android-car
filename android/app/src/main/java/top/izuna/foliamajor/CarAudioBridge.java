@@ -1,8 +1,10 @@
 package top.izuna.foliamajor;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.net.Uri;
 
+import androidx.core.content.ContextCompat;
 import androidx.media3.common.Player;
 
 import com.getcapacitor.JSObject;
@@ -22,11 +24,29 @@ final class CarAudioBridge {
             String request = call.getString("request", "");
             String action = call.getString("action", "");
             double seconds = call.getDouble("position", 0.0);
-            if (service == null || request.isEmpty() || request.length() > 80) {
+            if (request.isEmpty() || request.length() > 80) {
                 call.resolve(new JSObject().put("accepted", false));
                 return;
             }
             long position = Double.isFinite(seconds) ? (long) (Math.max(0.0, seconds) * 1000.0) : 0L;
+            if (service == null) {
+                if ("load".equals(action)) {
+                    String songKey = call.getString("songKey", "");
+                    if (songKey != null && !songKey.isEmpty()) {
+                        Intent boot = new Intent(activity, FoliaPlaybackService.class);
+                        boot.putExtra("songKey", songKey);
+                        boot.putExtra("launchTarget", "car");
+                        boot.putExtra("playing", Boolean.TRUE.equals(call.getBoolean("play", false)));
+                        boot.putExtra("position", position);
+                        try {
+                            ContextCompat.startForegroundService(activity, FoliaPlaybackService.internalPlaybackUpdate(boot));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+                call.resolve(new JSObject().put("accepted", false));
+                return;
+            }
             if ("load".equals(action)) {
                 Uri uri = Uri.parse(call.getString("url", ""));
                 String path = uri.getEncodedPath();
