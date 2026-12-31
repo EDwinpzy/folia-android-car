@@ -1,5 +1,6 @@
 // src/car/main.tsx
 
+import './carSettingsBootstrap';
 import { Buffer } from 'buffer';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -9,6 +10,7 @@ import { useOnlineProviderAccountStore } from '../stores/useOnlineProviderAccoun
 import { TvApp } from '../tv/TvApp';
 import { hydrateTvProviderAccount } from '../tv/services/tvProviderData';
 import { applyCarPerformanceAttribute } from './carPerformance';
+import { installCarSettingsBackupSync } from './carSettingsSync';
 import { clearRetiredCarAudioPreferences } from '../stores/useCarPlaybackSettingsStore';
 import '../tv/tv.css';
 import './car.css';
@@ -42,6 +44,7 @@ if (isAndroidCapacitor) {
 const syncSystemLanguage = () => changeAppLanguage(detectSystemLanguage());
 applyCarPerformanceAttribute();
 clearRetiredCarAudioPreferences();
+installCarSettingsBackupSync();
 window.addEventListener('languagechange', () => { void syncSystemLanguage(); });
 
 void installNativeAndroidBridge({ installPlaybackBridge: false });

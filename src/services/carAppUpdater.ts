@@ -1,4 +1,5 @@
 // Singleton frontend bridge for GitHub car updates: one native listener, one shared progress state.
+import { syncCarSettingsToNativeBackup } from './carSettingsBackup';
 
 export type CarUpdateState =
     | 'idle'
@@ -138,6 +139,7 @@ const openInstaller = async (): Promise<CarUpdateSnapshot> => {
     const plugin = getNativePlugin();
     if (!plugin) return snapshot;
     try {
+        syncCarSettingsToNativeBackup({ flush: true });
         emit(await plugin.openInstaller());
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -158,6 +160,7 @@ const runDownload = (automatic: boolean): Promise<CarUpdateSnapshot> => {
             return status;
         });
     }
+    syncCarSettingsToNativeBackup({ flush: true });
     const result = plugin.downloadAndInstall({ auto: automatic })
         .then(result => {
             const nextState = UPDATE_STATES.has(result.state as CarUpdateState)
