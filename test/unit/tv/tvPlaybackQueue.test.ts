@@ -561,3 +561,23 @@ it('car preserves entitlement-required failure without silent quality downgrade'
     expect(mocks.loadTvSongAudio).toHaveBeenCalledWith(seed[0], 'hires', expect.any(Function), 0, null);
     expect(queue.sourceFailure?.case).toBe('entitlement-required');
 });
+
+describe('car cold media controls', () => {
+    it.each([true, false])('keeps the last command during restore (pause=%s)', async paused => {
+        const transport = createTransport();
+        const song = onlineSong('saved');
+        let finish!: (song: SongResult) => void;
+        const saved = new Promise<SongResult>(resolve => { finish = resolve; });
+        mocks.getFromCache.mockImplementation((key: string) => key === 'last_song' ? saved : Promise.resolve([song]));
+        await renderQueue(transport, true);
+        expect(queue.queueRestored).toBe(false);
+        await act(async () => {
+            queue.resumeCurrent();
+            if (paused) queue.pause();
+            finish(song);
+        });
+        expect(queue.queueRestored).toBe(true);
+        expect(queue.currentSong?.id).toBe('saved');
+        expect(transport.loadSource).toHaveBeenCalledTimes(paused ? 0 : 1);
+    });
+});

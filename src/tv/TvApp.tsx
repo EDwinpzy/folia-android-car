@@ -699,6 +699,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     ]);
 
     useTvVoicePlay({
+        ready: !isCar || player.queueRestored,
+        readRevision: player.readPlaybackRevision,
         currentSongKey,
         onPlayTracks: playTracks,
         onResume: activateHero,

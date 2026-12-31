@@ -42,11 +42,15 @@ const getPlugin = (): NativeVoicePlayPlugin | null => {
  */
 export const useTvVoicePlay = ({
     currentSongKey = null,
+    ready = true,
+    readRevision,
     onPlayTracks,
     onResume,
     onPlayEntry,
 }: {
     currentSongKey?: string | null;
+    ready?: boolean;
+    readRevision?: () => number;
     onPlayTracks: (songs: SongResult[], startIndex: number) => void;
     onResume: () => void;
     onPlayEntry: (entry: string, query: string | null, canPlay: () => boolean) => Promise<boolean> | boolean;
@@ -88,6 +92,8 @@ export const useTvVoicePlay = ({
     }, []);
 
     useEffect(() => {
+        // The Android bridge retains cold-start requests until the saved queue is available.
+        if (!ready) return undefined;
         const plugin = getPlugin();
         if (!plugin) return undefined;
 
@@ -114,6 +120,7 @@ export const useTvVoicePlay = ({
 
         const consume = async () => {
             try {
+                const revision = readRevision?.();
                 const request = await plugin.consumeVoicePlayRequest();
                 if (disposed || !request) return;
                 requestRef.current += 1;
@@ -123,7 +130,7 @@ export const useTvVoicePlay = ({
                 }
                 entryAttemptRef.current += 1;
                 if (request.action === 'resume') {
-                    onResumeRef.current();
+                    if (revision === readRevision?.()) onResumeRef.current();
                     return;
                 }
                 if (request.query) await playQuery(request.query);
@@ -153,5 +160,5 @@ export const useTvVoicePlay = ({
             entryAttemptRef.current += 1;
             if (listenerHandle) void listenerHandle.remove();
         };
-    }, [playQuery]);
+    }, [playQuery, ready, readRevision]);
 };

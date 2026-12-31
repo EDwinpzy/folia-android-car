@@ -39,15 +39,19 @@ public class CarActivity extends TvActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         String action = mediaActionFor(event.getKeyCode());
         if (action == null) return super.dispatchKeyEvent(event);
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+        if (CarIntegration.accept(this, event, "activity:", action)) {
             if (!FoliaPlaybackService.dispatchCarAudioAction(action)) {
-                FoliaNativePlugin.emitMediaAction(action);
+                if (("play".equals(action) || "toggle".equals(action)) && !FoliaNativePlugin.hasMediaListener()) {
+                    FoliaNativePlugin.offerVoiceResumeRequest();
+                } else {
+                    FoliaNativePlugin.emitMediaAction(action);
+                }
             }
         }
         return true;
     }
 
-    private static String mediaActionFor(int keyCode) {
+    static String mediaActionFor(int keyCode) {
         switch (keyCode) {
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                 return "toggle";

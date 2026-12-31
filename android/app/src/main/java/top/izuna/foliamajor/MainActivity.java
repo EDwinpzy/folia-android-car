@@ -129,7 +129,8 @@ public class MainActivity extends BridgeActivity {
         // intent before clearing its extras so that cold starts queue one request, not a resume.
         intent.putExtra(VOICE_REQUEST_HANDLED, true);
         VoicePlayIntents.clear(intent);
-        request.offer();
+        CarIntegration.note("voice-intent");
+        if (CarIntegration.enabled(this, "voice")) request.offer();
     }
 
     private void handleWidgetOpenIntent(Intent intent) {

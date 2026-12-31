@@ -26,6 +26,7 @@ public class EntryActivity extends Activity {
     }
 
     private void launchTarget(Intent source) {
+        CarIntegration.launch(this, source);
         Intent launch = new Intent(this, CarActivity.class);
         if (source != null) {
             launch.putExtras(source);

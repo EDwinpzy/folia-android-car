@@ -20,4 +20,6 @@
     <string name="voice_music_prompt">说出歌名、歌手或播放指令</string>
     <string name="voice_music_unavailable">当前设备无法使用系统语音识别</string>
     <string name="tile_music_action">Folia，%1$s</string>
+    <string name="car_no_display">请先在系统中选择兼容的外接电视。</string>
+    <string name="car_confirm_display">本次使用期间在“%1$s”上显示歌词？请确认这是外接屏，切勿在驾驶仪表上显示。</string>
 </resources>

@@ -24,4 +24,6 @@
     <string name="voice_music_prompt">Say a song, artist or playback command</string>
     <string name="voice_music_unavailable">Voice recognition is unavailable on this device</string>
     <string name="tile_music_action">Folia, %1$s</string>
+    <string name="car_no_display">Select a compatible external TV first.</string>
+    <string name="car_confirm_display">Show lyrics on “%1$s” for this session? Confirm only if it is an external display, never a driver display.</string>
 </resources>
