@@ -10,6 +10,7 @@ import { resolveSettingLabelKey, resolveSettingValueLabelKey } from '../../../ut
 import { isLibraryWallSeamStyle, LIBRARY_WALL_SEAM_STYLE_LABEL_KEYS } from '../../../utils/libraryWallSeamStyle';
 import { isScratchpadHandleStyle, SCRATCHPAD_HANDLE_STYLE_LABEL_KEYS } from '../../../stores/useScratchpadSettingsStore';
 import { isLibraryWallSeamDirection, LIBRARY_WALL_SEAM_DIRECTION_TEXT } from '../../../utils/libraryWallSeamDirection';
+import { parseCarPlayerLook } from '../../../types/carPlayerLook';
 
 // src/components/modal/settings/ImportConfirmDialog.tsx
 // What an imported config would change, before it is applied, chosen field by field. Rows spell out
@@ -265,6 +266,19 @@ const ImportConfirmDialog: React.FC<ImportConfirmDialogProps> = ({
 
         // A row that reads "频谱样式  bar -> line" mixes the panel's wording with the store's ids.
         if (named) return <span className={cls}>{named}</span>;
+
+        if (key === 'carPlayerLook') {
+            const look = parseCarPlayerLook(value);
+            if (look) {
+                return (
+                    <span className={`grid min-w-0 max-w-[36%] gap-0.5 break-words ${cls}`}>
+                        <span>{t(`tv.carThemes.${look.dock}`)}</span>
+                        <span>{t(`tv.carThemes.paletteName.${look.liquidMeshPalette ?? 'classic'}`)}</span>
+                        <span>{look.spectrum ? t(`tv.carThemes.spectrumStyle.${look.spectrum}`) : t('tv.carThemes.preset')}</span>
+                    </span>
+                );
+            }
+        }
 
         // Theme sides are usually named after the preset they were seeded from, so the names would
         // read as an identical pair while the colours are what actually differ.

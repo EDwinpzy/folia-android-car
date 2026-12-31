@@ -218,6 +218,16 @@ export default {
       "vinyl": "Right-side vinyl",
       "violetLyrics": "Violet lyrics",
       "liquidMesh": "Liquid mesh",
+      "palette": "Liquid mesh colors",
+      "paletteName": {
+        "classic": "Blue and Amber",
+        "deepTeal": "Deep Teal",
+        "plumMist": "Plum Mist",
+        "smokedAmber": "Smoked Amber",
+        "glacierBlue": "Glacier Blue",
+        "cedarGreen": "Cedar Green",
+        "graphite": "Graphite"
+      },
       "filmWidescreen": "35mm widescreen",
       "preset": "Follow preset",
       "spectrum": "Audio spectrum",

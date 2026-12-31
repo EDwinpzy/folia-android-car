@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import {
-    CAR_PLAYER_PRESETS, CAR_SPECTRUM_STYLES, type CarPlayerPreset,
+    CAR_LIQUID_MESH_PALETTES, CAR_PLAYER_PRESETS, CAR_SPECTRUM_STYLES, type CarPlayerPreset,
 } from '../types/carPlayerLook';
 import { TvOverlayCloseButton } from '../tv/components/TvOverlayCloseButton';
 import { dismissTvOverlayOnBackdrop } from '../tv/components/tvOverlayDismiss';
@@ -83,21 +83,21 @@ const CarPresetPreview = ({ preset }: { preset: CarPlayerPreset }) => {
             <svg className="car-preset-svg" viewBox="0 0 160 96" fill="none" aria-hidden="true">
                 <defs>
                     <linearGradient id="car-prev-liquid-bg" x1="0" y1="0" x2="160" y2="96" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor="#14234a" />
-                        <stop offset="52%" stopColor="#1f2752" />
-                        <stop offset="100%" stopColor="#2d1c36" />
+                        <stop offset="0%" stopColor="var(--liquid-base, #14234a)" />
+                        <stop offset="52%" stopColor="var(--liquid-base, #1f2752)" />
+                        <stop offset="100%" stopColor="var(--liquid-base, #2d1c36)" />
                     </linearGradient>
                     <radialGradient id="car-prev-liquid-orb1" cx="24%" cy="34%" r="44%">
-                        <stop offset="0%" stopColor="#5686e8" stopOpacity="0.7" />
-                        <stop offset="100%" stopColor="#5686e8" stopOpacity="0" />
+                        <stop offset="0%" stopColor="var(--liquid-glow-primary, #5686e8)" stopOpacity="0.7" />
+                        <stop offset="100%" stopColor="var(--liquid-glow-primary, #5686e8)" stopOpacity="0" />
                     </radialGradient>
                     <radialGradient id="car-prev-liquid-orb2" cx="82%" cy="74%" r="46%">
-                        <stop offset="0%" stopColor="#ff8f6b" stopOpacity="0.62" />
-                        <stop offset="100%" stopColor="#ff8f6b" stopOpacity="0" />
+                        <stop offset="0%" stopColor="var(--liquid-glow-secondary, #ff8f6b)" stopOpacity="0.62" />
+                        <stop offset="100%" stopColor="var(--liquid-glow-secondary, #ff8f6b)" stopOpacity="0" />
                     </radialGradient>
                     <linearGradient id="car-prev-liquid-art" x1="16" y1="18" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor="#6ea8ff" />
-                        <stop offset="100%" stopColor="#ff8f6b" />
+                        <stop offset="0%" stopColor="var(--liquid-glow-primary, #6ea8ff)" />
+                        <stop offset="100%" stopColor="var(--liquid-palette-accent, #ff8f6b)" />
                     </linearGradient>
                 </defs>
                 <rect width="160" height="96" rx="10" fill="url(#car-prev-liquid-bg)" />
@@ -162,6 +162,7 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
     useCarModalPresentation(true, panelRef);
     const look = useCarPlayerSettingsStore(state => state.carPlayerLook);
     const selected = look.dock;
+    const selectedPalette = look.liquidMeshPalette ?? 'classic';
     const selectedSpectrum = look.spectrum ?? 'preset';
     const selectedPresetLabel = t(`tv.carThemes.${selected}`);
     const selectedSpectrumLabel = selectedSpectrum === 'preset'
@@ -203,7 +204,8 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
                                         data-tv-focusable="true" data-tv-focus-key={`car-dock-${dock}`}
                                         aria-label={label} title={label}
                                         aria-pressed={active} onClick={() => setLook({ ...look, dock })}>
-                                        <span className="car-preset-thumb" data-preset={dock} aria-hidden="true">
+                                        <span className="car-preset-thumb" data-preset={dock}
+                                            data-liquid-palette={dock === 'liquidMesh' ? selectedPalette : undefined} aria-hidden="true">
                                             <CarPresetPreview preset={dock} />
                                         </span>
                                         {active && (
@@ -216,6 +218,31 @@ export const CarPlayerThemeOverlay = ({ onClose, abovePlayer }: { onClose: () =>
                             })}
                         </div>
                     </section>
+                    {selected === 'liquidMesh' && (
+                        <section className="tv-effects-section car-theme-section" aria-labelledby="car-theme-palette-title">
+                            <div className="car-theme-section-header">
+                                <div className="car-theme-section-copy">
+                                    <h3 id="car-theme-palette-title">{t('tv.carThemes.palette')}</h3>
+                                </div>
+                            </div>
+                            <div className="car-palette-grid" data-tv-focus-group="car-palettes"
+                                role="group" aria-labelledby="car-theme-palette-title">
+                                {CAR_LIQUID_MESH_PALETTES.map(palette => {
+                                    const active = palette === selectedPalette;
+                                    return (
+                                        <button key={palette} type="button"
+                                            className="car-palette-option"
+                                            data-tv-focusable="true" data-tv-focus-key={`car-palette-${palette}`}
+                                            aria-pressed={active} onClick={() => setLook({ ...look, liquidMeshPalette: palette })}>
+                                            <span className="car-palette-swatch" data-liquid-palette={palette} aria-hidden="true" />
+                                            <span className="car-palette-name">{t(`tv.carThemes.paletteName.${palette}`)}</span>
+                                            {active && <Check className="car-palette-check" size={16} strokeWidth={2.5} aria-hidden="true" />}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </section>
+                    )}
                     <section className="tv-effects-section car-theme-section" aria-labelledby="car-theme-spectrum-title">
                         <div className="car-theme-section-header">
                             <div className="car-theme-section-copy">
