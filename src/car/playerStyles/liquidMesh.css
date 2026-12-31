@@ -79,6 +79,10 @@
     filter: blur(64px) saturate(1.6) brightness(0.58);
 }
 
+html[data-car-perf="eco"] .car-themed-player[data-car-dock="liquidMesh"] .car-backdrop-img {
+    filter: blur(32px) saturate(1.6) brightness(0.58);
+}
+
 .car-themed-player[data-car-dock="liquidMesh"] .car-backdrop-tint {
     background:
         radial-gradient(circle at 24% 38%, rgba(86, 134, 232, 0.34), transparent 52%),
