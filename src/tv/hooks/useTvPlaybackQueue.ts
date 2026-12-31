@@ -1,5 +1,6 @@
 // src/tv/hooks/useTvPlaybackQueue.ts
 
+import { consumeBootResume } from '../../car/androidCarSettings';
 import { carFailureNext } from '../../car/carFailureSkip';
 import { watchCarNetwork } from '../../car/carNetworkRecovery';
 import { editUpcomingCarQueue, type CarQueueEdit } from '../../car/carQueueEdit';
@@ -88,6 +89,7 @@ export type TvPlaybackQueueModel = {
     handleMediaError: (media: { code?: number; message?: string } | null) => void;
     duration: number;
     isLyricsLoading: boolean;
+    queueRestored: boolean;
     readPlaybackRevision: () => number;
     visualizerMode: VisualizerMode;
     backgroundMode: VisualizerBackgroundMode;
@@ -166,6 +168,8 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     const playbackRevisionRef = useRef(0);
     const readPlaybackRevision = useCallback(() => playbackRevisionRef.current, []);
     const restoredRef = useRef(false);
+    const [queueRestored, setQueueRestored] = useState(false);
+    const playBeforeRestore = useRef(false);
     const network = useRef<ReturnType<typeof watchCarNetwork>>(null);
     const [skipSeconds, setSkipSeconds] = useState(0);
     const advanceFailed = useRef<(() => void) | null>(null);
@@ -531,6 +535,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
 
     const pause = useCallback(() => {
         playbackRevisionRef.current += 1;
+        playBeforeRestore.current = false;
         cancelSkip();
         fmWaitingIndexRef.current = null;
         wantsPlayback.current = false;
@@ -551,7 +556,10 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             advanceFailed.current();
             return;
         }
-        if (!tvSongRef.current) return;
+        if (!tvSongRef.current) {
+            if (isCar) playBeforeRestore.current = true;
+            return;
+        }
         fmWaitingIndexRef.current = null;
         wantsPlayback.current = true;
         network.current?.resume();
@@ -682,10 +690,12 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     useEffect(() => {
         if (restoredRef.current) return;
         restoredRef.current = true;
+        const initialRevision = playbackRevisionRef.current;
         void Promise.all([
             getFromCache<SongResult>('last_song'),
             getFromCache<SongResult[]>('last_queue'),
-        ]).then(([lastSong, lastQueue]) => {
+            isCar ? consumeBootResume() : false,
+        ]).then(([lastSong, lastQueue, bootResume]) => {
             if (
                 !mountedRef.current
                 || !lastSong
@@ -702,7 +712,9 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                     ? song.localRef?.songId === lastSong.localRef?.songId
                     : song.id === lastSong.id
             )));
-            if (isCar && useCarPlaybackSettingsStore.getState().autoResumeOnLaunch) {
+            const autoResume = playbackRevisionRef.current === initialRevision
+                && (bootResume || useCarPlaybackSettingsStore.getState().autoResumeOnLaunch);
+            if (isCar && (playBeforeRestore.current || autoResume)) {
                 startPlayback(restoredQueue, restoredIndex, bookmark?.seconds ?? 0);
                 return;
             }
@@ -732,7 +744,9 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                     },
                 });
             })().catch(() => undefined);
-        }).catch(() => undefined);
+        }).catch(() => undefined).finally(() => {
+            if (mountedRef.current && isCar) setQueueRestored(true);
+        });
     }, [commitQueue, currentTime, isCar, startPlayback, userId]);
 
     useEffect(() => {
@@ -836,6 +850,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         handleMediaError,
         duration: transport.duration,
         isLyricsLoading,
+        queueRestored,
         readPlaybackRevision,
         visualizerMode,
         backgroundMode,

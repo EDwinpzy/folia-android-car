@@ -36,6 +36,7 @@ import { useTvOnlineHome } from './hooks/useTvOnlineHome';
 import { useTvPerformanceProfile } from './hooks/useTvPerformanceProfile';
 import { useTvPlayer } from './hooks/useTvPlayer';
 import { useTvRemote } from './hooks/useTvRemote';
+import { useTvSongLike } from './hooks/useTvSongLike';
 import { useTvVoicePlay } from './hooks/useTvVoicePlay';
 import { useTvWidgetOpenPlayer } from './hooks/useTvWidgetBridge';
 import { getPlaybackSongKey } from '../utils/appPlaybackGuards';
@@ -116,13 +117,14 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const carUpdateOpen = isCar && carUpdate.promptOpen;
     const carLook = useCarPlayerSettingsStore(state => state.carPlayerLook);
     const carDock = carLook.dock;
-    const nativePlayback = useTvNativePlayback(player, isCar ? 'car' : 'tv');
     const performanceProfile = useTvPerformanceProfile();
     const constrained = isCar || performanceProfile.tier === 'constrained';
     useCarInitialFocus(isCar);
     const touchInput = useCarInputModality(isCar);
     const account = useTvAccount({ onProviderSwitch: player.pause });
     const library = useTvLibrary(account);
+    const songLike = useTvSongLike(player.currentSong, library.applyLikedSongChange);
+    const nativePlayback = useTvNativePlayback(player, isCar ? 'car' : 'tv', songLike);
     const online = useTvOnlineHome(account);
     const { cancelRadioPlayback } = online;
     const currentSongKey = player.currentSong ? getPlaybackSongKey(player.currentSong) : null;
@@ -699,6 +701,8 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     ]);
 
     useTvVoicePlay({
+        ready: !isCar || player.queueRestored,
+        readRevision: player.readPlaybackRevision,
         currentSongKey,
         onPlayTracks: playTracks,
         onResume: activateHero,
@@ -863,6 +867,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                     <Suspense fallback={<div className="tv-page tv-player-page" aria-busy="true" />}>
                         <CarPlayer
                             player={player}
+                            like={songLike}
                             inert={carUpdateOpen || (!carQueueOpen && route.overlay !== null && route.overlay !== 'controls')}
                             queueOpen={carQueueOpen}
                             onBack={() => setRoute(carHomeReturn.current)}

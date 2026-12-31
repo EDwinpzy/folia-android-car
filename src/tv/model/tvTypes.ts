@@ -50,6 +50,7 @@ export type TvPlayerModel = {
     backgroundMode: VisualizerBackgroundMode;
     playMode: TvPlayMode;
     isLyricsLoading: boolean;
+    queueRestored: boolean;
     readPlaybackRevision: () => number;
     playQueue: (songs: SongResult[], startIndex?: number) => void;
     playPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch, startIndex?: number) => void;

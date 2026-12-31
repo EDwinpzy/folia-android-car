@@ -12,7 +12,14 @@ export type DefaultMusicSettingsResult = {
     mode: DefaultMusicSettingsMode;
 };
 
+export const integrationKeys = ['recovery', 'keys', 'metadata', 'voice', 'boot', 'lyrics'] as const;
+export type IntegrationKey = typeof integrationKeys[number];
+export type CarIntegration = Record<IntegrationKey, boolean> & { report: string };
+
 type AndroidCarSettingsPlugin = {
+    consumeBootResume?: () => Promise<{ resume: boolean }>;
+    getCarIntegration?: () => Promise<CarIntegration>;
+    setCarIntegration?: (options: { key: string; enabled: boolean }) => Promise<CarIntegration>;
     openDefaultMusicSettings?: () => Promise<{
         opened?: boolean;
         mode?: string;
@@ -56,3 +63,34 @@ export const openDefaultMusicPlayerSettings = async (): Promise<DefaultMusicSett
         return { opened: false, mode: 'unavailable' };
     }
 };
+
+// Older hosts may lack either method. Only expose a complete native snapshot.
+const readIntegration = async (change?: { key: IntegrationKey; enabled: boolean }): Promise<CarIntegration | null> => {
+    try {
+        const plugin = readPlugin();
+        if (!plugin?.getCarIntegration || !plugin.setCarIntegration) return null;
+        const result = await (change ? plugin.setCarIntegration(change) : plugin.getCarIntegration());
+        if (typeof result?.report !== 'string' || !integrationKeys.every(key => typeof result[key] === 'boolean')) {
+            return null;
+        }
+        // The host supplies a redacted report. Also strip credential lines and URLs before display or copy.
+        const report = result.report
+            .replace(/^.*(?:token|authorization|cookie|password|secret|android[_ -]?id|imei|serial(?:number)?|vin)["']?\s*[:=].*$/gim, '[…]')
+            .replace(/(?:https?|file|content):\/\/\S+/gi, '[…]')
+            .trim();
+        return { ...result, report };
+    } catch {
+        return null;
+    }
+};
+
+export const getCarIntegration = () => readIntegration();
+export const setCarIntegration = (change: { key: IntegrationKey; enabled: boolean }) => readIntegration(change);
+
+export async function consumeBootResume(): Promise<boolean> {
+    try {
+        return (await readPlugin()?.consumeBootResume?.())?.resume === true;
+    } catch {
+        return false;
+    }
+}

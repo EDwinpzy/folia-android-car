@@ -7,7 +7,6 @@ import {
     Folder,
     FolderSearch,
     HardDrive,
-    Music2,
     Play,
     Radio,
     Sparkles,
@@ -23,7 +22,7 @@ import {
     type CarRecommendTarget,
 } from '../stores/useCarPlaybackSettingsStore';
 import type { TvAccountModel } from '../tv/hooks/useTvAccount';
-import { openDefaultMusicPlayerSettings } from './androidCarSettings';
+import { CarIntegrationSettings } from './CarIntegrationSettings';
 import { CarOnlineUpdate } from './CarOnlineUpdate';
 import {
     browseNativeLocalDirectories,
@@ -81,12 +80,6 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
         if (!dirsOpen) return;
         if (!browseResult) void loadDirectoryLevel();
     }, [browseResult, dirsOpen, loadDirectoryLevel]);
-
-    const openDefaults = async () => {
-        setNotice('tv.car.openingSettings');
-        const result = await openDefaultMusicPlayerSettings();
-        setNotice(result.opened ? 'tv.car.settingsOpened' : 'tv.car.unavailable');
-    };
 
     const updateDirs = (next: string[]) => {
         setSelectedDirs(next);
@@ -347,15 +340,10 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                         </div>
                     </div>
                 )}
-                <button type="button" data-tv-focusable="true" data-tv-focus-key="settings-default"
-                    disabled={notice === 'tv.car.openingSettings'} onClick={() => void openDefaults()}>
-                    <span className="car-settings-icon is-green"><Music2 size={17} /></span>
-                    <span className="car-settings-label">{t('tv.car.defaultPlayer')}</span>
-                    <ChevronRight className="car-settings-chevron" size={18} />
-                </button>
                 <CarOnlineUpdate />
             </div>
             {notice && <p className="car-settings-footnote" role="status">{t(notice)}</p>}
+            <CarIntegrationSettings />
         </section>
     );
 };

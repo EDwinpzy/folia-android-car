@@ -62,10 +62,8 @@ public final class FoliaPlaybackTileService extends TileService {
     /** Use the system tile launch path on cold start instead of starting a background activity. */
     @SuppressWarnings("deprecation")
     private void launchPlayback() {
-        Intent launch = new Intent(this, CarActivity.class)
-            .setAction(VoicePlayIntents.ACTION_VOICE_COMMAND_V1)
-            .putExtra(VoicePlayIntents.EXTRA_OPERATION, VoicePlayIntents.OPERATION_PLAY_ENTRY)
-            .putExtra(VoicePlayIntents.EXTRA_ENTRY, "music.resume")
+        Intent launch = new Intent(this, CarShortcutActivity.class)
+            .setAction(VoicePlayIntents.ACTION_VOICE_PLAY)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(PendingIntent.getActivity(

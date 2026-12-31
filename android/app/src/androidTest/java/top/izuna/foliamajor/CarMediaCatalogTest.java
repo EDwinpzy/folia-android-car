@@ -33,6 +33,24 @@ import java.util.concurrent.TimeUnit;
 @RunWith(AndroidJUnit4.class)
 @SdkSuppress(minSdkVersion = 28)
 public class CarMediaCatalogTest {
+    @Test public void coldBrowserProvidesResumeAndBothMusicLaunchIntents() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        for (android.content.Intent intent : new android.content.Intent[] {
+            new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_APP_MUSIC),
+            new android.content.Intent("android.intent.action.MUSIC_PLAYER")
+        }) {
+            assertEquals(new ComponentName(context, EntryActivity.class),
+                intent.setPackage(context.getPackageName()).resolveActivity(context.getPackageManager()));
+        }
+        try (BrowserClient client = new BrowserClient(context)) {
+            assertTrue(client.children(client.root()).stream().anyMatch(item ->
+                "car-resume".equals(item.getMediaId()) && item.isPlayable()));
+            MediaController controller = new MediaController(context, client.token());
+            assertTrue((controller.getPlaybackState().getActions() & PlaybackState.ACTION_PLAY) != 0);
+        }
+    }
+
     @Test public void browsesLibraryAndKeepsIdsStableWhenRowsMove() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         SharedPreferences preferences = context.getSharedPreferences("folia_car_media_catalog", Context.MODE_PRIVATE);

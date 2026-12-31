@@ -178,6 +178,11 @@ public class FoliaNativePlugin extends Plugin {
         return "auto";
     }
 
+    static boolean hasMediaListener() {
+        FoliaNativePlugin plugin = instance;
+        return plugin != null && plugin.getActivity() != null && plugin.hasListeners("mediaAction");
+    }
+
     static void emitMediaAction(String action) {
         emitMediaAction(action, Long.MIN_VALUE);
     }
@@ -210,6 +215,12 @@ public class FoliaNativePlugin extends Plugin {
             pendingVoicePlayAt = SystemClock.elapsedRealtime();
         }
         notifyVoicePlayListener();
+    }
+
+    static void cancelPendingResume() {
+        synchronized (VOICE_PLAY_LOCK) {
+            pendingVoiceResumeRequest = false;
+        }
     }
 
     /** Queues a generic "play music" request when the assistant did not provide a song name. */
@@ -1312,6 +1323,41 @@ public class FoliaNativePlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void getCarIntegration(PluginCall call) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+            call.resolve(CarIntegration.snapshot(getContext())));
+    }
+
+    @PluginMethod
+    public void setCarIntegration(PluginCall call) {
+        String key = call.getString("key", "");
+        Boolean enabled = call.getBoolean("enabled");
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            if ("lyrics".equals(key) && Boolean.TRUE.equals(enabled)) {
+                CarPresentationLyrics.confirm(getActivity(), () -> {
+                    CarIntegration.set(getContext(), key, true);
+                    call.resolve(CarIntegration.snapshot(getContext()));
+                }, () -> call.resolve(CarIntegration.snapshot(getContext())));
+                return;
+            }
+            if (enabled == null || !CarIntegration.set(getContext(), key, enabled)) {
+                call.reject("Invalid car option");
+                return;
+            }
+            call.resolve(CarIntegration.snapshot(getContext()));
+        });
+    }
+
+    @PluginMethod
+    public void consumeBootResume(PluginCall call) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            JSObject result = new JSObject();
+            result.put("resume", CarIntegration.consumeBoot(getContext()));
+            call.resolve(result);
+        });
+    }
+
     /**
      * Android has no API that silently makes an app the default music player. Open the closest
      * system setting page and let the user finish the choice in the car's own UI.
@@ -1325,6 +1371,13 @@ public class FoliaNativePlugin extends Plugin {
         }
 
         JSObject result = new JSObject();
+        Intent chooser = CarIntegration.musicChooser(activity);
+        if (chooser != null && tryStartSettingsIntent(activity, chooser)) {
+            result.put("opened", true);
+            result.put("mode", "default-apps");
+            call.resolve(result);
+            return;
+        }
         Intent defaultApps = new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (tryStartSettingsIntent(activity, defaultApps)) {
@@ -1841,6 +1894,8 @@ public class FoliaNativePlugin extends Plugin {
         }
         intent.putExtra("queue", queueJson);
         intent.putExtra("playing", Boolean.TRUE.equals(call.getBoolean("playing", false)));
+        intent.putExtra("liked", Boolean.TRUE.equals(call.getBoolean("liked", false)));
+        intent.putExtra("canLike", Boolean.TRUE.equals(call.getBoolean("canLike", false)));
         Double position = call.getDouble("position");
         Double duration = call.getDouble("duration");
         intent.putExtra("position", position == null ? 0L : position.longValue());
