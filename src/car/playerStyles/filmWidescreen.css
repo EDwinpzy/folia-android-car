@@ -8,7 +8,7 @@
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"],
 .tv-app.is-car.is-queue-open .car-themed-player[data-car-dock="filmWidescreen"] {
     --film-dock-h: calc(clamp(118px, 19.5vh, 156px) + env(safe-area-inset-bottom));
-    --film-fade-color: #0b0a09;
+    --film-fade-color: rgba(11, 10, 9, 0.46);
     grid-template-rows: minmax(0, 1fr) var(--film-dock-h);
 }
 
@@ -26,7 +26,7 @@
 
 .car-themed-player[data-car-dock="filmWidescreen"] .car-backdrop-img {
     object-position: center 32%;
-    filter: blur(28px) contrast(1.04) saturate(0.95) brightness(0.82);
+    filter: blur(12px) contrast(1.04) saturate(0.95) brightness(0.82);
     transform: scale(1.1);
     transition: opacity 320ms ease;
 }
@@ -38,8 +38,8 @@
         rgba(11, 10, 9, 0.04) 8%,
         rgba(11, 10, 9, 0.04) 24%,
         rgba(11, 10, 9, 0.12) 52%,
-        rgba(11, 10, 9, 0.48) 76%,
-        rgba(11, 10, 9, 0.92) 91%,
+        rgba(11, 10, 9, 0.32) 76%,
+        rgba(11, 10, 9, 0.42) 91%,
         var(--film-fade-color) 98%,
         var(--film-fade-color) 100%
     );
@@ -155,9 +155,9 @@
     background: linear-gradient(
         180deg,
         rgba(11, 10, 9, 0) 0%,
-        rgba(11, 10, 9, 0.55) 18%,
-        rgba(11, 10, 9, 0.94) 42%,
-        #0b0a09 56%
+        rgba(11, 10, 9, 0.2) 18%,
+        rgba(11, 10, 9, 0.38) 42%,
+        rgba(11, 10, 9, 0.46) 100%
     ) !important;
     border-top: 0 !important;
     box-shadow: none !important;
