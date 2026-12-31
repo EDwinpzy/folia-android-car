@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { omni } from '../../services/onlineMusic/omni';
 import type { SongResult } from '../../types';
 import { selectTvVoicePlayQueue } from '../model/tvVoicePlay';
@@ -63,34 +63,6 @@ export const useTvVoicePlay = ({
     onResumeRef.current = onResume;
     const onPlayEntryRef = useRef(onPlayEntry);
     onPlayEntryRef.current = onPlayEntry;
-    const requestRef = useRef(0);
-    const entryAttemptRef = useRef(0);
-
-    const playQuery = useCallback(async (rawQuery: string) => {
-        const query = rawQuery.trim();
-        if (!query) return;
-        const requestId = ++requestRef.current;
-        const songKeyAtRequest = activeSongKeyRef.current;
-        try {
-            const page = await omni.searchSongs(query, { limit: 40, offset: 0 });
-            if (requestRef.current !== requestId || activeSongKeyRef.current !== songKeyAtRequest) return;
-            const playable = selectTvVoicePlayQueue(page.items, query);
-            if (!playable) {
-                console.warn(`[TV Voice] No playable result for "${query}" (${page.items.length} rows)`);
-                return;
-            }
-            const song = playable.songs[playable.startIndex];
-            console.info(
-                `[TV Voice] playing "${song?.name ?? ''}" for "${query}" `
-                + `(${page.items.length} rows, start=${playable.startIndex})`,
-            );
-            onPlayTracksRef.current(playable.songs, playable.startIndex);
-        } catch (error) {
-            if (error instanceof DOMException && error.name === 'AbortError') return;
-            console.warn('[TV Voice] Song search failed', error);
-        }
-    }, []);
-
     useEffect(() => {
         // The Android bridge retains cold-start requests until the saved queue is available.
         if (!ready) return undefined;
@@ -100,42 +72,48 @@ export const useTvVoicePlay = ({
         let disposed = false;
         let listenerHandle: { remove: () => Promise<void> } | { remove: () => void } | null = null;
 
-        const playEntry = async (entry: string, query: string | null) => {
-            const attempt = ++entryAttemptRef.current;
-            const deadline = Date.now() + 20_000;
-            const songKeyAtRequest = activeSongKeyRef.current;
-            const canPlay = () => !disposed && entryAttemptRef.current === attempt
-                && activeSongKeyRef.current === songKeyAtRequest;
-            while (canPlay()) {
-                const played = await onPlayEntryRef.current(entry, query, canPlay);
-                if (disposed || entryAttemptRef.current !== attempt) return;
-                if (played) return;
-                if (Date.now() >= deadline) {
-                    console.warn(`[TV Voice] Entry could not be played: ${entry}`);
-                    return;
-                }
-                await new Promise(resolve => setTimeout(resolve, 500));
-            }
-        };
+        let requestId = 0;
 
         const consume = async () => {
             try {
                 const revision = readRevision?.();
+                const songKey = activeSongKeyRef.current;
                 const request = await plugin.consumeVoicePlayRequest();
-                if (disposed || !request) return;
-                requestRef.current += 1;
+                if (disposed || !request || revision !== readRevision?.()
+                    || songKey !== activeSongKeyRef.current) return;
+
+                const id = ++requestId;
+                const canPlay = () => !disposed && id === requestId
+                    && revision === readRevision?.() && songKey === activeSongKeyRef.current;
                 if (request.entry) {
-                    await playEntry(request.entry, request.query ?? null);
+                    const deadline = Date.now() + 20_000;
+                    while (canPlay()) {
+                        const played = await onPlayEntryRef.current(request.entry, request.query ?? null, canPlay);
+                        if (played || !canPlay()) return;
+                        if (Date.now() >= deadline) {
+                            console.warn(`[TV Voice] Entry could not be played: ${request.entry}`);
+                            return;
+                        }
+                        await new Promise(resolve => setTimeout(resolve, 500));
+                    }
                     return;
                 }
-                entryAttemptRef.current += 1;
                 if (request.action === 'resume') {
-                    if (revision === readRevision?.()) onResumeRef.current();
+                    onResumeRef.current();
                     return;
                 }
-                if (request.query) await playQuery(request.query);
+
+                const query = request.query?.trim();
+                if (!query) return;
+                const page = await omni.searchSongs(query, { limit: 40, offset: 0 });
+                if (!canPlay()) return;
+                const playable = selectTvVoicePlayQueue(page.items, query);
+                if (playable) onPlayTracksRef.current(playable.songs, playable.startIndex);
+                else console.warn(`[TV Voice] No playable result (${page.items.length} rows)`);
             } catch (error) {
-                console.warn('[TV Voice] Failed to consume song request', error);
+                if (!disposed && !(error instanceof DOMException && error.name === 'AbortError')) {
+                    console.warn('[TV Voice] Request failed', error);
+                }
             }
         };
 
@@ -156,9 +134,7 @@ export const useTvVoicePlay = ({
 
         return () => {
             disposed = true;
-            requestRef.current += 1;
-            entryAttemptRef.current += 1;
             if (listenerHandle) void listenerHandle.remove();
         };
-    }, [playQuery, ready, readRevision]);
+    }, [ready, readRevision]);
 };
