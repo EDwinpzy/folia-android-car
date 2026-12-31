@@ -123,6 +123,27 @@
     background: var(--car-accent);
 }
 
+/* Bottom-left track cover beside song title and artist across themed docks. */
+.tv-app.is-car .car-themed-player .tv-control-main > .tv-control-song img,
+.tv-app.is-car .car-themed-player .tv-control-main > .tv-control-song .tv-control-cover-fallback {
+    display: grid !important;
+    width: clamp(44px, 7.2vh, 62px) !important;
+    height: clamp(44px, 7.2vh, 62px) !important;
+    flex: 0 0 clamp(44px, 7.2vh, 62px) !important;
+    place-items: center;
+    border-radius: 12px !important;
+    object-fit: cover;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.56);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song {
+    max-width: calc(45% - 3vw) !important;
+    margin-left: clamp(24px, 3.2vw, 48px) !important;
+    gap: 12px;
+}
+
 .tv-app.is-car [data-car-dock="violetLyrics"] .car-seek-edge.is-photon-wave .car-seek-track-wrap {
     height: clamp(36px, 5.4vh, 64px);
 }

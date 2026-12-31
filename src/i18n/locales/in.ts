@@ -7,12 +7,15 @@ export default {
     },
     "carThemes": {
       "presets": "Pengaturan tema",
+      "layout": "Tema pemutar",
+      "layoutDesc": "Tata letak dan gaya tampilan pemutar",
       "vinyl": "Vinil di kanan",
       "violetLyrics": "Lirik ungu",
       "liquidMesh": "Cahaya cair",
       "filmWidescreen": "Layar lebar film",
       "preset": "Ikuti preset",
       "spectrum": "Spektrum audio",
+      "spectrumDesc": "Visualisasi spektrum audio di bagian bawah",
       "spectrumStyle": {
         "off": "Mati",
         "neon": "Puncak neon",
@@ -26,6 +29,16 @@ export default {
         "scope": "Osiloskop",
         "sparks": "Air mancur partikel"
       }
+    },
+    "account": {
+      "subtitle": "Hubungkan akun musik untuk menyinkronkan playlist dan keanggotaan",
+      "statusWaiting": "Menunggu pindaian",
+      "statusConfirming": "Mengonfirmasi masuk",
+      "statusError": "Masalah koneksi",
+      "statusActionNeeded": "Perlu tindakan",
+      "statusBrowser": "Masuk via browser",
+      "notConnectedDesc": "Pindai dengan aplikasi seluler layanan ini untuk menyinkronkan playlist, rekomendasi harian, dan koleksi premium.",
+      "connectedDesc": "Akun ini sudah terhubung dan akan digunakan untuk lagu serta playlist dari layanan ini."
     },
     "car": {
       "brand": "Folia",

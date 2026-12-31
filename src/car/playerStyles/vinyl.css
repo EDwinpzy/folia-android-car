@@ -44,9 +44,6 @@
 .tv-app.is-car.is-queue-open .car-themed-player[data-car-dock-meta] .tv-control-main {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
-.tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song img {
-    display: none !important;
-}
 .tv-app.is-car .car-themed-player[data-car-dock-meta] .tv-control-main > .tv-control-song > span {
     display: flex;
     flex-direction: column;

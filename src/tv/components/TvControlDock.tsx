@@ -3,6 +3,7 @@
 import { CarSeekBar } from '../../car/CarSeekBar';
 import { motion, useMotionValueEvent, useTransform } from 'framer-motion';
 import {
+    Disc3,
     Heart,
     ListMusic,
     Pause,
@@ -74,6 +75,7 @@ export const TvControlDock = ({
     photonWave = false,
     spectrumStyle,
     capsuleTransport = false,
+    showCoverMeta = true,
     hideUtilities = false,
     blocked = false,
     onPrevious = player.previous,
@@ -88,6 +90,7 @@ export const TvControlDock = ({
     photonWave?: boolean;
     spectrumStyle?: CarActiveSpectrumStyle;
     capsuleTransport?: boolean;
+    showCoverMeta?: boolean;
     hideUtilities?: boolean;
     blocked?: boolean;
     onPrevious?: () => void;
@@ -155,13 +158,21 @@ export const TvControlDock = ({
                 <TvProgress player={player} constrained={constrained} />
             )}
             <div className="tv-control-main">
+                {(!car || showCoverMeta) && (
                 <div className="tv-control-song">
-                    {coverUrl && <img src={coverUrl} alt="" loading="eager" decoding="async" />}
+                    {coverUrl ? (
+                        <img src={coverUrl} alt="" loading="eager" decoding="async" />
+                    ) : car ? (
+                        <span className="tv-control-cover-fallback" aria-hidden="true">
+                            <Disc3 size={26} />
+                        </span>
+                    ) : null}
                     <span>
                         <strong>{song?.name || t('tv.player.noSong')}</strong>
                         <small>{song ? getSongArtistLabel(song) : t('tv.home.chooseSong')}</small>
                     </span>
                 </div>
+                )}
                 <div
                     className="tv-control-buttons"
                     data-tv-focus-group="controls-actions"

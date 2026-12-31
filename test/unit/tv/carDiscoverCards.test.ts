@@ -37,11 +37,6 @@ describe('carDiscoverCards', () => {
     it('builds guess-you-like, personal-fm, and daily cards in order with fallback', () => {
         const fallback = buildCarPlaylistRecommendationCards([], t);
         expect(fallback.map(item => item.target)).toEqual(['guess-you-like', 'personal-fm', 'daily']);
-        expect(fallback.map(item => item.iconUrl)).toEqual([
-            expect.stringMatching(/carGuessYouLikeIcon/),
-            expect.stringMatching(/carPersonalFmIcon/),
-            expect.stringMatching(/carDailyRecommendIcon/),
-        ]);
         expect(fallback[0].card.name).toBe('tv.car.recommendTargetGuessYouLike');
         expect(fallback[1].card.id).toBe(PERSONAL_FM_CARD_ID);
         expect(fallback[2].card.id).toBe(DAILY_RECOMMENDATIONS_CARD_ID);

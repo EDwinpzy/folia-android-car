@@ -149,7 +149,7 @@ export const PLATFORM_NAME_PLACES: Record<string, PlatformNamePlace> = {
     "src/nativeBridge/api/eapi.js": { n: { netease: 7 }, kind: 'main', why: 'Android 原生桥：该平台的协议实现住在 nativeBridge，与桌面版的 server entry 同性质' },
     'src/nativeBridge/api/folia.js': { n: { bodian: 3, kugou: 16, netease: 27, qq: 149, spotify: 3, qishui: 3 }, kind: 'main', why: 'Android 原生桥：该平台的协议实现住在 nativeBridge，与桌面版的 server entry 同性质；路由表按平台名分发；定时续期路由增加 3 行' },
     'src/nativeBridge/api/qishui.js': { n: { qishui: 145 }, kind: 'main', why: 'Android 原生桥：该平台的协议实现住在 nativeBridge，与桌面版的 server entry 同性质（0.7.22 安卓移植）' },
-    "src/nativeBridge/api/kugou.js": { n: { kugou: 297 }, kind: 'main', why: 'Android 原生桥：该平台的协议实现住在 nativeBridge，与桌面版的 server entry 同性质；定时续期与原生后台同步增加 19 行' },
+    "src/nativeBridge/api/kugou.js": { n: { kugou: 299 }, kind: 'main', why: 'Android 原生桥：该平台的协议实现住在 nativeBridge，与桌面版的 server entry 同性质；定时续期、原生后台同步与云盘取链' },
     "src/nativeBridge/api/libraryTrace.js": { n: { kugou: 1, netease: 1, qq: 1 }, kind: 'main', why: 'Android 原生桥：该平台的协议实现住在 nativeBridge，与桌面版的 server entry 同性质' },
     "src/nativeBridge/api/login.js": { n: { kugou: 9, netease: 20, qq: 17 }, kind: 'main', why: 'Android 原生桥：该平台的协议实现住在 nativeBridge，与桌面版的 server entry 同性质' },
     "src/nativeBridge/api/netease.js": { n: { netease: 71, qq: 14 }, kind: 'main', why: 'Android 原生桥：该平台的协议实现住在 nativeBridge，与桌面版的 server entry 同性质' },

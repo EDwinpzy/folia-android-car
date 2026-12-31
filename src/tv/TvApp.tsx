@@ -261,7 +261,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     }, [revealPlayerChrome, touchControls]);
     const defaultFocus = useMemo(() => ({
         home: carSearch
-            ? 'search-input'
+            ? 'home-search'
             : inlineCollection
                 ? 'overlay-close'
                 : carRecommendQueueOpen

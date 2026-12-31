@@ -1,6 +1,7 @@
 import { useCallback, useMemo, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TvRadioCards } from '../tv/components/TvHomeLibrarySection';
+import { TvOnlineCard } from '../tv/components/TvOnlineCard';
 import { TvPlaylistCard } from '../tv/components/TvPlaylistCard';
 import type { ProviderCollection } from '../types/onlineMusic';
 import type { CarRecommendTarget } from '../stores/useCarPlaybackSettingsStore';
@@ -60,20 +61,13 @@ export const CarDiscover = (props: CarDiscoverProps) => {
                 {radio ? <TvRadioCards {...props} /> : (
                     <>
                         {leadingCards.map(entry => (
-                            <button
-                                type="button"
+                            <TvOnlineCard
                                 key={entry.focusKey}
-                                className={`tv-collection-card tv-online-card car-rec-icon-card is-${entry.kind}`}
-                                data-tv-focusable="true"
-                                data-tv-focus-key={entry.focusKey}
-                                data-tv-online-kind={entry.kind}
-                                aria-label={entry.card.name}
-                                onClick={() => activateLeadingTarget(entry.target)}
-                            >
-                                <span className="tv-collection-cover">
-                                    <img src={entry.iconUrl} alt="" decoding="async" />
-                                </span>
-                            </button>
+                                card={entry.card}
+                                kind={entry.kind}
+                                focusKey={entry.focusKey}
+                                onActivate={() => activateLeadingTarget(entry.target)}
+                            />
                         ))}
                         {visiblePlaylists.map(collection => {
                             const id = `playlist-${collection.type}-${collection.id}`;

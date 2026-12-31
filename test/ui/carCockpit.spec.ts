@@ -64,6 +64,9 @@ test('car library and transport stay reachable across head unit sizes', async ({
     await key('car-section-settings').tap();
     await key('home-search').focus();
     await page.keyboard.press('Enter');
+    await expect(key('search-input')).not.toBeFocused();
+    await expect(key('home-search')).toBeFocused();
+    await key('search-input').click();
     await expect(key('search-input')).toBeFocused();
     await expect(page.locator('#tv-layer-search .tv-overlay-header')).toHaveCount(0);
     await expect(page.locator('.tv-overlay-panel')).toHaveCount(0);
@@ -289,19 +292,30 @@ test('recent songs open the full player and return to the library', async ({ pag
         expect(Math.abs(playBox.y + playBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
         expect(Math.abs(modeBox.y + modeBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
         expect(Math.abs(likeBox.y + likeBox.height / 2 - expectedCenterY)).toBeLessThanOrEqual(5);
-        // Song meta sits in the bottom-left dock with an inset margin; artist reads smaller than title.
+        // Song cover, title and artist sit in the bottom-left dock with an inset margin.
         const headerLayout = await page.locator('.tv-control-main > .tv-control-song').evaluate(el => {
+            const cover = el.querySelector('img');
             const title = el.querySelector('strong');
             const artist = el.querySelector('small');
             if (!title || !artist) throw new Error('Missing song title or artist');
+            const coverRect = cover?.getBoundingClientRect();
             const titleRect = title.getBoundingClientRect();
             const artistRect = artist.getBoundingClientRect();
             const songRect = el.getBoundingClientRect();
-            return { titleLeft: titleRect.left, artistLeft: artistRect.left, songLeft: songRect.left, titleTop: titleRect.top, artistTop: artistRect.top };
+            return {
+                hasCover: Boolean(coverRect && coverRect.width > 20),
+                titleLeft: titleRect.left,
+                artistLeft: artistRect.left,
+                coverRight: coverRect ? coverRect.right : 0,
+                songLeft: songRect.left,
+                titleTop: titleRect.top,
+                artistTop: artistRect.top,
+            };
         });
-        expect(headerLayout.songLeft).toBeGreaterThanOrEqual(40);
-        expect(Math.abs(headerLayout.titleLeft - headerLayout.songLeft)).toBeLessThanOrEqual(2);
-        expect(Math.abs(headerLayout.artistLeft - headerLayout.songLeft)).toBeLessThanOrEqual(2);
+        expect(headerLayout.songLeft).toBeGreaterThanOrEqual(20);
+        expect(headerLayout.hasCover).toBe(true);
+        expect(headerLayout.titleLeft).toBeGreaterThan(headerLayout.coverRight);
+        expect(Math.abs(headerLayout.artistLeft - headerLayout.titleLeft)).toBeLessThanOrEqual(2);
         expect(headerLayout.artistTop).toBeGreaterThan(headerLayout.titleTop);
         const artistStyle = await page.locator('.tv-control-main > .tv-control-song small').evaluate(el => {
             const style = getComputedStyle(el);
@@ -553,12 +567,20 @@ test('theme settings omit lyric color and day/night controls and reset legacy sa
     await expect(themePanel.locator('[data-tv-focus-group="car-colors"], [data-tv-focus-group="car-lighting"]')).toHaveCount(0);
     await expect(themePanel.getByText('歌词颜色设置')).toHaveCount(0);
     await expect(themePanel.getByText('日夜模式')).toHaveCount(0);
+    await expect(themePanel.getByRole('heading', { name: '播放主题' })).toBeVisible();
+    await expect(themePanel.getByRole('heading', { name: '音乐频谱' })).toBeVisible();
+    await expect(themePanel.locator('.car-theme-section-current')).toHaveText(['紫色大字歌词', '霓虹峰值']);
     await expect(key('car-spectrum-preset')).toHaveAttribute('aria-label', '跟随预设');
     await expect(key('car-spectrum-neon')).toHaveAttribute('aria-pressed', 'true');
     await expect(app).not.toHaveAttribute('data-car-color');
     await expect(app).not.toHaveAttribute('data-car-lighting');
 
     await key('car-dock-filmWidescreen').tap();
+    await expect(themePanel.locator('.car-theme-section-current').first()).toHaveText('胶片宽银幕');
+    await key('car-spectrum-preset').tap();
+    await expect(themePanel.locator('.car-theme-section-current').last()).toHaveText('跟随预设');
+    await key('car-spectrum-neon').tap();
+    await expect(themePanel.locator('.car-theme-section-current').last()).toHaveText('霓虹峰值');
     await page.locator('#tv-layer-effects [data-tv-focus-key="overlay-close"]').tap();
     await expect(themePanel).toHaveCount(0);
     const saved = await page.evaluate(() => localStorage.getItem('folia_car_player_look'));
@@ -591,8 +613,10 @@ test('car spectrum options persist and reserve space beside the open queue', asy
     await expect(page.locator('.car-spectrum-ribbon-primary')).toHaveCSS('animation-name', 'car-spectrum-flow');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(key('car-spectrum-preset')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#tv-layer-effects .car-theme-section-current').last()).toHaveText('跟随预设');
     await key('car-spectrum-scope').tap();
     await expect(key('car-spectrum-scope')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#tv-layer-effects .car-theme-section-current').last()).toHaveText('数字示波器');
     await closeTheme();
     await page.reload();
     await key('car-play').tap();

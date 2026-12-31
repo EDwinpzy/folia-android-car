@@ -414,6 +414,10 @@
 .car-detail .tv-collection-body .tv-play-all { background: var(--apple-fill); }
 
 /* Redesigned collection/recommendation secondary detail view */
+.car-collection-detail {
+    padding: 0 0 2vh;
+}
+
 .car-collection-detail .car-detail-content {
     gap: clamp(12px, 1.8vh, 20px);
 }
@@ -422,7 +426,7 @@
     position: relative;
     flex-shrink: 0;
     overflow: hidden;
-    border-radius: 14px;
+    border-radius: 0;
     background: radial-gradient(ellipse 32% 130% at 8% 0%, color-mix(in srgb, var(--car-accent, var(--apple-accent)) 9%, transparent), transparent 78%),
         linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent);
 }
@@ -452,7 +456,7 @@
     display: flex;
     align-items: center;
     gap: clamp(12px, 1.2vw, 18px);
-    padding: clamp(8px, 1.2vh, 12px) clamp(14px, 1.4vw, 20px);
+    padding: clamp(10px, 1.4vh, 14px) calc(var(--edge) + 1.6vw);
 }
 
 .car-collection-close {
@@ -520,6 +524,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
+    padding: 0 var(--edge);
 }
 
 .car-collection-detail .tv-overlay-list {

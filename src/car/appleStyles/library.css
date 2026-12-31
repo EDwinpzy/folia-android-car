@@ -35,30 +35,6 @@
         inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
-.tv-app.is-car .car-grid .car-rec-icon-card {
-    align-self: start;
-}
-
-.tv-app.is-car .car-grid .car-rec-icon-card .tv-collection-cover {
-    background: transparent;
-    box-shadow: none;
-}
-
-.tv-app.is-car .car-grid .car-rec-icon-card .tv-collection-cover img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-}
-
-.tv-app.is-car:not(.is-touch-input) .car-grid .car-rec-icon-card:focus {
-    background-color: transparent !important;
-}
-
-.tv-app.is-car:not(.is-touch-input) .car-grid .car-rec-icon-card:focus .tv-collection-cover {
-    box-shadow: 0 0 0 3px var(--apple-accent, var(--car-accent, #8b5cf6));
-}
-
 .tv-app.is-car .car-grid .tv-collection-cover > svg,
 .tv-app.is-car .car-grid .tv-cover-fallback {
     color: rgba(235, 235, 245, 0.3) !important;

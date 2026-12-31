@@ -147,6 +147,7 @@ export const CarPlayer = ({
             <TvControlDock player={player} like={like} constrained car blocked={inert}
                 photonWave={look.spectrum === undefined && look.dock === 'violetLyrics'}
                 spectrumStyle={bottomSpectrum ? undefined : spectrumStyle}
+                showCoverMeta={look.dock !== 'liquidMesh'}
                 hideUtilities
                 onOpenQueue={onOpenQueue}
                 onPrevious={player.skipPrevious} onSeekingChange={onSeekingChange} />
