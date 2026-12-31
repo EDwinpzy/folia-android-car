@@ -45,7 +45,7 @@ android {
         applicationId "top.izuna.foliamajor"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 525
+        versionCode 526
         versionName packageJson.version
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'

@@ -218,7 +218,7 @@ export default {
       "vinyl": "Right-side vinyl",
       "violetLyrics": "Violet lyrics",
       "liquidMesh": "Liquid mesh",
-      "palette": "Liquid mesh colors",
+      "palette": "Theme colors",
       "paletteName": {
         "classic": "Blue and Amber",
         "deepTeal": "Deep Teal",

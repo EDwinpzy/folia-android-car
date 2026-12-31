@@ -114,7 +114,7 @@ export const CarPlayer = ({
     return (
         <div ref={pageRef} id="tv-layer-player" data-tv-layer="controls" data-tv-car-controls
             data-car-dock={look.dock}
-            data-liquid-palette={look.dock === 'liquidMesh' ? look.liquidMeshPalette : undefined}
+            data-liquid-palette={look.liquidMeshPalette}
             data-car-dock-meta={dockMetaLayout || undefined}
             data-car-spectrum={spectrumStyle || undefined}
             data-car-playing={player.status === 'playing' || undefined}

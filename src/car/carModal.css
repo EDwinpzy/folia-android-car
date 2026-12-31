@@ -635,19 +635,19 @@ html.legacy-flex-gap .tv-app.is-car .tv-login-panel .tv-login-actions > * + * {
 
 .tv-app.is-car .car-palette-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
-    grid-gap: 8px;
-    gap: 8px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-gap: 6px;
+    gap: 6px;
 }
 
 .tv-app.is-car .car-palette-option {
     display: flex;
     flex-direction: row;
-    justify-content: flex-start;
+    justify-content: center;
     align-items: center;
-    min-height: 48px;
+    min-height: 44px;
     min-width: 0;
-    padding: 8px 10px;
+    padding: 6px 8px;
     border: 1px solid var(--car-modal-border-subtle);
     border-radius: 12px;
     background: var(--car-modal-surface-sunken);
@@ -669,25 +669,25 @@ html.legacy-flex-gap .tv-app.is-car .tv-login-panel .tv-login-actions > * + * {
 }
 
 .tv-app.is-car .car-palette-swatch {
-    flex: 0 0 27px;
-    height: 25px;
-    margin-inline-end: 8px;
+    flex: 0 0 18px;
+    height: 18px;
+    margin-inline-end: 6px;
     border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 7px;
+    border-radius: 6px;
     background: linear-gradient(135deg, var(--liquid-glow-primary, #5686e8), var(--liquid-palette-accent, #ff8f6b));
+}
+
+.tv-app.is-car .car-palette-swatch[data-liquid-palette="classic"] {
+    background: linear-gradient(135deg, #5686e8, #ff8f6b);
 }
 
 .tv-app.is-car .car-palette-name {
     min-width: 0;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
-.tv-app.is-car .car-palette-check {
-    flex: 0 0 auto;
-    margin-inline-start: auto;
-    color: var(--car-modal-accent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .tv-app.is-car .car-preset-grid {
@@ -1353,6 +1353,10 @@ html.legacy-flex-gap .tv-app.is-car .tv-login-panel .tv-login-actions > * + * {
     .tv-app.is-car .car-preset-grid .tv-effects-option.car-preset-card {
         padding: 4px;
         border-radius: 12px !important;
+    }
+    .tv-app.is-car .car-palette-option {
+        min-height: 36px;
+        padding: 4px 6px;
     }
     .tv-app.is-car .tv-account-layout {
         min-height: 240px;

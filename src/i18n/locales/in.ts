@@ -12,7 +12,7 @@ export default {
       "vinyl": "Vinil di kanan",
       "violetLyrics": "Lirik ungu",
       "liquidMesh": "Cahaya cair",
-      "palette": "Warna cahaya cair",
+      "palette": "Warna tema",
       "paletteName": {
         "classic": "Biru dan Ambar",
         "deepTeal": "Hijau Laut Dalam",

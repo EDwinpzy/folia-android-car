@@ -163,6 +163,40 @@
     box-shadow: none !important;
 }
 
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] {
+    --film-fade-color: var(--liquid-base);
+}
+
+.car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] .car-backdrop-tint {
+    background: linear-gradient(
+        180deg,
+        rgba(var(--liquid-base-rgb), 0.34) 0%,
+        rgba(var(--liquid-glow-primary-rgb), 0.14) 16%,
+        rgba(var(--liquid-glow-secondary-rgb), 0.14) 38%,
+        rgba(var(--liquid-base-rgb), 0.28) 58%,
+        rgba(var(--liquid-base-rgb), 0.62) 78%,
+        rgba(var(--liquid-base-rgb), 0.94) 91%,
+        var(--film-fade-color) 98%,
+        var(--film-fade-color) 100%
+    );
+}
+
+.car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] .car-player-title,
+.car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] .car-lyric-line.is-active,
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] .tv-control-main > .tv-control-song strong {
+    color: var(--liquid-lyric);
+}
+
+.tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] > .tv-control-dock {
+    background: linear-gradient(
+        180deg,
+        rgba(var(--liquid-base-rgb), 0) 0%,
+        rgba(var(--liquid-base-rgb), 0.55) 18%,
+        rgba(var(--liquid-base-rgb), 0.94) 42%,
+        var(--liquid-base) 56%
+    ) !important;
+}
+
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"] > .tv-control-dock > .car-seek-edge {
     margin-top: clamp(10px, 1.8vh, 18px);
     height: clamp(26px, 4.2vh, 38px);
