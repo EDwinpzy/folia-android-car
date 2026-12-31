@@ -29,6 +29,18 @@ final class CarAudioBridge {
                 return;
             }
             long position = Double.isFinite(seconds) ? (long) (Math.max(0.0, seconds) * 1000.0) : 0L;
+            if ("preload".equals(action) || "cancelPreload".equals(action)) {
+                if ("cancelPreload".equals(action)) {
+                    CarAudioReadAhead.get(activity).cancel(request);
+                    call.resolve(new JSObject().put("accepted", true));
+                    return;
+                }
+                Uri uri = Uri.parse(call.getString("url", ""));
+                boolean accepted = isLoopbackAudio(server, uri) && server.isRegisteredRemoteAudioPath(uri.getEncodedPath());
+                if (accepted) CarAudioReadAhead.get(activity).preload(uri, request);
+                call.resolve(new JSObject().put("accepted", accepted));
+                return;
+            }
             if (service == null) {
                 if ("load".equals(action)) {
                     String songKey = call.getString("songKey", "");
@@ -49,12 +61,7 @@ final class CarAudioBridge {
             }
             if ("load".equals(action)) {
                 Uri uri = Uri.parse(call.getString("url", ""));
-                String path = uri.getEncodedPath();
-                boolean local = server != null && "http".equals(uri.getScheme())
-                    && "127.0.0.1".equals(uri.getHost()) && uri.getPort() == server.getPort()
-                    && uri.getPort() > 0 && uri.getEncodedUserInfo() == null && path != null
-                    && (path.startsWith("/audio/") || server.isRegisteredRemoteAudioPath(path));
-                boolean accepted = local && service.loadCarAudio(uri, call.getString("songKey", ""),
+                boolean accepted = isLoopbackAudio(server, uri) && service.loadCarAudio(uri, call.getString("songKey", ""),
                     request, position, Boolean.TRUE.equals(call.getBoolean("play", false)));
                 call.resolve(new JSObject().put("accepted", accepted));
                 return;
@@ -92,5 +99,12 @@ final class CarAudioBridge {
             }
             call.resolve(new JSObject().put("accepted", true));
         });
+    }
+    private static boolean isLoopbackAudio(LocalAudioServer server, Uri uri) {
+        String path = uri.getEncodedPath();
+        return server != null && "http".equals(uri.getScheme())
+            && "127.0.0.1".equals(uri.getHost()) && uri.getPort() == server.getPort()
+            && uri.getPort() > 0 && uri.getEncodedUserInfo() == null && path != null
+            && (path.startsWith("/audio/") || server.isRegisteredRemoteAudioPath(path));
     }
 }

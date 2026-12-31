@@ -1,6 +1,7 @@
 // src/tv/hooks/useTvPlaybackQueue.ts
 
 import { consumeBootResume } from '../../car/androidCarSettings';
+import { prebufferCarAudio } from '../../car/carNativeAudio';
 import { carFailureNext } from '../../car/carFailureSkip';
 import { isCarWeakConnection, watchCarNetwork } from '../../car/carNetworkRecovery';
 import { editUpcomingCarQueue, type CarQueueEdit } from '../../car/carQueueEdit';
@@ -255,7 +256,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         fmWaitingIndexRef.current = null;
         cancelSkip();
         plannedShuffleNextRef.current = null;
-        playbackRevisionRef.current += 1;
+        if (attempt === 0) playbackRevisionRef.current += 1;
         const requestId = ++requestIdRef.current;
         const isCurrent = () => requestIdRef.current === requestId;
         const nextLowerQuality = (lastAttempt: boolean) => {
@@ -374,15 +375,16 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                 const carNative = isCar && (isLocalPlaybackSong(song) || (
                     resolved.audioSrc.startsWith('http://127.0.0.1:')
                     && resolved.audioSrc.includes('/remote-audio/'))) ? {
-                    songKey: getPlaybackSongKey(song),
-                    onPosition: (seconds: number) => {
-                        pendingPosition.current = seconds;
-                        if (seconds !== 0 && Math.abs(seconds - savedPosition) < 1) return;
-                        if (seconds === savedPosition) return;
-                        savedPosition = seconds;
-                        saveCarPosition(getPlaybackSongKey(song), boundedIndex, seconds);
-                    },
-                } : undefined;
+                        songKey: getPlaybackSongKey(song),
+                        onWeakNetworkStall: isOnlinePlaybackSong(song) ? retryWithLowerQuality : undefined,
+                        onPosition: (seconds: number) => {
+                            pendingPosition.current = seconds;
+                            if (seconds !== 0 && Math.abs(seconds - savedPosition) < 1) return;
+                            if (seconds === savedPosition) return;
+                            savedPosition = seconds;
+                            saveCarPosition(getPlaybackSongKey(song), boundedIndex, seconds);
+                        },
+                    } : undefined;
                 const autoPlay = !isCar || wantsPlayback.current;
                 const position = isCar ? currentTime.get() : 0;
                 if (carNative) loadSource(resolved.audioSrc, autoPlay, position, carNative);
@@ -783,7 +785,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     }, [transport.status]);
 
     useEffect(() => {
-        if (!isCar || (playMode !== 'list' && playMode !== 'shuffle') || currentIndex < 0
+        if (!isCar || transport.status !== 'playing' || (playMode !== 'list' && playMode !== 'shuffle') || currentIndex < 0
             || queue.length < 2 || transport.duration <= CAR_PREFETCH_WINDOW_SECONDS) return;
         const nextIndex = playMode === 'shuffle' && personalFmRef.current === null
             ? resolvePlannedShuffleNext(queue, currentIndex)
@@ -816,6 +818,9 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                     audio,
                     audioUrlFetchedAt: Date.now(),
                 };
+                if (currentStatusRef.current === 'playing' && !isCarWeakConnection() && !document.hidden) {
+                    prebufferCarAudio(audio.audioUrl, controller.signal);
+                }
             });
         };
         const unsubscribe = currentTime.on('change', prefetch);
@@ -824,7 +829,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             controller.abort();
             unsubscribe();
         };
-    }, [audioQuality, currentIndex, currentTime, isCar, playMode, prefetchAccount, queue, resolvePlannedShuffleNext, transport.duration]);
+    }, [audioQuality, currentIndex, currentTime, isCar, playMode, prefetchAccount, queue, resolvePlannedShuffleNext, transport.duration, transport.status]);
 
     const canEditCarQueue = isCar && !personalFmActive && !recovering
         && currentIndex >= 0 && queue.length > currentIndex + 1

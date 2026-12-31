@@ -58,7 +58,7 @@ it('automatically checks every hour and starts the verified download by default'
     await Promise.resolve();
     await Promise.resolve();
     expect(module.carAppUpdater.getSnapshot().state).toBe('ready');
-    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
     expect(seen).toContain('available');
     expect(seen).toContain('downloading');
 
@@ -91,7 +91,7 @@ it('starts background download when startup status already reports an available 
     await Promise.resolve();
     await Promise.resolve();
     expect(module.carAppUpdater.getSnapshot().state).toBe('ready');
-    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
 });
 
 it('starts background download automatically when manual check finds an update with auto-update enabled', async () => {
@@ -158,12 +158,12 @@ it('checks with automatic downloads disabled and honors the command palette togg
     expect(downloadAndInstall).toHaveBeenCalledExactlyOnceWith({ auto: true });
 });
 
-it('reuses a verified download after a throttled check and honors a previous installer prompt', async () => {
+it('keeps a ready download silent on hourly checks and shows it on manual check', async () => {
     const ready = { state: 'ready', tag: 'v0.7.27-android.466' };
     const downloadAndInstall = vi.fn().mockResolvedValue(ready);
     const checkNow = vi.fn()
         .mockResolvedValueOnce({ ...ready, skipped: true })
-        .mockResolvedValue({ ...ready, alreadyPrompted: true });
+        .mockResolvedValue(ready);
     const module = await loadUpdater({
         getStatus: vi.fn().mockResolvedValue({ state: 'idle' }),
         checkNow,
@@ -171,10 +171,10 @@ it('reuses a verified download after a throttled check and honors a previous ins
     });
     await module.initCarAppUpdater();
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(downloadAndInstall).toHaveBeenCalledExactlyOnceWith({ auto: true });
+    expect(downloadAndInstall).not.toHaveBeenCalled();
     module.carAppUpdater.dismissPrompt();
     await vi.advanceTimersByTimeAsync(3_600_000);
-    expect(downloadAndInstall).toHaveBeenCalledTimes(1);
+    expect(downloadAndInstall).not.toHaveBeenCalled();
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
     await module.carAppUpdater.manualCheck();
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
@@ -218,7 +218,7 @@ it('keeps an explicit install request made during an automatic download', async 
     expect(module.carAppUpdater.getSnapshot().state).toBe('installing');
 });
 
-it('prompts for install permission when restored update state arrives after startup', async () => {
+it('keeps restored ready events silent until the user requests installation', async () => {
     const ready = { state: 'ready', tag: 'v0.7.27-android.466' };
     let notify: (status: object) => void = () => undefined;
     const module = await loadUpdater({
@@ -228,15 +228,17 @@ it('prompts for install permission when restored update state arrives after star
             return Promise.resolve({ remove: () => undefined });
         }),
         checkNow: vi.fn().mockResolvedValue({ ...ready, skipped: true }),
-        downloadAndInstall: vi.fn().mockImplementation(() => {
+        openInstaller: vi.fn().mockImplementation(() => {
             notify({ ...ready, state: 'permission-required' });
             return Promise.resolve({ ...ready, state: 'permission-required' });
         }),
     });
     await module.initCarAppUpdater();
     notify(ready);
-    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
     await vi.advanceTimersByTimeAsync(15_000);
+    expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(false);
+    await module.carAppUpdater.openInstaller();
     expect(module.carAppUpdater.getSnapshot().state).toBe('permission-required');
     expect(module.carAppUpdater.getSnapshot().promptOpen).toBe(true);
 });

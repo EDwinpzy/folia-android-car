@@ -677,6 +677,49 @@ test('car spectrum options persist and reserve space beside the open queue', asy
     await key('controls-play').tap();
     await expect(player).toHaveAttribute('data-car-playing', 'true');
     await expect.poll(waveform).not.toBe(resting);
+    const backgroundWork = await canvas.evaluate(async element => {
+        let hidden = true;
+        let paints = 0;
+        let samples = 0;
+        const canvasPrototype = CanvasRenderingContext2D.prototype;
+        const analyserPrototype = AnalyserNode.prototype;
+        const clear = Object.getOwnPropertyDescriptor(canvasPrototype, 'clearRect')?.value as
+            CanvasRenderingContext2D['clearRect'];
+        const read = Object.getOwnPropertyDescriptor(analyserPrototype, 'getByteFrequencyData')?.value as
+            AnalyserNode['getByteFrequencyData'];
+        const previousVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => hidden ? 'hidden' : 'visible',
+        });
+        canvasPrototype.clearRect = function (x, y, w, h) {
+            if (this.canvas === element) paints += 1;
+            clear.call(this, x, y, w, h);
+        };
+        analyserPrototype.getByteFrequencyData = function (buffer) {
+            samples += 1;
+            read.call(this, buffer);
+        };
+        const waitForFrames = () => new Promise(resolve => setTimeout(resolve, 400));
+        try {
+            document.dispatchEvent(new Event('visibilitychange'));
+            await waitForFrames();
+            const background = { paints, samples };
+            hidden = false;
+            document.dispatchEvent(new Event('visibilitychange'));
+            await waitForFrames();
+            return { background, resumed: { paints, samples } };
+        } finally {
+            canvasPrototype.clearRect = clear;
+            analyserPrototype.getByteFrequencyData = read;
+            if (previousVisibility) Object.defineProperty(document, 'visibilityState', previousVisibility);
+            else Reflect.deleteProperty(document, 'visibilityState');
+            document.dispatchEvent(new Event('visibilitychange'));
+        }
+    });
+    expect(backgroundWork.background).toEqual({ paints: 0, samples: 0 });
+    expect(backgroundWork.resumed.paints).toBeGreaterThan(0);
+    expect(backgroundWork.resumed.samples).toBeGreaterThan(0);
     for (const [dock, height] of [
         ['vinyl', 480], ['violetLyrics', 480], ['liquidMesh', 320], ['liquidMesh', 280], ['filmWidescreen', 480],
     ] as const) {

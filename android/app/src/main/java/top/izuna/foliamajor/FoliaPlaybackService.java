@@ -1,5 +1,7 @@
 package top.izuna.foliamajor;
 
+import com.getcapacitor.JSObject;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -967,6 +969,12 @@ public class FoliaPlaybackService extends MediaBrowserService {
         hasCurrentTrack = true;
         if (carAudio == null) {
             carAudio = new CarAudioEngine(this, new Player.Listener() {
+                @Override public void onPlaybackStateChanged(int playbackState) {
+                    if (playbackState == Player.STATE_ENDED && ownsCarAudio()) {
+                        FoliaNativePlugin.emitCarAudioEvent("carAudioEnded", new JSObject().put("request", carAudioRequest));
+                    }
+                }
+
                 @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
                     if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
                         CarIntegration.note("focus-loss");
@@ -1048,7 +1056,13 @@ public class FoliaPlaybackService extends MediaBrowserService {
         FoliaPlaybackService service = foregroundInstance;
         CarIntegration.cancelResumeOnStop(service, action);
         FoliaNativePlugin.cancelCarCatalogSelection();
-        return service != null && service.handleCarAudioAction(action);
+        return service != null && service.handleExternalCarAudioAction(action);
+    }
+
+    private boolean handleExternalCarAudioAction(String action) {
+        if (!handleCarAudioAction(action)) return false;
+        FoliaNativePlugin.emitCarAudioEvent("mediaAction", new JSObject().put("action", "carTransportIntent"));
+        return true;
     }
 
     boolean handleCarAudioAction(String action) {
@@ -1082,7 +1096,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
         CarIntegration.cancelResumeOnStop(this, action);
         if (resumeColdController(action)) return;
         FoliaNativePlugin.cancelCarCatalogSelection();
-        if (!handleCarAudioAction(action)) FoliaNativePlugin.emitMediaAction(action);
+        if (!handleExternalCarAudioAction(action)) FoliaNativePlugin.emitMediaAction(action);
     }
 
     private void recordServiceLifecycle(String type, String message) {

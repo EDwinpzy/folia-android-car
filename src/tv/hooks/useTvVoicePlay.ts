@@ -8,7 +8,7 @@ import { selectTvVoicePlayQueue } from '../model/tvVoicePlay';
 type NativeVoicePlayPlugin = {
     addListener: (
         eventName: string,
-        listener: () => void,
+        listener: (event?: { action?: string }) => void,
     ) => Promise<{ remove: () => Promise<void> }> | { remove: () => Promise<void> };
     consumeVoicePlayRequest: () => Promise<{
         query?: string;
@@ -70,21 +70,23 @@ export const useTvVoicePlay = ({
         if (!plugin) return undefined;
 
         let disposed = false;
-        let listenerHandle: { remove: () => Promise<void> } | { remove: () => void } | null = null;
+        const listeners: { remove: () => Promise<void> | void }[] = [];
+        let externalIntent = 0;
 
         let requestId = 0;
 
         const consume = async () => {
             try {
                 const revision = readRevision?.();
+                const intent = externalIntent;
                 const songKey = activeSongKeyRef.current;
                 const request = await plugin.consumeVoicePlayRequest();
-                if (disposed || !request || revision !== readRevision?.()
+                if (disposed || !request || intent !== externalIntent || revision !== readRevision?.()
                     || songKey !== activeSongKeyRef.current) return;
 
                 const id = ++requestId;
                 const canPlay = () => !disposed && id === requestId
-                    && revision === readRevision?.() && songKey === activeSongKeyRef.current;
+                    && intent === externalIntent && revision === readRevision?.() && songKey === activeSongKeyRef.current;
                 if (request.entry) {
                     const deadline = Date.now() + 20_000;
                     while (canPlay()) {
@@ -117,24 +119,22 @@ export const useTvVoicePlay = ({
             }
         };
 
-        const registered = plugin.addListener('voicePlayRequest', () => {
-            if (!disposed) void consume();
-        });
+        const listen = (name: string, callback: (event?: { action?: string }) => void) =>
+            Promise.resolve(plugin.addListener(name, callback)).then(handle => {
+                if (disposed) void handle.remove();
+                else listeners.push(handle);
+            });
 
-        Promise.resolve(registered)
-            .then(handle => {
-                if (disposed) {
-                    void handle.remove();
-                    return;
-                }
-                listenerHandle = handle;
-                void consume();
-            })
-            .catch(() => undefined);
+        void Promise.all([
+            listen('voicePlayRequest', () => { if (!disposed) void consume(); }),
+            listen('mediaAction', event => {
+                if (event?.action === 'carTransportIntent') externalIntent += 1;
+            }),
+        ]).then(() => { if (!disposed) void consume(); }).catch(() => undefined);
 
         return () => {
             disposed = true;
-            if (listenerHandle) void listenerHandle.remove();
+            for (const listener of listeners) void listener.remove();
         };
     }, [ready, readRevision]);
 };

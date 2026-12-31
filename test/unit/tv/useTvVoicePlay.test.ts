@@ -22,8 +22,9 @@ afterEach(() => {
     vi.resetAllMocks();
 });
 
-it.each(['song', 'entry', 'bridge', 'resume'])('drops a delayed %s request after pause', async kind => {
+it.each(['song', 'entry', 'bridge', 'resume', 'native-pause'])('drops a delayed %s request after pause', async kind => {
     let revision = 0;
+    let nativeAction: (event: { action: string }) => void = () => undefined;
     const request = kind === 'resume'
         ? { action: 'resume' }
         : kind === 'entry' ? { entry: 'music.daily_recommendations' } : { query: 'Song B' };
@@ -37,7 +38,10 @@ it.each(['song', 'entry', 'bridge', 'resume'])('drops a delayed %s request after
     vi.stubGlobal('window', { Capacitor: {
         getPlatform: () => 'android',
         Plugins: { FoliaNative: {
-            addListener: () => ({ remove: vi.fn() }),
+            addListener: (event: string, callback: typeof nativeAction) => {
+                if (event === 'mediaAction') nativeAction = callback;
+                return { remove: vi.fn() };
+            },
             consumeVoicePlayRequest: () => bridge,
         } },
     } });
@@ -54,9 +58,9 @@ it.each(['song', 'entry', 'bridge', 'resume'])('drops a delayed %s request after
         },
     });
 
-    await Promise.resolve();
-    await Promise.resolve();
-    revision += 1;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (kind === 'native-pause') nativeAction({ action: 'carTransportIntent' });
+    else revision += 1;
     finishBridge(request);
     finishSearch({ items: [{ id: 2, name: 'Song B', artists: [], album: { id: 0, name: '' } }] });
     finishEntry();
@@ -64,5 +68,5 @@ it.each(['song', 'entry', 'bridge', 'resume'])('drops a delayed %s request after
     await Promise.resolve();
 
     expect(play).not.toHaveBeenCalled();
-    expect(runtime.searchSongs).toHaveBeenCalledTimes(kind === 'song' ? 1 : 0);
+    expect(runtime.searchSongs).toHaveBeenCalledTimes(kind === 'song' || kind === 'native-pause' ? 1 : 0);
 });

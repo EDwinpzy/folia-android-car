@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.audio.TeeAudioProcessor;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 /** Main-thread audio engine for a car playback service with no dependency on an Activity. */
 @UnstableApi
@@ -44,6 +45,7 @@ final class CarAudioEngine {
             }
         };
         player = new ExoPlayer.Builder(app, renderers)
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(CarAudioReadAhead.get(app).playbackSource()))
             .setAudioAttributes(MEDIA_AUDIO_ATTRIBUTES, true)
             .setHandleAudioBecomingNoisy(true)
             .build();

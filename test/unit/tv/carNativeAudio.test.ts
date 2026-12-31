@@ -1,16 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { openCarNativeAudio } from '../../../src/car/carNativeAudio';
+import { openCarNativeAudio, prebufferCarAudio } from '../../../src/car/carNativeAudio';
 
 // This fixture exercises the real Capacitor selection and races without a native player.
 const bridge = vi.fn();
+const listen = vi.fn();
 beforeEach(() => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     bridge.mockReset();
+    listen.mockReset().mockReturnValue({ remove: vi.fn() });
     vi.stubGlobal('window', {
         setTimeout, clearTimeout,
         Capacitor: {
             getPlatform: () => 'android',
-            Plugins: { FoliaNative: { carAudio: bridge, updatePlaybackState: vi.fn(), clearPlaybackState: vi.fn(), addListener: vi.fn() } },
+            Plugins: { FoliaNative: { carAudio: bridge, updatePlaybackState: vi.fn(), clearPlaybackState: vi.fn(), addListener: listen } },
         },
     });
     vi.stubGlobal('document', { hidden: false });
@@ -108,4 +110,52 @@ it('releases a decoder error before falling back once at the last paused positio
     expect(bridge).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'release' }));
     expect(fallback).toHaveBeenCalledExactlyOnceWith(32, false);
     expect(bridge.mock.invocationCallOrder[3]).toBeLessThan(fallback.mock.invocationCallOrder[0]);
+});
+
+it('prebuffers only registered proxy streams and cancels the matching request', async () => {
+    bridge.mockResolvedValue({ accepted: true });
+    const controller = new AbortController();
+    const remote = 'http://127.0.0.1:39211/remote-audio/token';
+    prebufferCarAudio(url, controller.signal);
+    prebufferCarAudio('https://example.test/track', controller.signal);
+    expect(bridge).not.toHaveBeenCalled();
+
+    prebufferCarAudio(remote, controller.signal);
+    await Promise.resolve();
+    const command = bridge.mock.calls[0]?.[0] as { request: string } | undefined;
+    expect(bridge).toHaveBeenCalledExactlyOnceWith({ action: 'preload', url: remote, request: command?.request });
+    controller.abort();
+    expect(bridge).toHaveBeenLastCalledWith({ action: 'cancelPreload', request: command?.request });
+});
+
+it('gives a native stream on weak Wi-Fi time to buffer and reports a sustained stall once', async () => {
+    vi.stubGlobal('navigator', { onLine: true, connection: { effectiveType: '3g' } });
+    bridge.mockResolvedValue({ accepted: true, state: 'loading', position: 8, playWhenReady: true });
+    const onWeakNetworkStall = vi.fn();
+    const session = openCarNativeAudio('http://127.0.0.1:39211/remote-audio/token',
+        'online:qq:1', true, 8, vi.fn(), vi.fn(), onWeakNetworkStall);
+
+    await vi.advanceTimersByTimeAsync(11_999);
+    expect(onWeakNetworkStall).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(onWeakNetworkStall).toHaveBeenCalledExactlyOnceWith(8);
+    session?.dispose();
+});
+
+it('reads the native end immediately and ignores wakeups from an older track', async () => {
+    bridge.mockResolvedValueOnce({ accepted: true })
+        .mockResolvedValueOnce({ accepted: true, state: 'playing', position: 29 })
+        .mockResolvedValueOnce({ accepted: true, state: 'ended', position: 30 })
+        .mockResolvedValue({ accepted: true });
+    const onState = vi.fn();
+    const session = openCarNativeAudio(url, 'local:1', true, 0, onState, vi.fn());
+    await vi.advanceTimersByTimeAsync(1);
+    const request = (bridge.mock.calls[0]?.[0] as { request?: string } | undefined)?.request;
+    const event = listen.mock.calls[0]?.[1] as (payload: { request?: string }) => void;
+    event({ request: 'old' });
+    expect(bridge).toHaveBeenCalledTimes(2);
+    event({ request });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'ended' }));
+    session?.dispose();
 });

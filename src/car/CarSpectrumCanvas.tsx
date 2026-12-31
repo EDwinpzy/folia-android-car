@@ -106,6 +106,7 @@ export const CarSpectrumCanvas = ({
         let railGlow: CanvasGradient | null = null;
         let disposed = false;
         let nativePending = false;
+        let visibilityRevision = 0;
         let nextNativeRead = 0;
         let nativeFrameAt = -Infinity;
         const nativeBins = new Uint8Array(SAMPLE_COUNT / 2);
@@ -118,10 +119,11 @@ export const CarSpectrumCanvas = ({
             const pending = readCarNativeSpectrum();
             if (!pending) return;
             nativePending = true;
+            const revision = visibilityRevision;
             nextNativeRead = now + Math.max(80, budget.intervalMs * 2);
             void pending.then(encoded => {
                 nativePending = false;
-                if (disposed || hidden || !encoded || encoded.length !== 1368) return;
+                if (disposed || hidden || revision !== visibilityRevision || !encoded || encoded.length !== 1368) return;
                 const samples = atob(encoded);
                 for (let index = 0; index < SAMPLE_COUNT; index += 1) {
                     const sample = samples.charCodeAt(index);
@@ -568,8 +570,9 @@ export const CarSpectrumCanvas = ({
             canvas.width = Math.round(width * dpr);
             canvas.height = Math.round(height * dpr);
             context.setTransform(dpr, 0, 0, dpr, 0, 0);
-            colors = context.createLinearGradient(0, 0, width, 0);
-            stops.forEach((color, index) => colors!.addColorStop(index / (stops.length - 1), color));
+            const spectrumGradient = context.createLinearGradient(0, 0, width, 0);
+            stops.forEach((color, index) => spectrumGradient.addColorStop(index / (stops.length - 1), color));
+            colors = spectrumGradient;
             railGlow = context.createLinearGradient(0, Math.max(0, height - 32), 0, height);
             railGlow.addColorStop(0, hexToRgba(stops[0], 0));
             railGlow.addColorStop(1, hexToRgba(stops[0], 0.3));
@@ -640,6 +643,7 @@ export const CarSpectrumCanvas = ({
             : null;
         resizeObserver?.observe(canvas);
         const updateVisibility = () => {
+            visibilityRevision += 1;
             hidden = document.visibilityState === 'hidden';
             if (frameId) window.cancelAnimationFrame(frameId);
             frameId = 0;

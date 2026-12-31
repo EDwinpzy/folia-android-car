@@ -198,6 +198,12 @@ public class FoliaNativePlugin extends Plugin {
         activity.runOnUiThread(() -> plugin.notifyListeners("mediaAction", payload));
     }
 
+    static void emitCarAudioEvent(String event, JSObject payload) {
+        FoliaNativePlugin plugin = activePlugins.get("car");
+        if (plugin == null || plugin.getActivity() == null) return;
+        plugin.getActivity().runOnUiThread(() -> plugin.notifyListeners(event, payload));
+    }
+
     /**
      * Queues a song request from the voice helper. Pending state survives the gap between
      * Activity creation and the TV bundle registering its listener; the event is only a wake-up
