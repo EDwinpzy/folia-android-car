@@ -704,6 +704,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     @Override
     public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
         CarIntegration.note("browser-root");
+        CarIntegration.noteBrowserClient(clientPackageName);
         return new BrowserRoot(BROWSER_ROOT_ID, null);
     }
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HTTPS route for the dedicated CloudBase diagnostic receiver. -->
+    <string name="car_media_diagnostics_endpoint" translatable="false">https://workbuddy-d8gdwbpy8f3195f49-1306615482.ap-shanghai.app.tcloudbase.com/folia-car-diagnostics</string>
+</resources>
