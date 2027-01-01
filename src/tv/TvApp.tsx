@@ -11,10 +11,9 @@ import { useCarInputModality } from '../car/useCarInputModality';
 import { useCarMediaCatalog } from '../car/useCarMediaCatalog';
 import { CarHome, initialCarView } from '../car/CarHome';
 import { CarRecommendQueue } from '../car/CarRecommendQueue';
-import { playCarRecommendTarget } from '../car/carDiscoverCards';
+import { useCarRecommendSession } from '../car/useCarRecommendSession';
 import { CarUpdateOverlay } from '../car/CarUpdateOverlay';
 import { useCarPlaybackSettingsStore } from '../stores/useCarPlaybackSettingsStore';
-import type { CarRecommendTarget } from '../stores/useCarPlaybackSettingsStore';
 import { useCarPlayerSettingsStore } from '../stores/useCarPlayerSettingsStore';
 import {
     DAILY_RECOMMENDATIONS_CARD_ID,
@@ -126,19 +125,24 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
     const songLike = useTvSongLike(player.currentSong, library.applyLikedSongChange);
     const nativePlayback = useTvNativePlayback(player, isCar ? 'car' : 'tv', songLike);
     const online = useTvOnlineHome(account);
-    const { cancelRadioPlayback } = online;
+    const carRecommend = useCarRecommendSession({
+        owner: isCar && account.isAuthenticated
+            ? JSON.stringify([account.activeProviderId, account.activeAccount.user?.id]) : null,
+        online,
+        player,
+    });
+    const { open: openCarRecommend, cancelPending: cancelCarRecommendPending } = carRecommend;
+    const { cancelRadioPlayback: cancelOnlineRadioPlayback } = online;
+    const cancelRadioPlayback = useCallback(() => {
+        cancelCarRecommendPending();
+        cancelOnlineRadioPlayback();
+    }, [cancelCarRecommendPending, cancelOnlineRadioPlayback]);
     const currentSongKey = player.currentSong ? getPlaybackSongKey(player.currentSong) : null;
     const playbackHorizontalGesture = useMemo(createTvPlaybackHorizontalGesture, []);
     const trackSkipGestureRef = useRef(createTvTrackSkipGesture());
     const pendingChromeRevealTimerRef = useRef<number | null>(null);
     const [carSeeking, setCarSeeking] = useState(false);
     const [carView, setCarView] = useState(initialCarView);
-    const [carRecommendTarget, setCarRecommendTarget] = useState<CarRecommendTarget>(
-        () => useCarPlaybackSettingsStore.getState().recommendTarget,
-    );
-    const [carRecommendLoading, setCarRecommendLoading] = useState(false);
-    const [carRecommendQueueReady, setCarRecommendQueueReady] = useState(false);
-    const carRecommendRequestIdRef = useRef(0);
     const recommendFocusFrameRef = useRef<number | null>(null);
     const [route, setRoute] = useState<TvRoute>(TV_HOME_ROUTE);
     const [collection, setCollection] = useState<ProviderCollection | null>(null);
@@ -736,35 +740,12 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         }
 
         const target = useCarPlaybackSettingsStore.getState().recommendTarget;
-        const requestId = ++carRecommendRequestIdRef.current;
-        setCarRecommendTarget(target);
-        setCarRecommendQueueReady(false);
-        setCarRecommendLoading(true);
+        const refresh = routeRef.current.page === 'home' && routeRef.current.overlay === 'recommend-queue'
+            && carRecommend.target === target;
         setRoute({ page: 'home', overlay: 'recommend-queue' });
         focusRecommendMenu();
-
-        void playCarRecommendTarget({
-            target,
-            online,
-            onPlayPersonalFm: (songs, launch) => {
-                if (requestId !== carRecommendRequestIdRef.current) return;
-                cancelRadioPlayback();
-                player.playPersonalFm(songs, launch);
-                player.prefetchPersonalFmBatch();
-                setCarRecommendQueueReady(true);
-            },
-            onPlayTracks: (songs, startIndex) => {
-                if (requestId !== carRecommendRequestIdRef.current) return;
-                cancelRadioPlayback();
-                player.playQueue(songs, startIndex);
-                setCarRecommendQueueReady(true);
-            },
-        }).finally(() => {
-            if (requestId === carRecommendRequestIdRef.current) {
-                setCarRecommendLoading(false);
-            }
-        });
-    }, [account.isAuthenticated, cancelRadioPlayback, focusKey, online, player]);
+        openCarRecommend(target, refresh);
+    }, [account.isAuthenticated, cancelRadioPlayback, carRecommend.target, focusKey, openCarRecommend]);
 
     return (
         <div
@@ -811,6 +792,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                             setCarView(view);
                         }}
                         onActivateRecommend={activateCarRecommend}
+                        onTransportAction={cancelRadioPlayback}
                         recommendQueueActive={carRecommendQueueOpen}
                         onActivateHero={() => {
                             const songs = library.recentPlayedSongs.length ? library.recentPlayedSongs : library.likedSongs;
@@ -832,12 +814,12 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
                             </Suspense>
                         ) : carRecommendQueueOpen ? (
                             <CarRecommendQueue
-                                target={carRecommendTarget}
-                                queue={carRecommendQueueReady ? player.queue : []}
-                                currentIndex={carRecommendQueueReady ? player.currentIndex : -1}
-                                loading={carRecommendLoading}
+                                target={carRecommend.target}
+                                queue={carRecommend.queue}
+                                currentIndex={carRecommend.currentIndex}
+                                loading={carRecommend.loading}
                                 error={Boolean(online.radioActionError)}
-                                onPlayIndex={index => player.playQueueItem(index)}
+                                onPlayIndex={carRecommend.select}
                             />
                         ) : null}
                         onOpenAccount={openAccount}

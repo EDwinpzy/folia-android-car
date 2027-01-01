@@ -49,6 +49,7 @@ type CarHomeProps = Pick<CarDiscoverProps, 'online' | 'onOpenCollection' | 'onPl
     onPlayTracks: (songs: SongResult[], index: number) => void;
     onPlayRecommendedTracks?: (songs: SongResult[], index: number) => void;
     onActivateRecommend?: () => void;
+    onTransportAction: () => void;
     recommendQueueActive?: boolean;
     inert: boolean;
 };
@@ -57,7 +58,7 @@ export const CarHome = ({
     account, library, player, view, onViewChange, onActivateHero, onOpenPlayer,
     detail, searchActive, hidden, onOpenSearch, onOpenAccount, onPlayTracks, inert,
     online, onOpenCollection, onPlayPersonalFm, onOpenEffects, onPlayRecommendedTracks,
-    onActivateRecommend, recommendQueueActive = false,
+    onActivateRecommend, onTransportAction, recommendQueueActive = false,
 }: CarHomeProps) => {
     const { t } = useTranslation();
     const { section, limit } = view;
@@ -206,7 +207,7 @@ export const CarHome = ({
             </main>}
             <TvCarToolbar
                 hidden={hidden}
-                onTransportAction={online.cancelRadioPlayback}
+                onTransportAction={onTransportAction}
                 player={player}
                 onActivateHero={onActivateHero}
                 onOpenPlayer={player.currentSong ? onOpenPlayer : onOpenSearch}

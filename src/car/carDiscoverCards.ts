@@ -91,16 +91,18 @@ export const buildCarPlaylistRecommendationCards = (
 export const playCarRecommendTarget = async ({
     target,
     online,
+    refresh = false,
     onPlayPersonalFm,
     onPlayTracks,
 }: {
     target: CarRecommendTarget;
     online: Pick<TvOnlineHomeModel, 'radioCards' | 'playPersonalFm' | 'playDailyRecommendations'>;
+    refresh?: boolean;
     onPlayPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch) => void;
     onPlayTracks: (songs: SongResult[], startIndex: number) => void;
 }): Promise<boolean> => {
     if (target === 'daily') {
-        const songs = await online.playDailyRecommendations();
+        const songs = await (refresh ? online.playDailyRecommendations(true) : online.playDailyRecommendations());
         if (!songs) return false;
         onPlayTracks(songs, 0);
         return true;
@@ -114,12 +116,14 @@ export const playCarRecommendTarget = async ({
             scene: null,
             station: CAR_GUESS_YOU_LIKE_STATION,
         };
-        const playback = await online.playPersonalFm(selection);
+        const playback = await (refresh
+            ? online.playPersonalFm(selection, { refresh: true }) : online.playPersonalFm(selection));
         if (!playback) return false;
         onPlayPersonalFm(playback.songs, playback.launch);
         return true;
     }
-    const playback = await online.playPersonalFm();
+    const playback = await (refresh
+        ? online.playPersonalFm(undefined, { refresh: true }) : online.playPersonalFm());
     if (!playback) return false;
     onPlayPersonalFm(playback.songs, playback.launch);
     return true;

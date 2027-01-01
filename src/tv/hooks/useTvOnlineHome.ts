@@ -51,9 +51,9 @@ export type TvOnlineHomeModel = {
     cancelRadioPlayback: () => void;
     playPersonalFm: (
         selection?: PersonalFmLaunch,
-        options?: { firstBatchOnly?: boolean },
+        options?: { firstBatchOnly?: boolean; refresh?: boolean },
     ) => Promise<TvPersonalFmPlayback | null>;
-    playDailyRecommendations: () => Promise<SongResult[] | null>;
+    playDailyRecommendations: (refresh?: boolean) => Promise<SongResult[] | null>;
 };
 
 export const useTvOnlineHome = (
@@ -168,11 +168,11 @@ export const useTvOnlineHome = (
 
     const playPersonalFm = useCallback(async (
         selection?: PersonalFmLaunch,
-        options?: { firstBatchOnly?: boolean },
+        options?: { firstBatchOnly?: boolean; refresh?: boolean },
     ): Promise<TvPersonalFmPlayback | null> => {
         const launch: PersonalFmLaunch = selection ?? getPersonalFmSelection(providerId);
         const batchOptions = { firstBatchOnly: options?.firstBatchOnly ?? true };
-        const canUseCachedFm = !launch.station && launch.mode === 'DEFAULT' && !launch.scene;
+        const canUseCachedFm = !options?.refresh && !launch.station && launch.mode === 'DEFAULT' && !launch.scene;
         const songs = await runRadioPlayback(
             'personal-fm',
             canUseCachedFm
@@ -190,10 +190,10 @@ export const useTvOnlineHome = (
     }, [providerId, runRadioPlayback]);
 
     const playDailyRecommendations = useCallback(
-        () => runRadioPlayback(
+        (refresh = false) => runRadioPlayback(
             'daily',
-            data => data.dailySongs.length > 0 ? data.dailySongs : null,
-            () => omni.getDailySongs(),
+            refresh ? null : data => data.dailySongs.length > 0 ? data.dailySongs : null,
+            () => refresh ? omni.getDailySongs(true) : omni.getDailySongs(),
         ),
         [runRadioPlayback],
     );
