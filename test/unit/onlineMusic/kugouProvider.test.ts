@@ -1996,6 +1996,10 @@ describe('kugouProvider', () => {
             providerData: { virtualRecommendation: true, cardId: 3006 },
         });
         expect(firstTracks?.items[0].id).toBe('CARD-3006');
+        expect(recommended?.find(item => item.id === 'kugou-card-3001')).toMatchObject({
+            name: '私人专属好歌',
+            recommendationKind: 'personal-exclusive',
+        });
         expect(entries?.[0]).toMatchObject({ id: '20260720', label: 'RT_history_20260720' });
         expect(dates).toEqual(['20260720', '20260719']);
         expect(historySongs?.[0].id).toBe('HISTORY-SONG');
@@ -2008,6 +2012,33 @@ describe('kugouProvider', () => {
         expect(requestMock).toHaveBeenCalledWith('personal_fm', {
             action: 'garbage', hash: 'ABC123', songid: 'ABC123',
         });
+    });
+
+    it('keeps recommendation batches isolated and retries a failed personal card', async () => {
+        let batch = 'first';
+        requestMock.mockImplementation(async (operation: string, params: Record<string, unknown>) => {
+            if (operation !== 'top_card_youth') return {};
+            if (params.card_id === 3001 && batch === 'failed') throw new Error('unavailable');
+            if (batch === 'empty') return { data: { song_list: [] } };
+            return { data: { song_list: [{ hash: batch, name: batch }] } };
+        });
+        const first = (await kugouProvider.recommendations?.getRecommendedCollections?.(30))
+            ?.find(item => item.id === 'kugou-card-3001');
+        batch = 'second';
+        const second = (await kugouProvider.recommendations?.getRecommendedCollections?.(30))
+            ?.find(item => item.id === 'kugou-card-3001');
+        const read = (item: typeof first) => item
+            ? kugouProvider.catalog?.getPlaylistTracks?.(item.id, 30, 0, item) : undefined;
+        expect((await read(first))?.items[0].id).toBe('FIRST');
+        expect((await read(second))?.items[0].id).toBe('SECOND');
+        batch = 'failed';
+        const failed = (await kugouProvider.recommendations?.getRecommendedCollections?.(30))
+            ?.find(item => item.id === 'kugou-card-3001');
+        expect(failed?.recommendationKind).toBe('personal-exclusive');
+        batch = 'empty';
+        expect((await read(failed))?.items).toEqual([]);
+        batch = 'retried';
+        expect((await read(failed))?.items[0].id).toBe('RETRIED');
     });
 
     it('maps youth card songs to album metadata instead of uploader metadata', async () => {

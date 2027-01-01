@@ -739,13 +739,17 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
             return;
         }
 
-        const target = useCarPlaybackSettingsStore.getState().recommendTarget;
+        const storedTarget = useCarPlaybackSettingsStore.getState().recommendTarget;
+        const target = storedTarget === 'personal-exclusive'
+            && (!online.canUseRadio || (online.radioStatus === 'ready'
+                && !online.radioCards.some(card => (card.raw as ProviderCollection | undefined)?.recommendationKind === 'personal-exclusive')))
+            ? 'guess-you-like' : storedTarget;
         const refresh = routeRef.current.page === 'home' && routeRef.current.overlay === 'recommend-queue'
             && carRecommend.target === target;
         setRoute({ page: 'home', overlay: 'recommend-queue' });
         focusRecommendMenu();
         openCarRecommend(target, refresh);
-    }, [account.isAuthenticated, cancelRadioPlayback, carRecommend.target, focusKey, openCarRecommend]);
+    }, [account.isAuthenticated, cancelRadioPlayback, carRecommend.target, focusKey, online.canUseRadio, online.radioCards, online.radioStatus, openCarRecommend]);
 
     return (
         <div

@@ -319,6 +319,7 @@ export default {
             recommendTargetGuessYouLike: 'Có thể bạn thích',
             recommendTargetPersonalFm: 'FM Cá nhân',
             recommendTargetDaily: 'Gợi ý hằng ngày',
+            recommendTargetPersonalExclusive: 'Bài hát dành riêng',
             queueEditing: 'Sửa danh sách chờ',
             queueEditingDone: 'Xong',
             queueEditActions: { next: 'Phát tiếp theo', up: 'Chuyển lên', down: 'Chuyển xuống', remove: 'Xóa', clear: 'Xóa danh sách chờ' },

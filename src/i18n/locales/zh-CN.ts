@@ -320,6 +320,7 @@ export default {
             recommendTargetGuessYouLike: '猜你喜欢',
             recommendTargetPersonalFm: '私人FM',
             recommendTargetDaily: '每日推荐',
+            recommendTargetPersonalExclusive: '私人专属好歌',
             queueEditing: '编辑待播',
             queueEditingDone: '完成',
             queueEditActions: { next: '下一首播放', up: '上移', down: '下移', remove: '移除', clear: '清空待播' },

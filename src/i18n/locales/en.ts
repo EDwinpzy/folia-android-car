@@ -320,6 +320,7 @@ export default {
             recommendTargetGuessYouLike: 'Guess You Like',
             recommendTargetPersonalFm: 'Personal FM',
             recommendTargetDaily: 'Daily Recommendations',
+            recommendTargetPersonalExclusive: 'Personal Exclusive Songs',
             queueEditing: 'Edit upcoming',
             queueEditingDone: 'Done',
             queueEditActions: { next: 'Play next', up: 'Move up', down: 'Move down', remove: 'Remove', clear: 'Clear upcoming' },
