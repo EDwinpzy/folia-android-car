@@ -2014,6 +2014,30 @@ describe('kugouProvider', () => {
         });
     });
 
+    it('keeps recommendation batches isolated and retries a failed personal card', async () => {
+        let batch = 'first';
+        requestMock.mockImplementation(async (operation: string, params: Record<string, unknown>) => {
+            if (operation !== 'top_card_youth') return {};
+            if (params.card_id === 3001 && batch === 'failed') throw new Error('unavailable');
+            return { data: { song_list: [{ hash: batch, name: batch }] } };
+        });
+        const first = (await kugouProvider.recommendations?.getRecommendedCollections?.(30))
+            ?.find(item => item.id === 'kugou-card-3001');
+        batch = 'second';
+        const second = (await kugouProvider.recommendations?.getRecommendedCollections?.(30))
+            ?.find(item => item.id === 'kugou-card-3001');
+        const read = (item: typeof first) => item
+            ? kugouProvider.catalog?.getPlaylistTracks?.(item.id, 30, 0, item) : undefined;
+        expect((await read(first))?.items[0].id).toBe('FIRST');
+        expect((await read(second))?.items[0].id).toBe('SECOND');
+        batch = 'failed';
+        const failed = (await kugouProvider.recommendations?.getRecommendedCollections?.(30))
+            ?.find(item => item.id === 'kugou-card-3001');
+        expect(failed?.recommendationKind).toBe('personal-exclusive');
+        batch = 'retried';
+        expect((await read(failed))?.items[0].id).toBe('RETRIED');
+    });
+
     it('maps youth card songs to album metadata instead of uploader metadata', async () => {
         const youthSong = {
             hash: 'feec2c114d55b5f49db3960273f237cc',

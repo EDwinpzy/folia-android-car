@@ -748,7 +748,7 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         setRoute({ page: 'home', overlay: 'recommend-queue' });
         focusRecommendMenu();
         openCarRecommend(target, refresh);
-    }, [account.isAuthenticated, cancelRadioPlayback, carRecommend.target, focusKey, openCarRecommend]);
+    }, [account.isAuthenticated, cancelRadioPlayback, carRecommend.target, focusKey, online.radioCards, online.radioStatus, openCarRecommend]);
 
     return (
         <div
