@@ -1996,6 +1996,10 @@ describe('kugouProvider', () => {
             providerData: { virtualRecommendation: true, cardId: 3006 },
         });
         expect(firstTracks?.items[0].id).toBe('CARD-3006');
+        expect(recommended?.find(item => item.id === 'kugou-card-3001')).toMatchObject({
+            name: '私人专属好歌',
+            recommendationKind: 'personal-exclusive',
+        });
         expect(entries?.[0]).toMatchObject({ id: '20260720', label: 'RT_history_20260720' });
         expect(dates).toEqual(['20260720', '20260719']);
         expect(historySongs?.[0].id).toBe('HISTORY-SONG');

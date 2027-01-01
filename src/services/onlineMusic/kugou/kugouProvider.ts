@@ -438,15 +438,14 @@ const KUGOU_RECOMMENDATION_CARDS = [
     { id: 3005, name: '潮流尝鲜' },
 ] as const;
 
-const kugouRecommendationTrackCache = new Map<number, UnifiedSong[]>();
+const kugouRecommendationTrackCache = new WeakMap<NonNullable<ProviderCollection['providerData']>, UnifiedSong[]>();
 
-// Loads one KuGou recommendation card and keeps its normalized songs for the virtual playlist.
+// Loads one KuGou recommendation card and normalizes its songs.
 const getKugouRecommendationCard = async (cardId: number, pagesize = KUGOU_RECOMMENDATION_PAGE_SIZE) => {
     const response = await requestKugou('top_card_youth', { card_id: cardId, pagesize });
     const songs = songListOf(response)
         .map(normalizeKugouSong)
         .filter(song => song.id);
-    kugouRecommendationTrackCache.set(cardId, songs);
     return { response, songs };
 };
 
@@ -470,18 +469,18 @@ const createKugouRecommendationCollection = (
     const name = String(valueOf(data, 'card_name', 'cardName', 'module_name', 'moduleName', 'title', 'name') || card.name);
     const description = valueOf(data, 'description', 'desc', 'subtitle', 'sub_title');
 
+    const providerData = { virtualRecommendation: true, cardId: card.id };
+    if (songs.length > 0) kugouRecommendationTrackCache.set(providerData, songs);
     return {
         providerId: 'kugou',
         id: `kugou-card-${card.id}`,
         name,
         type: 'playlist',
+        ...(card.id === 3001 ? { recommendationKind: 'personal-exclusive' as const } : {}),
         ...(songs[0]?.album.coverUrl ? { coverUrl: songs[0].album.coverUrl } : {}),
         ...(description ? { description: String(description) } : {}),
         trackCount: songs.length,
-        providerData: {
-            virtualRecommendation: true,
-            cardId: card.id,
-        },
+        providerData,
     };
 };
 
@@ -493,8 +492,10 @@ const getKugouRecommendationPage = async (
     const cardId = getKugouRecommendationCardId(collection);
     if (!isKugouVirtualRecommendation(collection) || cardId === undefined) return null;
 
-    const songs = kugouRecommendationTrackCache.get(cardId)
+    const data = collection?.providerData;
+    const songs = (data ? kugouRecommendationTrackCache.get(data) : undefined)
         ?? (await getKugouRecommendationCard(cardId)).songs;
+    if (data) kugouRecommendationTrackCache.set(data, songs);
     const items = songs.slice(offset, offset + limit);
     return {
         items,
@@ -2151,13 +2152,14 @@ export const kugouProvider: OnlineMusicProvider = {
             const collections = await Promise.all(KUGOU_RECOMMENDATION_CARDS.map(async card => {
                 try {
                     const { response, songs } = await getKugouRecommendationCard(card.id, pagesize);
-                    return songs.length > 0 ? createKugouRecommendationCollection(card, response, songs) : null;
+                    return songs.length > 0 || card.id === 3001
+                        ? createKugouRecommendationCollection(card, response, songs) : null;
                 } catch (error) {
                     console.warn('[KugouProvider] recommendation-card:failed', {
                         cardId: card.id,
                         ...errorFields(error),
                     });
-                    return null;
+                    return card.id === 3001 ? createKugouRecommendationCollection(card, {}, []) : null;
                 }
             }));
             return collections.filter((collection): collection is ProviderCollection => Boolean(collection));

@@ -4,14 +4,9 @@ import { formatTvTime } from '../tv/model/tvLyricFill';
 import { TvSongCard } from '../tv/components/TvSongCard';
 import type { SongResult } from '../types';
 import type { CarRecommendTarget } from '../stores/useCarPlaybackSettingsStore';
+import { CAR_RECOMMEND_TARGET_LABEL_KEY } from './carRecommendLabels';
 
 // Right-pane queue view shown in the car home cockpit when the driver taps the recommend menu.
-export const CAR_RECOMMEND_TARGET_LABEL_KEY: Record<CarRecommendTarget, string> = {
-    'guess-you-like': 'tv.car.recommendTargetGuessYouLike',
-    'personal-fm': 'tv.car.recommendTargetPersonalFm',
-    daily: 'tv.car.recommendTargetDaily',
-};
-
 export const CarRecommendQueue = ({
     target,
     queue,

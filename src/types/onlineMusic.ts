@@ -226,6 +226,8 @@ export interface ProviderHistoryEntry {
 export type ListeningRankRange = 'week' | 'all';
 
 export interface ProviderCollection {
+    /** A personalized recommendation exposed as a playable collection, when supported. */
+    recommendationKind?: 'personal-exclusive';
     /** A provider's named radio stream: selecting the card starts FM with this mode. */
     personalFm?: PersonalFmLaunch;
     /** The account's listening ranking over this span (type `listening_rank`): read-only, made by the platform. */

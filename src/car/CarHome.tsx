@@ -11,6 +11,7 @@ import { CAR_HOME_ROW_SIZE } from '../tv/model/tvCarHome';
 import type { TvPlayerModel } from '../tv/model/tvTypes';
 import { TvCarToolbar } from './TvCarToolbar';
 import { CarDiscover, type CarDiscoverProps } from './CarDiscover';
+import { findCarPersonalExclusiveCollection } from './carDiscoverCards';
 import { CarSettings } from './CarSettings';
 import { useCarLibraryActions } from './useCarLibraryActions';
 import { initCarAppUpdater } from '../services/carAppUpdater';
@@ -145,7 +146,9 @@ export const CarHome = ({
             </nav>
             {detail ?? <main className="car-library-body" key={section} data-tv-focus-container="home-body">
                 {section === 'settings' ? (
-                    <CarSettings account={account} onOpenAccount={onOpenAccount} onOpenEffects={onOpenEffects} />
+                    <CarSettings account={account}
+                        hasPersonalExclusive={Boolean(findCarPersonalExclusiveCollection(online.radioCards))}
+                        onOpenAccount={onOpenAccount} onOpenEffects={onOpenEffects} />
                 ) : section === 'playlists' || section === 'radio' ? (
                     <CarDiscover
                         section={section}

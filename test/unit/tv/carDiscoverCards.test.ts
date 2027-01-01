@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import {
     buildCarPlaylistRecommendationCards,
     CAR_GUESS_YOU_LIKE_STATION,
+    carPlaylistsWithRecommendations,
     filterCarPlaylists,
     playCarRecommendTarget,
 } from '../../../src/car/carDiscoverCards';
@@ -32,6 +33,20 @@ describe('carDiscoverCards', () => {
             { id: 'cloud-1', providerId: 'netease', type: 'cloud', name: '云盘' },
         ];
         expect(filterCarPlaylists(playlists).map(item => item.id)).toEqual(['pl-1', 'cloud-1']);
+    });
+
+    it('adds the personal collection to playlists once and leaves other recommendations out', () => {
+        const exclusive: ProviderCollection = {
+            id: 'exclusive', providerId: 'kugou', type: 'playlist', name: '私人专属好歌',
+            recommendationKind: 'personal-exclusive',
+        };
+        const other: ProviderCollection = { id: 'other', providerId: 'kugou', type: 'playlist', name: 'Other' };
+        const cards: LibraryHomeCard[] = [
+            { id: other.id, name: other.name, raw: other },
+            { id: exclusive.id, name: exclusive.name, raw: exclusive },
+        ];
+        expect(carPlaylistsWithRecommendations([other], cards)).toEqual([exclusive, other]);
+        expect(carPlaylistsWithRecommendations([exclusive, other], cards)).toEqual([exclusive, other]);
     });
 
     it('builds guess-you-like, personal-fm, and daily cards in order with fallback', () => {
@@ -79,12 +94,13 @@ describe('carDiscoverCards', () => {
             launch: launch ?? { mode: 'DEFAULT', scene: null },
         }));
         const playDailyRecommendations = vi.fn(async () => songs);
+        const playRecommendedCollection = vi.fn(async () => songs);
         const onPlayPersonalFm = vi.fn();
         const onPlayTracks = vi.fn();
 
         await playCarRecommendTarget({
             target: 'guess-you-like',
-            online: { radioCards: [], playPersonalFm, playDailyRecommendations },
+            online: { radioCards: [], playPersonalFm, playDailyRecommendations, playRecommendedCollection },
             onPlayPersonalFm,
             onPlayTracks,
         });
@@ -97,7 +113,7 @@ describe('carDiscoverCards', () => {
 
         await playCarRecommendTarget({
             target: 'personal-fm',
-            online: { radioCards: [], playPersonalFm, playDailyRecommendations },
+            online: { radioCards: [], playPersonalFm, playDailyRecommendations, playRecommendedCollection },
             onPlayPersonalFm,
             onPlayTracks,
         });
@@ -106,11 +122,21 @@ describe('carDiscoverCards', () => {
 
         await playCarRecommendTarget({
             target: 'daily',
-            online: { radioCards: [], playPersonalFm, playDailyRecommendations },
+            online: { radioCards: [], playPersonalFm, playDailyRecommendations, playRecommendedCollection },
             onPlayPersonalFm,
             onPlayTracks,
         });
         expect(playDailyRecommendations).toHaveBeenCalledTimes(1);
         expect(onPlayTracks).toHaveBeenCalledWith(songs, 0);
+
+        await playCarRecommendTarget({
+            target: 'personal-exclusive',
+            online: { radioCards: [], playPersonalFm, playDailyRecommendations, playRecommendedCollection },
+            refresh: true,
+            onPlayPersonalFm,
+            onPlayTracks,
+        });
+        expect(playRecommendedCollection).toHaveBeenCalledWith('personal-exclusive', true);
+        expect(onPlayTracks).toHaveBeenLastCalledWith(songs, 0);
     });
 });

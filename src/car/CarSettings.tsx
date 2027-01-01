@@ -24,6 +24,7 @@ import {
 import type { TvAccountModel } from '../tv/hooks/useTvAccount';
 import { CarIntegrationSettings } from './CarIntegrationSettings';
 import { CarOnlineUpdate } from './CarOnlineUpdate';
+import { CAR_RECOMMEND_TARGET_LABEL_KEY } from './carRecommendLabels';
 import {
     browseNativeLocalDirectories,
     listNativeLocalMusicDirectories,
@@ -31,15 +32,10 @@ import {
     type CarLocalDirectoryOption,
 } from './carLocalScanDirs';
 
-const RECOMMEND_TARGET_LABEL_KEY: Record<CarRecommendTarget, string> = {
-    'guess-you-like': 'tv.car.recommendTargetGuessYouLike',
-    'personal-fm': 'tv.car.recommendTargetPersonalFm',
-    daily: 'tv.car.recommendTargetDaily',
-};
-
 // Only expose preferences and system actions available on the head unit.
-export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
+export const CarSettings = ({ account, hasPersonalExclusive, onOpenAccount, onOpenEffects }: {
     account: TvAccountModel;
+    hasPersonalExclusive: boolean;
     onOpenAccount: () => void;
     onOpenEffects: () => void;
 }) => {
@@ -53,7 +49,9 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
     const setSelectedDirs = useCarLibrarySettingsStore(state => state.setDirectories);
     const autoResumeOnLaunch = useCarPlaybackSettingsStore(state => state.autoResumeOnLaunch);
     const setAutoResumeOnLaunch = useCarPlaybackSettingsStore(state => state.setAutoResumeOnLaunch);
-    const recommendTarget = useCarPlaybackSettingsStore(state => state.recommendTarget);
+    const storedRecommendTarget = useCarPlaybackSettingsStore(state => state.recommendTarget);
+    const recommendTarget = storedRecommendTarget === 'personal-exclusive' && !hasPersonalExclusive
+        ? 'guess-you-like' : storedRecommendTarget;
     const setRecommendTarget = useCarPlaybackSettingsStore(state => state.setRecommendTarget);
     const [availableDirs, setAvailableDirs] = useState<CarLocalDirectoryOption[]>([]);
 
@@ -164,7 +162,7 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                 >
                     <span className="car-settings-icon is-purple"><Radio size={17} /></span>
                     <span className="car-settings-label">{t('tv.car.recommendTarget')}</span>
-                    <small>{t(RECOMMEND_TARGET_LABEL_KEY[recommendTarget])}</small>
+                    <small>{t(CAR_RECOMMEND_TARGET_LABEL_KEY[recommendTarget])}</small>
                     {recommendOpen
                         ? <ChevronDown className="car-settings-chevron" size={18} />
                         : <ChevronRight className="car-settings-chevron" size={18} />}
@@ -182,10 +180,11 @@ export const CarSettings = ({ account, onOpenAccount, onOpenEffects }: {
                                         data-tv-focusable="true"
                                         data-tv-focus-key={`settings-recommend-${target}`}
                                         aria-pressed={selected}
+                                        disabled={target === 'personal-exclusive' && !hasPersonalExclusive}
                                         onClick={() => chooseRecommendTarget(target)}
                                     >
                                         {selected && <Check size={15} />}
-                                        <span>{t(RECOMMEND_TARGET_LABEL_KEY[target])}</span>
+                                        <span>{t(CAR_RECOMMEND_TARGET_LABEL_KEY[target])}</span>
                                     </button>
                                 );
                             })}

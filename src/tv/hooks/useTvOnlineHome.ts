@@ -18,7 +18,7 @@ import { readOnlineProviderCapabilities } from '../../library/core/home/online/o
 import { omni } from '../../services/onlineMusic/omni';
 import { getPersonalFmSelection } from '../../stores/usePersonalFmModeStore';
 import type { SongResult } from '../../types';
-import type { MediaId } from '../../types/onlineMusic';
+import type { MediaId, ProviderCollection } from '../../types/onlineMusic';
 import type { PersonalFmLaunch } from '../../types/personalFm';
 import {
     createTvOnlineHomeResources,
@@ -33,7 +33,7 @@ import type { TvAccountModel } from './useTvAccount';
 // TV 首页的在线专辑与电台数据。两份资源都带 provider/账户归属：切换账户时旧数据立即清空，晚到的应答
 // 也不会进入新账户。每日推荐可使用首页缓存，打开私人 FM 时重新请求播放批次。
 
-export type TvRadioActionError = 'personal-fm' | 'daily';
+export type TvRadioActionError = 'personal-fm' | 'daily' | 'collection';
 
 export type TvPersonalFmPlayback = {
     songs: SongResult[];
@@ -54,6 +54,10 @@ export type TvOnlineHomeModel = {
         options?: { firstBatchOnly?: boolean; refresh?: boolean },
     ) => Promise<TvPersonalFmPlayback | null>;
     playDailyRecommendations: (refresh?: boolean) => Promise<SongResult[] | null>;
+    playRecommendedCollection: (
+        kind: NonNullable<ProviderCollection['recommendationKind']>,
+        refresh?: boolean,
+    ) => Promise<SongResult[] | null>;
 };
 
 export const useTvOnlineHome = (
@@ -198,6 +202,21 @@ export const useTvOnlineHome = (
         [runRadioPlayback],
     );
 
+    // Read the collection from the current account's feed; refresh the feed to obtain a new batch.
+    const playRecommendedCollection = useCallback((
+        kind: NonNullable<ProviderCollection['recommendationKind']>,
+        refresh = false,
+    ) => runRadioPlayback('collection', null, async isCurrent => {
+        if (refresh || !radioFeed.getSnapshot().data) await radioFeed.reload();
+        if (!isCurrent()) return [];
+        const snapshot = radioFeed.getSnapshot();
+        if (snapshot.status === 'error') return [];
+        const collection = snapshot.data?.feed.recommended.find(item => item.recommendationKind === kind);
+        if (!collection) return [];
+        const page = await omni.getCollectionTracks(collection, { limit: 120, offset: 0 });
+        return page.items;
+    }), [radioFeed, runRadioPlayback]);
+
     const albumCards = useMemo(
         () => buildOnlineAlbumCards(albumSnapshot.data, t),
         [albumSnapshot.data, t],
@@ -218,5 +237,6 @@ export const useTvOnlineHome = (
         cancelRadioPlayback,
         playPersonalFm,
         playDailyRecommendations,
+        playRecommendedCollection,
     };
 };

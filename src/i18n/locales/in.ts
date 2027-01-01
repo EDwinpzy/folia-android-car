@@ -113,6 +113,7 @@ export default {
             recommendTargetGuessYouLike: 'Mungkin Kamu Suka',
             recommendTargetPersonalFm: 'FM Pribadi',
             recommendTargetDaily: 'Rekomendasi Harian',
+            recommendTargetPersonalExclusive: 'Lagu Eksklusif Pribadi',
             queueEditing: 'Edit antrean',
             queueEditingDone: 'Selesai',
             queueEditActions: { next: 'Putar berikutnya', up: 'Geser ke atas', down: 'Geser ke bawah', remove: 'Hapus', clear: 'Kosongkan antrean' },

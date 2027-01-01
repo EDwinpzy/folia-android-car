@@ -17,7 +17,7 @@ type Recommendation = {
 };
 
 type RecommendOnline = Pick<TvOnlineHomeModel,
-    'radioCards' | 'playPersonalFm' | 'playDailyRecommendations' | 'cancelRadioPlayback'>;
+    'radioCards' | 'playPersonalFm' | 'playDailyRecommendations' | 'playRecommendedCollection' | 'cancelRadioPlayback'>;
 type RecommendPlayer = Pick<TvPlayerModel,
     'queue' | 'currentIndex' | 'status' | 'nativePlayPending' | 'recovering' | 'isCurrentQueue' |
     'playQueue' | 'playPersonalFm' | 'playQueueItem' | 'prefetchPersonalFmBatch' | 'resumeCurrent'>;

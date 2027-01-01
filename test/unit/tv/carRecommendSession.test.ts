@@ -42,6 +42,7 @@ const makeOnline = () => ({
         songs: [song(1), song(2)], launch: selection,
     })),
     playDailyRecommendations: vi.fn(() => Promise.resolve([song(4), song(5)])),
+    playRecommendedCollection: vi.fn(() => Promise.resolve([song(6), song(7)])),
     cancelRadioPlayback: vi.fn(),
 });
 
@@ -73,6 +74,15 @@ beforeEach(() => {
 afterEach(() => act(() => root.unmount()));
 
 describe('car recommendation session', () => {
+    it('plays and refreshes the personal exclusive collection as an ordinary queue', async () => {
+        await open('personal-exclusive');
+        expect(player.playQueue).toHaveBeenCalledWith([song(6), song(7)], 0);
+        await open('personal-exclusive');
+        expect(online.playRecommendedCollection).toHaveBeenCalledTimes(1);
+        await open('personal-exclusive', true);
+        expect(online.playRecommendedCollection).toHaveBeenLastCalledWith('personal-exclusive', true);
+        expect(player.playQueue).toHaveBeenCalledTimes(1);
+    });
     it('reopens the active queue without fetching or restarting playback', async () => {
         await open('guess-you-like');
         player.state.index = 1;

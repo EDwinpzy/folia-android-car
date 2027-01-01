@@ -31,6 +31,28 @@ export const filterCarPlaylists = (
     playlists: readonly ProviderCollection[],
 ): ProviderCollection[] => playlists.filter(collection => collection.isLiked !== true);
 
+/** Find the playable personal collection without depending on a provider's raw card IDs. */
+export const findCarPersonalExclusiveCollection = (
+    radioCards: readonly LibraryHomeCard[],
+): ProviderCollection | undefined => {
+    for (const card of radioCards) {
+        const collection = card.raw as ProviderCollection | undefined;
+        if (collection?.recommendationKind === 'personal-exclusive' && collection.providerId) return collection;
+    }
+    return undefined;
+};
+
+/** Include the recommendation in the car playlist list once, while keeping the account playlists intact. */
+export const carPlaylistsWithRecommendations = (
+    playlists: readonly ProviderCollection[],
+    radioCards: readonly LibraryHomeCard[],
+): ProviderCollection[] => {
+    const visible = filterCarPlaylists(playlists);
+    const exclusive = findCarPersonalExclusiveCollection(radioCards);
+    return exclusive && !visible.some(item => item.providerId === exclusive.providerId && item.id === exclusive.id)
+        ? [exclusive, ...visible] : visible;
+};
+
 export const buildCarPlaylistRecommendationCards = (
     radioCards: readonly LibraryHomeCard[],
     t: TFunction,
@@ -96,11 +118,17 @@ export const playCarRecommendTarget = async ({
     onPlayTracks,
 }: {
     target: CarRecommendTarget;
-    online: Pick<TvOnlineHomeModel, 'radioCards' | 'playPersonalFm' | 'playDailyRecommendations'>;
+    online: Pick<TvOnlineHomeModel, 'radioCards' | 'playPersonalFm' | 'playDailyRecommendations' | 'playRecommendedCollection'>;
     refresh?: boolean;
     onPlayPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch) => void;
     onPlayTracks: (songs: SongResult[], startIndex: number) => void;
 }): Promise<boolean> => {
+    if (target === 'personal-exclusive') {
+        const songs = await online.playRecommendedCollection('personal-exclusive', refresh);
+        if (!songs) return false;
+        onPlayTracks(songs, 0);
+        return true;
+    }
     if (target === 'daily') {
         const songs = await (refresh ? online.playDailyRecommendations(true) : online.playDailyRecommendations());
         if (!songs) return false;

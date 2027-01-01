@@ -13,16 +13,17 @@ const CAR_RECOMMEND_TARGET_STORAGE_KEY = 'folia_car_recommend_target';
 const CAR_LOUDNESS_BALANCE_STORAGE_KEY = 'folia_car_loudness_balance';
 const CAR_NAV_AUDIO_MODE_STORAGE_KEY = 'folia_car_nav_audio_mode';
 
-export type CarRecommendTarget = 'guess-you-like' | 'personal-fm' | 'daily';
+export type CarRecommendTarget = 'guess-you-like' | 'personal-fm' | 'daily' | 'personal-exclusive';
 
 export const CAR_RECOMMEND_TARGETS: readonly CarRecommendTarget[] = [
     'guess-you-like',
     'personal-fm',
     'daily',
+    'personal-exclusive',
 ];
 
 const isCarRecommendTarget = (value: string): value is CarRecommendTarget => (
-    value === 'guess-you-like' || value === 'personal-fm' || value === 'daily'
+    CAR_RECOMMEND_TARGETS.some(target => target === value)
 );
 
 const readRecommendTarget = (): CarRecommendTarget => {

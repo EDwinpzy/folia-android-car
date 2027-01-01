@@ -7,7 +7,7 @@ import type { ProviderCollection } from '../types/onlineMusic';
 import type { CarRecommendTarget } from '../stores/useCarPlaybackSettingsStore';
 import {
     buildCarPlaylistRecommendationCards,
-    filterCarPlaylists,
+    carPlaylistsWithRecommendations,
     playCarRecommendTarget,
 } from './carDiscoverCards';
 
@@ -31,7 +31,10 @@ export const CarDiscover = (props: CarDiscoverProps) => {
         onPlayTracks,
     } = props;
     const radio = section === 'radio';
-    const visiblePlaylists = useMemo(() => filterCarPlaylists(playlists), [playlists]);
+    const visiblePlaylists = useMemo(
+        () => carPlaylistsWithRecommendations(playlists, online.radioCards),
+        [playlists, online.radioCards],
+    );
     const leadingCards = useMemo(
         () => buildCarPlaylistRecommendationCards(online.radioCards, t),
         [online.radioCards, t],
