@@ -208,7 +208,8 @@ html[data-car-perf="eco"] .car-themed-player[data-car-dock="liquidMesh"] .car-ba
     grid-column: 1 / 2;
     grid-row: 2 / 3;
     z-index: 2;
-    width: var(--liquid-content-width);
+    /* Reserve room for four 46px buttons, the 64px play button and gaps. */
+    width: min(100%, max(var(--liquid-content-width), 256px));
     min-width: 0;
     justify-self: center;
     height: calc(var(--liquid-dock-height) + env(safe-area-inset-bottom));
@@ -273,13 +274,12 @@ html[data-car-perf="eco"] .car-themed-player[data-car-dock="liquidMesh"] .car-ba
 .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons,
 .tv-app.is-car.is-queue-open .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons {
     display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto repeat(2, minmax(0, 1fr));
     width: 100%;
     min-width: 0;
     align-items: center;
     justify-items: center;
-    gap: clamp(2px, 0.6vw, 8px);
-    gap: clamp(2px, 0.6cqw, 8px);
+    gap: 2px;
 }
 
 html.legacy-flex-gap .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons button + button {
@@ -299,7 +299,7 @@ html.legacy-flex-gap .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh
 .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] [data-tv-focus-key="controls-like"] { order: 5; margin-left: 0; margin-right: 0; }
 
 .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons button:not(.is-primary) {
-    width: min(100%, clamp(38px, 6vh, 46px));
+    width: clamp(38px, 6vh, 46px);
     min-width: 0;
     height: clamp(38px, 6vh, 46px);
     margin: 0;
@@ -310,7 +310,7 @@ html.legacy-flex-gap .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh
 
 .tv-app.is-car .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons button.is-primary,
 .tv-app.is-car.is-touch-input .car-themed-player[data-car-dock="liquidMesh"] .tv-control-buttons button.is-primary:focus {
-    width: min(100%, clamp(50px, 8.2vh, 64px));
+    width: clamp(50px, 8.2vh, 64px);
     min-width: 0;
     height: clamp(50px, 8.2vh, 64px);
     margin: 0;
