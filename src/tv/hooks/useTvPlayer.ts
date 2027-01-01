@@ -100,6 +100,7 @@ export const useTvPlayer = (isCar = false): TvPlayerModel => {
         isLyricsLoading: playback.isLyricsLoading,
         queueRestored: playback.queueRestored,
         readPlaybackRevision: playback.readPlaybackRevision,
+        syncExternalCarPlayback: playback.syncExternalCarPlayback,
         playQueue: playback.playQueue,
         playPersonalFm: playback.playPersonalFm,
         prefetchPersonalFmBatch: playback.prefetchPersonalFmBatch,

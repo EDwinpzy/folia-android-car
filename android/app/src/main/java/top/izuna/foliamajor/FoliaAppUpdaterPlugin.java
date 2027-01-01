@@ -129,7 +129,6 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     private volatile boolean destroyed = false;
     private boolean activityResumed;
     private volatile boolean automaticEnabled;
-    private volatile String pendingAutomaticTag = "";
     private volatile Call automaticDownloadCall;
     private Candidate pendingManualCandidate;
 
@@ -269,13 +268,8 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 }
                 setState("ready", 100, "");
                 emitStatus();
-                if (automatic) {
-                    if (!destroyed && automaticEnabled) {
-                        pendingAutomaticTag = requested.tag;
-                        getActivity().runOnUiThread(this::maybeOpenAutomaticInstaller);
-                    }
-                } else if (!destroyed) {
-                    launchInstallerInternal(verifiedFile, requested, false);
+                if (!automatic && !destroyed) {
+                    launchInstallerInternal(verifiedFile, requested);
                 }
                 call.resolve(buildStatus());
             } catch (Exception error) {
@@ -314,7 +308,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 // Re-verify right before opening the installer (TOCTOU guard).
                 verifyApk(file, expected);
                 if (!isNewerThanInstalled(expected)) throw new VerifyException("version_too_low");
-                launchInstallerInternal(file, expected, false);
+                launchInstallerInternal(file, expected);
                 call.resolve(buildStatus());
             } catch (Exception error) {
                 Log.w(TAG, "installer verification failed", error);
@@ -330,7 +324,6 @@ public class FoliaAppUpdaterPlugin extends Plugin {
     public void setAutoEnabled(PluginCall call) {
         automaticEnabled = call.getBoolean("enabled", true);
         if (!automaticEnabled) {
-            pendingAutomaticTag = "";
             Call activeDownload = automaticDownloadCall;
             if (activeDownload != null) activeDownload.cancel();
         }
@@ -352,7 +345,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         if (awaitingInstallPermission) {
             awaitingInstallPermission = false;
             if (canInstallPackages()) {
-                launchInstallerInternal(verifiedFile, candidate, false);
+                launchInstallerInternal(verifiedFile, candidate);
             } else {
                 setState("permission-required", 100, "");
                 emitStatus();
@@ -377,7 +370,7 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 queueUpdateWork(null, () -> {
                     try {
                         verifyApk(file, manual);
-                        launchInstallerInternal(file, manual, false);
+                        launchInstallerInternal(file, manual);
                     } catch (Exception error) {
                         Log.w(TAG, "deferred installer verification failed", error);
                         if (destroyed || candidate != manual || verifiedFile != file) return;
@@ -388,7 +381,6 @@ public class FoliaAppUpdaterPlugin extends Plugin {
                 return;
             }
         }
-        maybeOpenAutomaticInstaller();
     }
 
     private void queueUpdateWork(PluginCall call, Runnable work) {
@@ -398,45 +390,6 @@ public class FoliaAppUpdaterPlugin extends Plugin {
             if (!destroyed) throw closing;
             if (call != null) call.resolve(buildStatus());
         }
-    }
-
-    // Only automatic downloads verified for the current candidate can open the installer here.
-    private void maybeOpenAutomaticInstaller() {
-        String tag = pendingAutomaticTag;
-        if (destroyed || !activityResumed || !automaticEnabled || tag.isEmpty()) return;
-        pendingAutomaticTag = "";
-        Candidate current = candidate;
-        if (!"ready".equals(state) || current == null || !tag.equals(current.tag)
-            || alreadyPrompted(current)) return;
-        File file = verifiedFile;
-        if (file == null) return;
-        if (!canInstallPackages()) {
-            setState("permission-required", 100, "");
-            emitStatus();
-            return;
-        }
-        queueUpdateWork(null, () -> {
-            try {
-                verifyApk(file, current);
-                getActivity().runOnUiThread(() -> {
-                    if (destroyed || !automaticEnabled || candidate != current || verifiedFile != file
-                        || !"ready".equals(state) || alreadyPrompted(current)) return;
-                    if (!activityResumed) {
-                        pendingAutomaticTag = tag;
-                    } else if (canInstallPackages()) {
-                        launchInstallerInternal(file, current, true);
-                    } else {
-                        setState("permission-required", 100, "");
-                        emitStatus();
-                    }
-                });
-            } catch (Exception error) {
-                if (destroyed || candidate != current || verifiedFile != file) return;
-                Log.w(TAG, "automatic installer verification failed", error);
-                setState("error", 0, FoliaAppUpdaterPolicy.classifyErrorCode(error.getMessage(), false));
-                emitStatus();
-            }
-        });
     }
 
     private SharedPreferences prefs() {
@@ -995,22 +948,19 @@ public class FoliaAppUpdaterPlugin extends Plugin {
         return last != null && item.version.compareTo(last) <= 0;
     }
 
-    private void launchInstallerInternal(File file, Candidate expected, boolean automatic) {
+    private void launchInstallerInternal(File file, Candidate expected) {
         Activity activity = getActivity();
         if (destroyed || activity == null || file == null || expected == null) return;
         activity.runOnUiThread(() -> {
             if (destroyed || candidate != expected || verifiedFile != file
-                || !file.isFile() || awaitingInstallPermission || "installing".equals(state)
-                || (automatic && (!automaticEnabled || alreadyPrompted(expected)))) return;
+                || !file.isFile() || awaitingInstallPermission || "installing".equals(state)) return;
             if (!activityResumed) {
-                if (!automatic) pendingManualCandidate = expected;
+                pendingManualCandidate = expected;
                 return;
             }
-            pendingAutomaticTag = "";
             if (!canInstallPackages()) {
                 setState("permission-required", 100, "");
                 emitStatus();
-                if (automatic) return;
                 awaitingInstallPermission = true;
                 try {
                     Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

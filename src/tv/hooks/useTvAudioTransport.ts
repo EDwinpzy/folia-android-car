@@ -148,7 +148,7 @@ export const useTvAudioTransport = ({
             setNativeMedia(null);
             setNativePlayPending(false);
             loadWebSource(audioSrc, play, position);
-        });
+        }, carNative.onWeakNetworkStall);
         if (!session) loadWebSource(audioSrc, autoPlay, initialTime);
         else {
             nativeAudio.current = session;

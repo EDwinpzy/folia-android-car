@@ -3,13 +3,13 @@ import { useTvAudioAnalyser } from '../tv/hooks/useTvAudioAnalyser';
 import type { TvPlaybackStatus } from '../tv/model/tvTypes';
 import type { CarActiveSpectrumStyle } from '../types/carPlayerLook';
 import { fft } from '../services/automix/signalAnalysis';
+import { createCarFrameBudget, getCarTargetFps, resolveCarPerformanceTier } from './carPerformance';
 import { hasCarNativeSpectrumSource, readCarNativeSpectrum } from './carNativeAudio';
 
 // Real-time audio-reactive spectrum visualizer rendered flush above the car seek bar.
 
 const BAND_COUNT = 64;
 const HISTORY_ROWS = 28;
-const FRAME_INTERVAL_MS = 31;
 
 const SPECTRUM_PALETTES: Record<CarActiveSpectrumStyle, readonly string[]> = {
     neon: ['#6fcaae', '#69c8c0', '#6bc2d1', '#74b5de', '#82a9d4', '#a7b7c2', '#d1b78d'],
@@ -79,7 +79,7 @@ export const CarSpectrumCanvas = ({
     );
     const historyHeadRef = useRef(0);
     const waveform = useRef(new Uint8Array(SAMPLE_COUNT).fill(128));
-    const { audioBands } = useTvAudioAnalyser(audioRef, status, waveform);
+    const { audioBands } = useTvAudioAnalyser(audioRef, status, waveform, getCarTargetFps());
 
     useEffect(() => {
         const canvas = canvasRef.current;
@@ -92,15 +92,21 @@ export const CarSpectrumCanvas = ({
         const history = historyRef.current;
         const reducedMotion = typeof window.matchMedia === 'function'
             && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const tier = resolveCarPerformanceTier();
+        const budget = createCarFrameBudget(reducedMotion ? 8 : getCarTargetFps(tier));
+        const maxDpr = tier === 'eco' ? 1 : tier === 'balanced' ? 1.5 : 2;
 
         let width = 0;
         let height = 0;
         let frameId = 0;
-        let lastDrawAt = 0;
+        let lastDrawAt: number | undefined;
+        let lastFrameAt: number | undefined;
+        let hidden = document.visibilityState === 'hidden';
         let colors: CanvasGradient | null = null;
         let railGlow: CanvasGradient | null = null;
         let disposed = false;
         let nativePending = false;
+        let visibilityRevision = 0;
         let nextNativeRead = 0;
         let nativeFrameAt = -Infinity;
         const nativeBins = new Uint8Array(SAMPLE_COUNT / 2);
@@ -113,10 +119,11 @@ export const CarSpectrumCanvas = ({
             const pending = readCarNativeSpectrum();
             if (!pending) return;
             nativePending = true;
-            nextNativeRead = now + 80;
+            const revision = visibilityRevision;
+            nextNativeRead = now + Math.max(80, budget.intervalMs * 2);
             void pending.then(encoded => {
                 nativePending = false;
-                if (disposed || !encoded || encoded.length !== 1368) return;
+                if (disposed || hidden || revision !== visibilityRevision || !encoded || encoded.length !== 1368) return;
                 const samples = atob(encoded);
                 for (let index = 0; index < SAMPLE_COUNT; index += 1) {
                     const sample = samples.charCodeAt(index);
@@ -552,28 +559,37 @@ export const CarSpectrumCanvas = ({
 
         const resize = () => {
             const rect = canvas.getBoundingClientRect();
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
             const nextWidth = Math.max(0, Math.round(rect.width));
             const nextHeight = Math.max(0, Math.round(rect.height));
             if (!nextWidth || !nextHeight) return;
+            if (width === nextWidth && height === nextHeight
+                && canvas.width === Math.round(width * dpr) && canvas.height === Math.round(height * dpr)) return;
             width = nextWidth;
             height = nextHeight;
             canvas.width = Math.round(width * dpr);
             canvas.height = Math.round(height * dpr);
             context.setTransform(dpr, 0, 0, dpr, 0, 0);
-            colors = context.createLinearGradient(0, 0, width, 0);
-            stops.forEach((color, index) => colors!.addColorStop(index / (stops.length - 1), color));
+            const spectrumGradient = context.createLinearGradient(0, 0, width, 0);
+            stops.forEach((color, index) => spectrumGradient.addColorStop(index / (stops.length - 1), color));
+            colors = spectrumGradient;
             railGlow = context.createLinearGradient(0, Math.max(0, height - 32), 0, height);
             railGlow.addColorStop(0, hexToRgba(stops[0], 0));
             railGlow.addColorStop(1, hexToRgba(stops[0], 0.3));
-            paint();
+            if (!hidden) paint();
         };
 
         const draw = (now: number) => {
             frameId = 0;
+            if (hidden) return;
             const isPlaying = status === 'playing';
-            if (now - lastDrawAt >= (reducedMotion ? 125 : FRAME_INTERVAL_MS)) {
+            const interval = budget.intervalMs;
+            const elapsed = lastDrawAt === undefined ? interval : now - lastDrawAt;
+            const frameMs = lastFrameAt === undefined ? 0 : now - lastFrameAt;
+            lastFrameAt = now;
+            if (elapsed >= interval - 0.75) {
                 lastDrawAt = now;
+                const drawStarted = performance.now();
                 const native = hasCarNativeSpectrumSource();
                 if (isPlaying && native) sampleNative(now);
                 const spectrum = native
@@ -613,6 +629,7 @@ export const CarSpectrumCanvas = ({
                     return;
                 }
                 paint();
+                budget.observe(performance.now() - drawStarted, frameMs);
             }
 
             if (isPlaying || peaks.some(value => value > 0.005)) {
@@ -625,9 +642,21 @@ export const CarSpectrumCanvas = ({
             ? new ResizeObserver(() => resize())
             : null;
         resizeObserver?.observe(canvas);
-        frameId = window.requestAnimationFrame(draw);
+        const updateVisibility = () => {
+            visibilityRevision += 1;
+            hidden = document.visibilityState === 'hidden';
+            if (frameId) window.cancelAnimationFrame(frameId);
+            frameId = 0;
+            lastDrawAt = undefined;
+            lastFrameAt = undefined;
+            nativeFrameAt = -Infinity;
+            if (!hidden) frameId = window.requestAnimationFrame(draw);
+        };
+        updateVisibility();
+        document.addEventListener('visibilitychange', updateVisibility);
 
         return () => {
+            document.removeEventListener('visibilitychange', updateVisibility);
             disposed = true;
             if (frameId) window.cancelAnimationFrame(frameId);
             resizeObserver?.disconnect();

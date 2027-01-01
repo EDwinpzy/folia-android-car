@@ -173,8 +173,7 @@ const runDownload = (automatic: boolean): Promise<CarUpdateSnapshot> => {
             } else if (nextState === 'ready' || nextState === 'up-to-date') {
                 incompatibleTag = '';
             }
-            const shouldPrompt = nextState === 'permission-required'
-                || (nextState === 'ready' && (!automatic || result.alreadyPrompted !== true));
+            const shouldPrompt = !automatic && (nextState === 'permission-required' || nextState === 'ready');
             emit(result, shouldPrompt ? true : undefined);
             return snapshot;
         })
@@ -215,13 +214,12 @@ const runCheck = async (manual: boolean): Promise<CarUpdateSnapshot> => {
         const shouldAutoDownload = autoEnabled
             && Boolean(result.tag)
             && !isKnownIncompatible
-            && (manual
-                ? nextState === 'available'
-                : canPrompt && (nextState === 'ready' || nextState === 'available'));
+            && nextState === 'available'
+            && canPrompt;
         const shouldPrompt = canPrompt && isPromptableState(nextState)
             && (manual
                 ? true
-                : nextState === 'ready' || (!shouldAutoDownload && !isKnownIncompatible && result.skipped !== true));
+                : nextState === 'available' && !shouldAutoDownload && !isKnownIncompatible && result.skipped !== true);
         emit(result, shouldPrompt ? true : undefined);
         if (shouldAutoDownload) {
             return await runDownload(true);
@@ -262,8 +260,7 @@ export const initCarAppUpdater = async (enabled = true): Promise<void> => {
     await syncAutoEnabled(enabled);
     try {
         if (plugin.addListener) await plugin.addListener('updateState', status => {
-            const shouldPrompt = status.state === 'permission-required'
-                || (status.state === 'ready' && !status.alreadyPrompted);
+            const shouldPrompt = status.state === 'permission-required';
             emit(status, shouldPrompt ? true : undefined);
         });
     } catch {
@@ -276,7 +273,7 @@ export const initCarAppUpdater = async (enabled = true): Promise<void> => {
             : snapshot.state;
         const canPrompt = current.alreadyPrompted !== true;
         const shouldAutoDownload = autoEnabled && canPrompt && Boolean(current.tag) && currentState === 'available';
-        const shouldPrompt = canPrompt && isPromptableState(currentState) && !shouldAutoDownload;
+        const shouldPrompt = canPrompt && currentState === 'available' && !shouldAutoDownload;
         emit(current, shouldPrompt ? true : undefined);
         if (shouldAutoDownload) void runDownload(true);
     } catch {

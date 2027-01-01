@@ -129,7 +129,7 @@ android/app/build/outputs/apk/debug/app-debug.apk
 - 自动更新只接受 `vA.B.C-android.N` 车机正式标签且附带 `Folia-Car-*.apk` 资产的正式 Release，忽略桌面 `vA.B.C` 标签、nightly 与 prerelease。
 - 安装包下载按 GitHub 直连 → 镜像列表依次回退（单源总超时 5 分钟、流式体积上限 512MB、校验最终跳转 URL 仍为白名单主机），每个来源下载后都独立校验 SHA-256 摘要、包名 `top.izuna.foliamajor`、更高的 `versionCode` 以及签名证书与当前安装应用一致；镜像只作传输通道，无法伪造签名。签名、包名或版本号不一致属于确定性失败，立即终止并给出本地化原因，不会换镜像重复下载。
 - 车机正式 Release 统一使用 `npm run build:android:car:release`（或单独执行 `npm run verify:android:car:release`）。`android/app/build.gradle` 会按 `-PfoliaKeystoreProperties` → `FOLIA_KEYSTORE_PROPERTIES` → `android/keystore.properties` → `~/.codex/release-keys/folia-android/keystore.properties` 自动定位正式密钥，无需手工拷贝到仓库；若未找到正式签名配置，`assembleRelease` / `bundleRelease` 会直接失败，同时门禁脚本会校验 `apksigner` 证书 SHA-256 必须为 `afcd43873b92b72e05d48ca5403b78771d8fb41fd4e320e2cf6e8d21c8adbade` 且非 debuggable（严禁用 debug 签名的 `app-debug.apk` 发正式版）。
-- 已授权「安装未知应用」时，Folia 在前台自动打开 Android 安装界面，安装由用户确认。下载在应用后台完成时，回到应用后再打开安装界面。首次授权由更新提示引导。同一版本取消安装后，可以在设置页手动点击「立即安装」。
+- 自动下载完成后，已验证的安装包留在「设置 → 在线更新」。用户点按「立即安装」后才打开 Android 安装界面，首次安装授权也由这次操作触发。
 
 ## 验证边界
 
@@ -148,6 +148,7 @@ android/app/build/outputs/apk/debug/app-debug.apk
 
 - Android 车机本地曲库通过应用回环服务读取的文件优先交给前台服务中的 Media3 播放。退到桌面后，系统媒体会话可以直接暂停、播放和定位。
 - 在线音频通过应用本地回环代理登记后同样可由 Media3 接管，同时通过 `TeeAudioProcessor` 向实时频谱主题提供 PCM 采样；原生播放无法接管、解码失败或仅支持 Blob 直连时，自动从当前进度回退到 WebView。
+- 顺序和随机播放会在接近曲终时预取下一个在线音源。网络条件允许且页面可见时，已登记的 Android 回环代理流还会预读最多 384 KiB，Media3 切歌时读取同一份缓存。跳过预读或预读失败时仍按原方式打开音源。
 - 车机音效中心支持 10 段均衡器、内置预设、自动防削波预留负增益、响度均衡与淡入淡出，在 Web Audio 与 Media3 (`CarAudioEffectsProcessor`) 两条路径同步生效；设置页同时提供导航混音策略（跟随系统 / 播报压低音量 / 播报暂停恢复），确保播报结束后不会擅自恢复用户手动暂停的音乐。
 - 车机队列面板支持总时长统计、队列内搜索（保留真实索引）、待播区插队/上下移/拖拽排序/移除/清空，以及一键另存为在线或本地歌单。
 - 车机首屏静态包已剥离桌面播放与 HiFi 子图，繁简转换词典与非默认语言按需加载，静态预加载 JS 控制在 2 MiB 以内。

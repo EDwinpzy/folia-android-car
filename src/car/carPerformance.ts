@@ -37,3 +37,30 @@ export const applyCarPerformanceAttribute = (tier: CarPerformanceTier = resolveC
     removeStoredKey(CAR_PERFORMANCE_TIER_KEY);
     document.documentElement.dataset.carPerf = tier;
 };
+
+// Adjust only the visualizer budget. Sustained slack is required before raising it again.
+export const createCarFrameBudget = (maximumFps: number) => {
+    const levels = [60, 30, 15, 8].filter(fps => fps <= maximumFps);
+    let level = 0;
+    let slowFrames = 0;
+    let fastFrames = 0;
+    return {
+        get intervalMs() { return 1000 / (levels[level] ?? 8); },
+        observe(drawMs: number, frameMs: number) {
+            const interval = 1000 / (levels[level] ?? 8);
+            const overloaded = drawMs > interval * 0.45 || frameMs > interval * 1.5;
+            slowFrames = overloaded ? slowFrames + 1 : 0;
+            const fasterInterval = 1000 / (levels[level - 1] ?? maximumFps);
+            fastFrames = !overloaded && drawMs < fasterInterval * 0.2 && frameMs <= fasterInterval * 1.25
+                ? fastFrames + 1 : 0;
+            if (slowFrames >= 4 && level < levels.length - 1) {
+                level += 1;
+                slowFrames = 0;
+                fastFrames = 0;
+            } else if (fastFrames >= 90 && level > 0) {
+                level -= 1;
+                fastFrames = 0;
+            }
+        },
+    };
+};

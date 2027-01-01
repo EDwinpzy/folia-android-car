@@ -58,6 +58,7 @@ export const useTvNativePlayback = (
         previous,
         skipPrevious,
         seekTo,
+        syncExternalCarPlayback,
     } = player;
 
     useEffect(() => {
@@ -137,6 +138,10 @@ export const useTvNativePlayback = (
         let listenerHandle: { remove: () => Promise<void> } | { remove: () => void } | null = null;
         const registered = plugin.addListener('mediaAction', ({ action, position }) => {
             if (disposed) return;
+            if (launchTarget === 'car' && (action === 'carTransportPlay' || action === 'carTransportPause')) {
+                syncExternalCarPlayback(action === 'carTransportPlay');
+                return;
+            }
             const resolved = resolveTvNativeMediaActionForTarget(action, launchTarget);
             if (resolved === 'play') resumeCurrent();
             else if (resolved === 'pause') pause();
@@ -177,6 +182,7 @@ export const useTvNativePlayback = (
         seekTo,
         skipPrevious,
         togglePlayback,
+        syncExternalCarPlayback,
     ]);
 
     useEffect(() => {

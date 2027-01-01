@@ -73,7 +73,7 @@ export type TvNativePlaybackPlugin = {
     exitApp?: () => Promise<unknown>;
     addListener: (
         eventName: string,
-        listener: (event: { action?: string; position?: number }) => void,
+        listener: (event: { action?: string; position?: number; request?: string }) => void,
     ) => Promise<{ remove: () => Promise<void> }> | { remove: () => Promise<void> };
     recordRuntimeDiagnostic?: (payload: {
         source: string;

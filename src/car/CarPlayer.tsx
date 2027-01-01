@@ -20,6 +20,7 @@ import type { OnlineProviderId } from '../types/onlineMusic';
 import { useCarPlayerEntrance } from './carMotion';
 import { CarCrossfadeImage, useCarDockSoftTransitions } from './CarCrossfadeCover';
 import { CarPlayerCover } from './CarPlayerCover';
+import { resolveCarPerformanceTier } from './carPerformance';
 import { CarSpectrumCanvas } from './CarSpectrumCanvas';
 
 const LYRIC_ANCHOR_RATIO = 0.45;
@@ -174,7 +175,8 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
 }) => {
     const { t } = useTranslation();
     const song = player.currentSong;
-    const cover = resolveTvSongCoverUrl(song, TV_COVER_SIZE.backdrop);
+    const cover = resolveTvSongCoverUrl(song,
+        resolveCarPerformanceTier() === 'eco' ? TV_COVER_SIZE.card : TV_COVER_SIZE.backdrop);
     const coverPreview = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
     const lines = player.status === 'error' ? undefined : player.lyrics?.lines;
     const isVinyl = look.dock === 'vinyl';

@@ -31,6 +31,10 @@
     transition: opacity 320ms ease;
 }
 
+html[data-car-perf="eco"] .car-themed-player[data-car-dock="filmWidescreen"] .car-backdrop-img {
+    filter: blur(6px) contrast(1.04) saturate(0.95) brightness(0.82);
+}
+
 .car-themed-player[data-car-dock="filmWidescreen"] .car-backdrop-tint {
     background: linear-gradient(
         180deg,

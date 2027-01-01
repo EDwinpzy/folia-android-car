@@ -50,6 +50,7 @@ export const useTvAudioAnalyser = (
     audioRef: RefObject<HTMLAudioElement | null>,
     status: TvPlaybackStatus,
     waveform?: RefObject<Uint8Array<ArrayBuffer>>,
+    maxFps = 24,
 ): TvAudioSignals => {
     const audioPower = useMotionValue(0);
     const bass = useMotionValue(0);
@@ -128,10 +129,11 @@ export const useTvAudioAnalyser = (
 
         let frame = 0;
         let lastSampleAt = 0;
+        const interval = Math.max(TV_AUDIO_SAMPLE_INTERVAL_MS, 1000 / maxFps);
         const { analyser, binHz } = graph;
 
         const tick = (now: number) => {
-            if (now - lastSampleAt >= TV_AUDIO_SAMPLE_INTERVAL_MS) {
+            if (now - lastSampleAt >= interval) {
                 lastSampleAt = now;
                 const bufferLength = analyser.frequencyBinCount;
                 let data = frequencyDataRef.current;
@@ -159,9 +161,17 @@ export const useTvAudioAnalyser = (
             frame = window.requestAnimationFrame(tick);
         };
 
-        frame = window.requestAnimationFrame(tick);
-        return () => window.cancelAnimationFrame(frame);
-    }, [audioPower, bass, ensureGraph, lowMid, mid, resetSignals, spectrum, status, treble, vocal, waveform]);
+        const updateVisibility = () => {
+            window.cancelAnimationFrame(frame);
+            if (document.visibilityState !== 'hidden') frame = window.requestAnimationFrame(tick);
+        };
+        updateVisibility();
+        document.addEventListener('visibilitychange', updateVisibility);
+        return () => {
+            document.removeEventListener('visibilitychange', updateVisibility);
+            window.cancelAnimationFrame(frame);
+        };
+    }, [audioPower, bass, ensureGraph, lowMid, maxFps, mid, resetSignals, spectrum, status, treble, vocal, waveform]);
 
     const audioBands = useMemo<AudioBands>(() => ({
         bass,
