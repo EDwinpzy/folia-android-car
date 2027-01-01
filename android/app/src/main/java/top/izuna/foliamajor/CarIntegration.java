@@ -14,11 +14,13 @@ import android.view.KeyEvent;
 import com.getcapacitor.JSObject;
 
 import java.util.ArrayDeque;
+import java.util.LinkedHashSet;
 
 // Main-thread car controls. Only fixed event names are retained, never queries or track details.
 final class CarIntegration {
     private static final String[] OPTIONS = {"recovery", "keys", "metadata", "voice", "boot", "lyrics"};
     private static final ArrayDeque<String> events = new ArrayDeque<>();
+    private static final LinkedHashSet<String> browserClients = new LinkedHashSet<>();
     private static final CarControlPolicy buttons = new CarControlPolicy();
     private static final String PREF_PENDING_BOOT = "pendingBoot";
 
@@ -59,6 +61,24 @@ final class CarIntegration {
     static void note(String event) {
         if (events.size() == 16) events.removeFirst();
         events.addLast(SystemClock.elapsedRealtime() / 1000 + "s " + event);
+    }
+
+    // Keep only package names supplied by the media browser, for this process lifetime.
+    static void noteBrowserClient(String packageName) {
+        if (packageName == null || !packageName.matches("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*")
+            || packageName.length() > 200) return;
+        browserClients.remove(packageName);
+        browserClients.add(packageName);
+        if (browserClients.size() > 12) browserClients.remove(browserClients.iterator().next());
+    }
+
+    // Called on the main thread together with the playback service state.
+    static JSObject mediaDiagnosticsState() {
+        JSObject result = new JSObject();
+        result.put("browserClients", new org.json.JSONArray(browserClients));
+        FoliaPlaybackService service = FoliaPlaybackService.foregroundInstance();
+        result.put("foliaSession", service == null ? "foregroundPlayback=false" : service.carStatus());
+        return result;
     }
 
     static void launch(Context context, Intent intent) {

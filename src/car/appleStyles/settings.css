@@ -552,3 +552,13 @@ html.legacy-flex-gap .tv-app.is-car .car-settings .car-dir-browser-entry > * + *
 .tv-app.is-car .car-integration button:disabled {
     opacity: 0.65;
 }
+
+.tv-app.is-car .car-media-diagnostics-report {
+    max-height: 45vh;
+    overflow: auto;
+    padding: 1em;
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: clamp(12px, 1.7vh, 20px);
+}

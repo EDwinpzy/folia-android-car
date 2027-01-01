@@ -1342,6 +1342,30 @@ public class FoliaNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void collectCarMediaDiagnostics(PluginCall call) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            JSObject state = CarIntegration.mediaDiagnosticsState();
+            try {
+                httpExecutor.execute(() -> {
+                    try {
+                        JSONObject report = CarMediaDiagnostics.collect(getContext(), state);
+                        CarMediaDiagnostics.UploadResult upload = CarMediaDiagnostics.upload(getContext(), report);
+                        JSObject result = new JSObject();
+                        result.put("report", report.toString(2));
+                        result.put("upload", upload.status);
+                        result.put("reportId", upload.reportId);
+                        call.resolve(result);
+                    } catch (Exception unavailable) {
+                        call.reject("Car media diagnostics unavailable");
+                    }
+                });
+            } catch (RejectedExecutionException unavailable) {
+                call.reject("Car media diagnostics unavailable");
+            }
+        });
+    }
+
+    @PluginMethod
     public void setCarIntegration(PluginCall call) {
         String key = call.getString("key", "");
         Boolean enabled = call.getBoolean("enabled");
