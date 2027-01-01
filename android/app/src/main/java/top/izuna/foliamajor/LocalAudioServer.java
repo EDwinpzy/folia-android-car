@@ -109,6 +109,31 @@ final class LocalAudioServer {
     private final Map<String, Map<String, String>> remoteAudioHeaders = new LinkedHashMap<>();
     private ServerSocket serverSocket;
     private int port;
+    private static LocalAudioServer carServer;
+
+    // Keep one loopback endpoint across car Activity and renderer recreation.
+    static synchronized LocalAudioServer forCar(Context context) {
+        if (carServer == null) carServer = new LocalAudioServer(context);
+        return carServer;
+    }
+
+    // Only previously registered, header-free CDN streams or local library references qualify.
+    String recoverySource(Uri uri) {
+        String path = uri.getEncodedPath();
+        if (path == null || !"http".equals(uri.getScheme()) || !"127.0.0.1".equals(uri.getHost())
+            || uri.getPort() != port || port <= 0) return null;
+        if (path.startsWith(AUDIO_PATH_PREFIX)) return path;
+        if (!path.startsWith(REMOTE_AUDIO_PATH_PREFIX)) return null;
+        String token = path.substring(REMOTE_AUDIO_PATH_PREFIX.length());
+        synchronized (remoteAudioUrls) {
+            return remoteAudioHeaders.containsKey(token) ? null : remoteAudioUrls.get(token);
+        }
+    }
+
+    Uri reopenSource(String source) throws IOException {
+        if (source.startsWith(AUDIO_PATH_PREFIX)) return Uri.parse("http://127.0.0.1:" + start() + source);
+        return Uri.parse(registerRemoteAudio(source));
+    }
 
     LocalAudioServer(Context context) {
         this.context = context.getApplicationContext();

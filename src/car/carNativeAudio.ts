@@ -1,9 +1,12 @@
 import { readTvNativePlaybackPlugin } from '../tv/services/tvNativePlayback';
 import { isCarWeakConnection } from './carNetworkRecovery';
+import type { SongResult } from '../types';
 
 // The service accepts local files and online streams registered with its loopback audio server.
 export type CarNativeAudioOptions = {
     songKey: string;
+    existingRequest?: string;
+    onDisconnected?: (position: number, play: boolean) => void;
     onPosition: (seconds: number) => void;
     onWeakNetworkStall?: (seconds: number) => boolean;
 };
@@ -21,6 +24,48 @@ let spectrumReader: (() => Promise<string | undefined>) | undefined;
 
 export const hasCarNativeSpectrumSource = () => spectrumReader !== undefined;
 export const readCarNativeSpectrum = () => spectrumReader?.();
+
+// A recreated renderer can reconnect without resolving a second URL or seeking the service.
+export const readCarNativeSession = async () => {
+    const plugin = readTvNativePlaybackPlugin();
+    if (!plugin?.carAudio) return null;
+    const read = () => plugin.carAudio?.({ action: 'current', request: 'current' }).catch(() => null);
+    let snapshot = await read();
+    for (let retry = 0; snapshot?.restoring && retry < 40; retry++) {
+        await new Promise(resolve => window.setTimeout(resolve, 100));
+        snapshot = await read();
+    }
+    if (!snapshot?.accepted || !snapshot.request || !snapshot.songKey
+        || typeof snapshot.playWhenReady !== 'boolean' || typeof snapshot.position !== 'number'
+        || !Number.isFinite(snapshot.position) || snapshot.position < 0) return null;
+    return {
+        request: snapshot.request,
+        songKey: snapshot.songKey,
+        position: snapshot.position,
+        playing: snapshot.playWhenReady,
+        title: snapshot.title,
+        artist: snapshot.artist,
+        album: snapshot.album,
+        duration: snapshot.duration,
+    };
+};
+
+// A live service is authoritative even if IndexedDB failed to commit its last queue update.
+export const songFromCarSession = (live: NonNullable<Awaited<ReturnType<typeof readCarNativeSession>>>): SongResult | null => {
+    const local = /^local:(.+)$/.exec(live.songKey);
+    const online = /^online:([^:]+):(.+)$/.exec(live.songKey);
+    if (!local && !online) return null;
+    const id = local?.[1] ?? online?.[2] ?? '';
+    const song = {
+        id,
+        name: live.title || 'Folia',
+        artists: live.artist ? [{ id: '', name: live.artist }] : [],
+        album: { id: '', name: live.album ?? '' },
+        durationMs: Math.round((live.duration ?? 0) * 1000),
+        ...(local ? { isLocal: true, localRef: { songId: id } } : {}),
+    };
+    return online ? { ...song, sourceRef: { kind: 'online', providerId: online[1], mediaId: id } } : song;
+};
 
 export const prebufferCarAudio = (url: string, signal: AbortSignal): void => {
     if (signal.aborted || !/^http:\/\/127\.0\.0\.1:\d+\/remote-audio\//.test(url)) return;
@@ -44,15 +89,16 @@ export const openCarNativeAudio = (
     onState: (snapshot: Snapshot) => void,
     fallback: (position: number, play: boolean) => void,
     onWeakNetworkStall?: (position: number) => boolean,
+    existingRequest?: string,
 ) => {
-    if (!/^http:\/\/127\.0\.0\.1:\d+\/(?:audio|remote-audio)\//.test(url)) return null;
+    if (!existingRequest && !/^http:\/\/127\.0\.0\.1:\d+\/(?:audio|remote-audio)\//.test(url)) return null;
     const plugin = readTvNativePlaybackPlugin();
     if (!plugin?.carAudio) return null;
     const invoke = plugin.carAudio.bind(plugin);
-    const request = `${Date.now()}-${++sequence}`;
+    const request = existingRequest ?? `${Date.now()}-${++sequence}`;
     let active = true;
     const isActive = () => active;
-    let connected = false;
+    let connected = Boolean(existingRequest);
     let playing = play;
     let current = position;
     let seekVersion = 0;
@@ -148,7 +194,12 @@ export const openCarNativeAudio = (
         if (isActive()) endListener = handle;
         else void handle.remove();
     }).catch(() => undefined);
-    timer = window.setTimeout(() => void connect(0), 0);
+    if (existingRequest) {
+        spectrumReader = readSpectrum;
+        void poll();
+    } else {
+        timer = window.setTimeout(() => void connect(0), 0);
+    }
     return {
         dispose,
         play: () => {

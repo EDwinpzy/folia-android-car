@@ -20,6 +20,10 @@ final class CarAudioBridge {
             return;
         }
         activity.runOnUiThread(() -> {
+            if (activity.isDestroyed()) {
+                call.resolve(new JSObject().put("accepted", false));
+                return;
+            }
             FoliaPlaybackService service = FoliaPlaybackService.foregroundInstance();
             String request = call.getString("request", "");
             String action = call.getString("action", "");
@@ -42,6 +46,10 @@ final class CarAudioBridge {
                 return;
             }
             if (service == null) {
+                if ("current".equals(action) && FoliaPlaybackService.isRestoring()) {
+                    call.resolve(new JSObject().put("accepted", false).put("restoring", true));
+                    return;
+                }
                 if ("load".equals(action)) {
                     String songKey = call.getString("songKey", "");
                     if (songKey != null && !songKey.isEmpty()) {
@@ -59,6 +67,10 @@ final class CarAudioBridge {
                 call.resolve(new JSObject().put("accepted", false));
                 return;
             }
+            if ("current".equals(action)) {
+                call.resolve(service.currentCarAudio());
+                return;
+            }
             if ("load".equals(action)) {
                 Uri uri = Uri.parse(call.getString("url", ""));
                 boolean accepted = isLoopbackAudio(server, uri) && service.loadCarAudio(uri, call.getString("songKey", ""),
@@ -72,6 +84,10 @@ final class CarAudioBridge {
                 return;
             }
             switch (action) {
+                case "queue":
+                    service.setBackgroundQueue(call.getArray("items"), call.getInt("index", 0),
+                        Boolean.TRUE.equals(call.getBoolean("repeat", false)), Boolean.TRUE.equals(call.getBoolean("wrap", false)));
+                    break;
                 case "release": service.stopCarAudio(request); break;
                 case "play": service.handleCarAudioAction("play"); break;
                 case "pause": player.pause(); break;

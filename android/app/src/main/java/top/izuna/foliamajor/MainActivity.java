@@ -248,7 +248,7 @@ public class MainActivity extends BridgeActivity {
 
                 long now = SystemClock.elapsedRealtime();
                 runOnUiThread(() -> {
-                    if ((MainActivity.this instanceof CarActivity)) FoliaPlaybackService.releaseCarAudioAfterRendererLoss();
+                    // Media3 belongs to the foreground service. The rebuilt car page reconnects to it.
                     if (isFinishing() || isDestroyed()) return;
                     // A quiet minute means the previous rebuild held: start counting again.
                     if (now - lastWebViewRecoveryAt > RENDERER_RECOVERY_WINDOW_MS) rendererRecoveries = 0;

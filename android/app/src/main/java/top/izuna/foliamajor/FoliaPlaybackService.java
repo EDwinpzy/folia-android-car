@@ -14,6 +14,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
+import android.media.AudioManager;
 import android.media.MediaDescription;
 import android.media.MediaMetadata;
 import android.media.Rating;
@@ -66,6 +67,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     private static final String ACTION_TOGGLE_LIKE = "music.toggle_like";
     // Accessed only on the Android main thread by the car playback bridge and media callbacks.
     private static FoliaPlaybackService foregroundInstance;
+    private static FoliaPlaybackService pendingRestore;
     private static final String INTERNAL_UPDATE_TOKEN = UUID.randomUUID().toString();
     private static final String INTERNAL_UPDATE_EXTRA = "internalPlaybackUpdate";
 
@@ -136,6 +138,13 @@ public class FoliaPlaybackService extends MediaBrowserService {
     };
     private CarAudioEngine carAudio;
     private String carAudioRequest = "";
+    private CarPlaybackRecovery checkpoint;
+    private String recoverySource;
+    private CarBackgroundQueue backgroundQueue;
+    private boolean playedCurrentSource;
+    private final Runnable stopDetachedPlayer = () -> {
+        if (ownsCarAudio() && !wantsPlayback() && !FoliaNativePlugin.hasMediaListener()) stopSelf();
+    };
     private final ExecutorService artworkExecutor = Executors.newSingleThreadExecutor();
     private final OkHttpClient artworkClient = new OkHttpClient();
     private final Map<String, Bitmap> artworkCache = new ConcurrentHashMap<>();
@@ -189,6 +198,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
         @Override
         public void run() {
             recordServiceHeartbeat();
+            if (ownsCarAudio()) checkpointCarAudio();
             mainHandler.postDelayed(this, SERVICE_HEARTBEAT_INTERVAL_MS);
         }
     };
@@ -225,6 +235,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     @Override
     public void onCreate() {
         super.onCreate();
+        checkpoint = new CarPlaybackRecovery(this);
         carMediaCatalog = CarMediaCatalog.get(this);
         carMediaCatalog.observe(catalogChanged);
         running = true;
@@ -319,6 +330,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null && foregroundInstance != this) {
+            restoreAfterProcessLoss(startId);
+            return START_STICKY;
+        }
         if (ownsCarAudio() && (intent == null
             || !INTERNAL_UPDATE_TOKEN.equals(intent.getStringExtra(INTERNAL_UPDATE_EXTRA)))
             && (intent == null || !ACTION_REFRESH_METADATA.equals(intent.getAction()))) {
@@ -334,6 +349,12 @@ public class FoliaPlaybackService extends MediaBrowserService {
             return START_STICKY;
         }
 
+        if (pendingRestore == this) pendingRestore = null;
+        if (carAudio == null) checkpoint.clear();
+        return applyPlaybackUpdate(intent, flags);
+    }
+
+    private int applyPlaybackUpdate(Intent intent, int flags) {
         cachedTitle = intent.getStringExtra("title");
         cachedArtist = intent.getStringExtra("artist");
         cachedAlbum = intent.getStringExtra("album");
@@ -395,7 +416,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
             : 0;
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, foregroundType);
         foregroundInstance = this;
-        updatePlaybackLocks(cachedPlaying);
+        updatePlaybackLocks(needsPlaybackLocks());
         String requestedCover = currentArtworkUrl;
         loadArtwork(requestedCover, bitmap -> {
             if (!requestedCover.equals(currentArtworkUrl)) return;
@@ -421,8 +442,9 @@ public class FoliaPlaybackService extends MediaBrowserService {
             "FoliaPlaybackService.onTaskRemoved"
         );
         super.onTaskRemoved(rootIntent);
-        // Task removal still closes the playback session. Backgrounding the Activity keeps
-        // the service alive and lets the native engine continue independently.
+        // Some head units remove the UI task when switching apps. Keep active native playback
+        // (including buffering and temporary focus loss), but let a paused task close normally.
+        if (ownsCarAudio() && wantsPlayback()) return;
         stopSelf();
     }
 
@@ -961,6 +983,85 @@ public class FoliaPlaybackService extends MediaBrowserService {
         return foregroundInstance;
     }
 
+    static boolean isRestoring() {
+        return pendingRestore != null;
+    }
+
+    // Only the framework's null sticky restart may consume the checkpoint. A newer UI request wins.
+    private void restoreAfterProcessLoss(int startId) {
+        pendingRestore = this;
+        checkpoint.consume(track -> {
+            if (pendingRestore != this) return;
+            pendingRestore = null;
+            AudioManager audio = getSystemService(AudioManager.class);
+            if (track == null || audio == null || audio.isMusicActive() || audio.getMode() != AudioManager.MODE_NORMAL) {
+                stopSelf(startId);
+                return;
+            }
+            JSONObject saved = track.data;
+            playWithoutPage(track.uri, saved, CarBackgroundQueue.decode(saved.optString("queue"), saved.optString("key")));
+            CarIntegration.note("playback-restored");
+        });
+    }
+
+    private void checkpointCarAudio() {
+        if (!playedCurrentSource || !ownsCarAudio() || !needsPlaybackLocks() || !wantsPlayback()) {
+            checkpoint.clear();
+            return;
+        }
+        checkpoint.save(recoverySource, cachedSongKey, cachedTitle, cachedArtist, cachedAlbum,
+            carAudio.player().getCurrentPosition(), cachedDurationMs, backgroundQueue == null ? "" : backgroundQueue.encode());
+    }
+
+    void setBackgroundQueue(JSONArray rows, int index, boolean repeat, boolean wrap) {
+        CarBackgroundQueue updated = CarBackgroundQueue.fromBridge(LocalAudioServer.forCar(this), rows, index,
+            repeat, wrap, cachedSongKey, recoverySource);
+        if (updated != null) updated.retainPrepared(backgroundQueue);
+        backgroundQueue = updated;
+        checkpointCarAudio();
+    }
+
+    // A track can end while the closing renderer is still registered but no longer taking events.
+    static void carPageClosed() {
+        FoliaPlaybackService service = foregroundInstance;
+        if (service != null && service.ownsCarAudio()) service.scheduleDetachedAdvance();
+    }
+
+    private void scheduleDetachedAdvance() {
+        String endedRequest = carAudioRequest;
+        mainHandler.post(() -> {
+            Player player = carAudioPlayer(endedRequest);
+            if (player != null && player.getPlaybackState() == Player.STATE_ENDED
+                && player.getPlayWhenReady()) advanceWithoutPage(1, true);
+        });
+    }
+
+    private void playWithoutPage(Uri uri, JSONObject row, CarBackgroundQueue queue) {
+        String key = row.optString("key");
+        long position = row.optLong("position");
+        Intent metadata = new Intent().putExtra("launchTarget", "car").putExtra("songKey", key)
+            .putExtra("title", row.optString("title")).putExtra("artist", row.optString("artist"))
+            .putExtra("album", row.optString("album")).putExtra("position", position)
+            .putExtra("duration", row.optLong("duration"));
+        applyPlaybackUpdate(metadata, 0);
+        loadCarAudio(uri, key, UUID.randomUUID().toString(), position, true);
+        backgroundQueue = queue;
+    }
+
+    private boolean advanceWithoutPage(int direction, boolean ended) {
+        if (backgroundQueue == null || FoliaNativePlugin.hasCarPage() || !ownsCarAudio()) return false;
+        CarBackgroundQueue next = backgroundQueue.step(direction, ended);
+        if (next == null) return false;
+        JSONObject row = next.current();
+        try {
+            Uri uri = LocalAudioServer.forCar(this).reopenSource(row.optString("source"));
+            playWithoutPage(uri, row, next);
+            return true;
+        } catch (java.io.IOException unavailable) {
+            return false;
+        }
+    }
+
     /** Accepts car playback ownership even when load arrives before the metadata state push. */
     boolean loadCarAudio(Uri uri, String songKey, String request, long position, boolean play) {
         if (songKey == null || songKey.isEmpty()) {
@@ -974,10 +1075,12 @@ public class FoliaPlaybackService extends MediaBrowserService {
                 @Override public void onPlaybackStateChanged(int playbackState) {
                     if (playbackState == Player.STATE_ENDED && ownsCarAudio()) {
                         FoliaNativePlugin.emitCarAudioEvent("carAudioEnded", new JSObject().put("request", carAudioRequest));
+                        scheduleDetachedAdvance();
                     }
                 }
 
                 @Override public void onPlayWhenReadyChanged(boolean ready, int reason) {
+                    if (!ready) checkpoint.clear();
                     if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
                         CarIntegration.note("focus-loss");
                     }
@@ -990,14 +1093,30 @@ public class FoliaPlaybackService extends MediaBrowserService {
                 @Override public void onEvents(Player player, Player.Events events) {
                     if (!ownsCarAudio()) return;
                     readCarAudioState();
+                    if (cachedPlaying) playedCurrentSource = true;
+                    // Leave time for renderer recreation or the queue's end-of-track callback.
+                    mainHandler.removeCallbacks(stopDetachedPlayer);
+                    if (!wantsPlayback() && !FoliaNativePlugin.hasMediaListener()) {
+                        mainHandler.postDelayed(stopDetachedPlayer, 30_000L);
+                    }
+                    if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                        Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED,
+                        Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYER_ERROR)) checkpointCarAudio();
                     applyCachedMetadata();
-                    updatePlaybackLocks(cachedPlaying);
+                    updatePlaybackLocks(needsPlaybackLocks());
                     syncWidgetPlayback(null);
                 }
             });
         }
+        checkpoint.clear();
+        backgroundQueue = null;
+        playedCurrentSource = false;
+        recoverySource = LocalAudioServer.forCar(this).recoverySource(uri);
         carAudioRequest = request;
         carAudio.load(uri, songKey, position, play);
+        // onEvents runs on the next main-loop turn. Protect the initial buffer immediately.
+        readCarAudioState();
+        updatePlaybackLocks(needsPlaybackLocks());
         return true;
     }
 
@@ -1030,9 +1149,28 @@ public class FoliaPlaybackService extends MediaBrowserService {
         return carAudio.readSpectrumSamples();
     }
 
-    static void releaseCarAudioAfterRendererLoss() {
-        FoliaPlaybackService service = foregroundInstance;
-        if (service != null) service.stopCarAudio(service.carAudioRequest);
+    private boolean needsPlaybackLocks() {
+        // Buffering still needs the loopback server and network. A focus interruption does not.
+        return cachedPlaying || (ownsCarAudio() && wantsPlayback()
+            && carAudio.player().getPlaybackState() == Player.STATE_BUFFERING
+            && carAudio.player().getPlaybackSuppressionReason() == Player.PLAYBACK_SUPPRESSION_REASON_NONE);
+    }
+
+    // Expose only the live controller identity and clock. Signed URLs stay in the service.
+    JSObject currentCarAudio() {
+        if (!ownsCarAudio() || carAudio.player().getPlayerError() != null) {
+            return new JSObject().put("accepted", false);
+        }
+        Player player = carAudio.player();
+        return new JSObject().put("accepted", true)
+            .put("request", carAudioRequest)
+            .put("songKey", cachedSongKey)
+            .put("title", cachedTitle)
+            .put("artist", cachedArtist)
+            .put("album", cachedAlbum)
+            .put("duration", Math.max(0L, player.getDuration()) / 1000.0)
+            .put("position", player.getCurrentPosition() / 1000.0)
+            .put("playWhenReady", player.getPlayWhenReady());
     }
 
     void stopCarAudio(String request) {
@@ -1048,6 +1186,10 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     private void releaseCarAudio() {
         if (carAudio == null) return;
+        mainHandler.removeCallbacks(stopDetachedPlayer);
+        checkpoint.clear();
+        backgroundQueue = null;
+        recoverySource = null;
         CarAudioEngine released = carAudio;
         carAudio = null;
         carAudioRequest = "";
@@ -1072,6 +1214,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
         if (!ownsCarAudio()) return false;
         switch (action) {
             case "play": carAudio.play(); return true;
+            case "next": return advanceWithoutPage(1, false);
+            case "previous": return advanceWithoutPage(-1, false);
             case "pause":
             case "stop": carAudio.pause(); return true;
             case "toggle":
@@ -1096,6 +1240,12 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     private void emit(String action) {
         CarIntegration.note("session:" + action);
+        if (pendingRestore == this && ("stop".equals(action) || "pause".equals(action))) {
+            pendingRestore = null;
+            checkpoint.clear();
+            stopSelf();
+            return;
+        }
         CarIntegration.cancelResumeOnStop(this, action);
         if (resumeColdController(action)) return;
         FoliaNativePlugin.cancelCarCatalogSelection();
@@ -1186,6 +1336,8 @@ public class FoliaPlaybackService extends MediaBrowserService {
 
     @Override
     public void onDestroy() {
+        if (pendingRestore == this) pendingRestore = null;
+        checkpoint.clear();
         carMediaCatalog.stopObserving(catalogChanged);
         recordServiceLifecycle("service-destroy", "Foreground playback service destroyed");
         if (foregroundInstance == this) foregroundInstance = null;
