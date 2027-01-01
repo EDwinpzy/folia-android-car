@@ -242,6 +242,18 @@ public class FoliaPlaybackService extends MediaBrowserService {
         createNotificationChannel();
         mediaSession = new MediaSession(this, "FoliaPlayback");
         mediaSession.setCallback(new MediaSession.Callback() {
+            private void trace(String kind) {
+                String caller = null;
+                if (Build.VERSION.SDK_INT >= 28 && mediaSession != null) {
+                    try {
+                        caller = mediaSession.getCurrentControllerInfo().getPackageName();
+                    } catch (RuntimeException unavailable) {
+                        // Some OEM callbacks lack controller information.
+                    }
+                }
+                CarMediaDiagnostics.record(kind, caller);
+            }
+
             @Override public boolean onMediaButtonEvent(Intent intent) {
                 if (intent == null || !CarIntegration.enabled(FoliaPlaybackService.this, "keys")) {
                     return super.onMediaButtonEvent(intent);
@@ -249,17 +261,21 @@ public class FoliaPlaybackService extends MediaBrowserService {
                 KeyEvent key = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
                 String action = key == null ? null : CarActivity.mediaActionFor(key.getKeyCode());
                 if (action == null) return super.onMediaButtonEvent(intent);
-                if (CarIntegration.accept(FoliaPlaybackService.this, key, "button:", action)) emit(action);
+                if (CarIntegration.accept(FoliaPlaybackService.this, key, "button:", action)) {
+                    trace("button:" + action);
+                    emit(action);
+                }
                 return true;
             }
-            @Override public void onPlay() { emit("play"); }
-            @Override public void onPause() { emit("pause"); }
-            @Override public void onSkipToNext() { emit("next"); }
-            @Override public void onSkipToPrevious() { emit("previous"); }
-            @Override public void onStop() { emit("stop"); }
-            @Override public void onSeekTo(long position) { emitSeek(position); }
-            @Override public void onSkipToQueueItem(long id) { handleQueueSelection(id); }
+            @Override public void onPlay() { trace("play"); emit("play"); }
+            @Override public void onPause() { trace("pause"); emit("pause"); }
+            @Override public void onSkipToNext() { trace("next"); emit("next"); }
+            @Override public void onSkipToPrevious() { trace("previous"); emit("previous"); }
+            @Override public void onStop() { trace("stop"); emit("stop"); }
+            @Override public void onSeekTo(long position) { trace("seek"); emitSeek(position); }
+            @Override public void onSkipToQueueItem(long id) { trace("queue"); handleQueueSelection(id); }
             @Override public void onPlayFromSearch(String query, Bundle extras) {
+                trace("search");
                 CarIntegration.note("session-search");
                 if (!CarIntegration.enabled(FoliaPlaybackService.this, "voice")) return;
                 VoicePlayIntents.readSearch(query, extras).offer();
@@ -287,6 +303,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
                 }
             }
             @Override public void onPlayFromMediaId(String mediaId, Bundle extras) {
+                trace("mediaId");
                 handlePlayFromMediaId(mediaId);
             }
         });
@@ -705,6 +722,7 @@ public class FoliaPlaybackService extends MediaBrowserService {
     public BrowserRoot onGetRoot(String clientPackageName, int clientUid, Bundle rootHints) {
         CarIntegration.note("browser-root");
         CarIntegration.noteBrowserClient(clientPackageName);
+        CarMediaDiagnostics.record("browse", clientPackageName);
         return new BrowserRoot(BROWSER_ROOT_ID, null);
     }
 
@@ -1084,11 +1102,13 @@ public class FoliaPlaybackService extends MediaBrowserService {
                     if (!ready) checkpoint.clear();
                     if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
                         CarIntegration.note("focus-loss");
+                        CarMediaDiagnostics.record("focusLoss", null);
                     }
                 }
 
                 @Override public void onPlaybackSuppressionReasonChanged(int reason) {
                     CarIntegration.note("suppression:" + reason);
+                    CarMediaDiagnostics.record(reason == 0 ? "unsuppressed" : "suppressed", null);
                 }
 
                 @Override public void onEvents(Player player, Player.Events events) {

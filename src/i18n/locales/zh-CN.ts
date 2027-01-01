@@ -302,7 +302,7 @@ export default {
                 refreshFailed: '刷新失败，仍显示上次的报告。',
                 diagnostics: '车机诊断',
                 mediaDiagnostics: '获取并上传媒体诊断',
-                mediaDiagnosticsHint: '生成后自动上传系统版本、可见音乐应用和媒体服务信息。报告不包含设备唯一编号或歌曲内容。',
+                mediaDiagnosticsHint: '生成后自动上传系统版本、可见音乐应用和媒体服务信息。报告不包含设备唯一编号或歌曲内容。还会上传比亚迪音乐中心版本、公开接口匹配结果及最近 15 分钟内最多 32 条媒体事件。',
                 mediaUploaded: '诊断报告已上传。',
                 reportId: '诊断编号：{{id}}',
                 mediaUnconfigured: '报告已生成，云端接收地址尚未配置。',

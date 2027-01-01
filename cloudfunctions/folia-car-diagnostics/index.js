@@ -43,8 +43,34 @@ const appEntry = value => ({
     system: boolean(value.system),
 });
 
+const interfaceNames = items => list(items, 6, item =>
+    matching(item, 16, /^(music|player|search|viewAudio|browser|mediaButton)$/));
+
+const parseMediaDetails = value => {
+    const center = value.center;
+    if (!center || !['ok', 'unavailable'].includes(center.status)) throw new Error('Invalid center');
+    return {
+        center: center.status === 'unavailable' ? { status: 'unavailable' } : {
+            status: 'ok',
+            version: text(center.version, 80),
+            code: matching(center.code, 20, /^-?[0-9]+$/),
+            interfaces: interfaceNames(center.interfaces),
+            failed: interfaceNames(center.failed ?? []),
+        },
+        events: list(value.events, 32, event => {
+            if (!Array.isArray(event) || event.length !== 3 || !Number.isInteger(event[0])
+                || event[0] < 0 || event[0] > 900) throw new Error('Invalid event');
+            return [
+                event[0],
+                matching(event[1], 20, /^(browse|seek|queue|search|mediaId|(?:activity|button):(?:play|pause|next|previous|stop|toggle)|play|pause|next|previous|stop|focusLoss|suppressed|unsuppressed)$/),
+                matching(event[2], 8, /^(byd|systemUI|unknown|other)$/),
+            ];
+        }),
+    };
+};
+
 const parseReport = value => {
-    if (!value || value.schemaVersion !== 1 || !value.device) throw new Error('Invalid report');
+    if (!value || ![1, 2].includes(value.schemaVersion) || !value.device) throw new Error('Invalid report');
     const device = value.device;
     if (!Number.isInteger(device.sdk) || device.sdk < 24 || device.sdk > 100) throw new Error('Invalid SDK');
     const defaultMusic = text(value.defaultMusic, 500);
@@ -54,7 +80,8 @@ const parseReport = value => {
     const foliaSession = matching(value.foliaSession, 100,
         /^(?:foregroundPlayback=false|session=(?:true|false) playing=(?:true|false) native=(?:true|false)(?: suppression=\d+)?)$/);
     return {
-        schemaVersion: 1,
+        schemaVersion: value.schemaVersion,
+        ...(value.schemaVersion === 2 ? parseMediaDetails(value) : {}),
         appVersion: text(value.appVersion, 80),
         device: {
             manufacturer: text(device.manufacturer, 80),

@@ -301,7 +301,7 @@ export default {
                 refreshFailed: 'Không thể làm mới. Vẫn hiển thị báo cáo trước đó.',
                 diagnostics: 'Chẩn đoán tích hợp với xe',
                 mediaDiagnostics: 'Thu thập và tải chẩn đoán đa phương tiện lên',
-                mediaDiagnosticsHint: 'Sau khi thu thập, tự động tải lên phiên bản hệ thống, ứng dụng nhạc hiển thị và dịch vụ đa phương tiện. Báo cáo không chứa mã định danh duy nhất của thiết bị hoặc nội dung bài hát.',
+                mediaDiagnosticsHint: 'Sau khi thu thập, tự động tải lên phiên bản hệ thống, ứng dụng nhạc hiển thị và dịch vụ đa phương tiện. Báo cáo không chứa mã định danh duy nhất của thiết bị hoặc nội dung bài hát. Bao gồm cả phiên bản trung tâm đa phương tiện BYD, giao diện công khai phù hợp và tối đa 32 sự kiện trong 15 phút qua.',
                 mediaUploaded: 'Đã tải báo cáo chẩn đoán lên.',
                 reportId: 'Mã báo cáo: {{id}}',
                 mediaUnconfigured: 'Đã tạo báo cáo. Chưa cấu hình nơi nhận trên đám mây.',

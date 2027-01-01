@@ -6,6 +6,9 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Build;
+import android.os.SystemClock;
+import android.content.pm.PackageInfo;
+import java.util.ArrayDeque;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -25,6 +28,81 @@ import java.util.TreeMap;
 final class CarMediaDiagnostics {
     private static final int MAX_ENTRIES = 80;
     private static final String BROWSER_ACTION = "android.media.browse.MediaBrowserService";
+
+    private static final String CENTER = "com.byd.mediacenter";
+    private static final ArrayDeque<Event> recent = new ArrayDeque<>();
+
+    private static final class Event {
+        final long time = SystemClock.elapsedRealtime();
+        final String kind;
+        final String source;
+
+        Event(String kind, String source) {
+            this.kind = kind;
+            this.source = source;
+        }
+    }
+
+    // Classify callers locally. Never retain raw controller names or command arguments.
+    static synchronized void record(String kind, String pkg) {
+        String source = CENTER.equals(pkg) ? "byd" : "com.android.systemui".equals(pkg)
+            ? "systemUI" : pkg == null ? "unknown" : "other";
+        if (recent.size() >= 32) recent.removeFirst();
+        recent.addLast(new Event(kind, source));
+    }
+
+    static synchronized JSONArray snapshot() {
+        long now = SystemClock.elapsedRealtime();
+        JSONArray events = new JSONArray();
+        for (Event event : recent) {
+            long age = (now - event.time) / 1000;
+            if (age <= 900) events.put(new JSONArray().put(age).put(event.kind).put(event.source));
+        }
+        return events;
+    }
+
+    // Resolve standard intents without starting, binding or sending anything to the OEM app.
+    private static JSONObject center(PackageManager pm) throws JSONException {
+        JSONObject info = new JSONObject();
+        try {
+            PackageInfo pkg = pm.getPackageInfo(CENTER, 0);
+            info.put("version", clean(pkg.versionName, 80));
+            info.put("code", String.valueOf(Build.VERSION.SDK_INT >= 28 ? pkg.getLongVersionCode() : pkg.versionCode));
+            JSONArray interfaces = new JSONArray();
+            info.put("interfaces", interfaces);
+            Intent[] probes = {
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC),
+                new Intent("android.intent.action.MUSIC_PLAYER"),
+                new Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH"),
+                new Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("content://media/external/audio/media/1"), "audio/mpeg"),
+                new Intent(BROWSER_ACTION),
+                new Intent(Intent.ACTION_MEDIA_BUTTON)
+            };
+            String[] names = {"music", "player", "search", "viewAudio", "browser", "mediaButton"};
+            JSONArray failed = new JSONArray();
+            for (int i = 0; i < probes.length; i++) {
+                try {
+                    Intent intent = probes[i].setPackage(CENTER);
+                    List<ResolveInfo> matches = i == 4 ? pm.queryIntentServices(intent, 0)
+                        : i == 5 ? pm.queryBroadcastReceivers(intent, 0) : pm.queryIntentActivities(intent, 0);
+                    for (ResolveInfo match : matches) {
+                        android.content.pm.ComponentInfo component = i == 4 ? match.serviceInfo : match.activityInfo;
+                        if (component != null && component.exported && CENTER.equals(component.packageName)) {
+                            interfaces.put(names[i]);
+                            break;
+                        }
+                    }
+                } catch (RuntimeException restricted) {
+                    failed.put(names[i]);
+                }
+            }
+            info.put("failed", failed);
+            info.put("status", "ok");
+        } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
+            return new JSONObject().put("status", "unavailable");
+        }
+        return info;
+    }
 
     private static String clean(CharSequence value, int limit) {
         if (value == null) return "";
@@ -58,7 +136,9 @@ final class CarMediaDiagnostics {
     static JSONObject collect(Context context, JSONObject state) throws JSONException {
         PackageManager pm = context.getPackageManager();
         JSONObject report = new JSONObject();
-        report.put("schemaVersion", 1);
+        report.put("schemaVersion", 2);
+        report.put("center", center(pm));
+        report.put("events", state.getJSONArray("events"));
         try {
             report.put("appVersion", clean(pm.getPackageInfo(context.getPackageName(), 0).versionName, 80));
         } catch (PackageManager.NameNotFoundException ignored) {
