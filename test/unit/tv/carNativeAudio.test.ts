@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { openCarNativeAudio, prebufferCarAudio } from '../../../src/car/carNativeAudio';
+import { openCarNativeAudio, prebufferCarAudio, readCarNativeSession, songFromCarSession } from '../../../src/car/carNativeAudio';
+import { sendCarBackgroundQueue } from '../../../src/car/carBackgroundQueue';
 
 // This fixture exercises the real Capacitor selection and races without a native player.
 const bridge = vi.fn();
@@ -22,6 +23,54 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 const url = 'http://127.0.0.1:39211/audio/1';
+
+it('prepares the first song after the tail of a long repeating list', async () => {
+    const songs = Array.from({ length: 20 }, (_, i) => ({
+        id: String(i), name: String(i), artists: [], album: { id: '', name: '' }, durationMs: 5000,
+        sourceRef: { kind: 'online' as const, providerId: 'netease', mediaId: String(i) },
+    }));
+    bridge.mockResolvedValueOnce({
+        accepted: true, request: 'tail', songKey: 'online:netease:19', position: 4, playWhenReady: true,
+    }).mockResolvedValueOnce({ accepted: true });
+    await sendCarBackgroundQueue(songs, 19, false, false, undefined, new AbortController().signal,
+        { songKey: 'online:netease:0', audio: { audioUrl: url } });
+    const payload = bridge.mock.calls[1][0] as { index: number; items: { songKey: string; url?: string }[] };
+    expect(payload.items).toHaveLength(16);
+    expect(payload.items[payload.index + 1]).toMatchObject({ songKey: 'online:netease:0', url });
+});
+
+it('waits for sticky recovery before deciding there is no player to attach', async () => {
+    bridge.mockResolvedValueOnce({ accepted: false, restoring: true }).mockResolvedValueOnce({
+        accepted: true, request: 'recovered', songKey: 'local:lost', position: 42, playWhenReady: true, title: 'Song',
+    });
+    const pending = readCarNativeSession();
+    await vi.advanceTimersByTimeAsync(150);
+    const live = await pending;
+    expect(live?.request).toBe('recovered');
+    expect(live && songFromCarSession(live)).toMatchObject({ name: 'Song', localRef: { songId: 'lost' } });
+    expect(bridge).toHaveBeenCalledTimes(2);
+});
+
+it('reattaches to the service clock and receives background completion without loading or seeking', async () => {
+    bridge.mockResolvedValueOnce({ accepted: true, request: 'running', songKey: 'local:1', playWhenReady: true, position: 24 })
+        .mockResolvedValueOnce({ accepted: true, position: 25, state: 'playing', playWhenReady: true })
+        .mockResolvedValue({ accepted: true, position: 26, state: 'ended', playWhenReady: true });
+    const live = await readCarNativeSession();
+    expect(live).toEqual({ request: 'running', songKey: 'local:1', playing: true, position: 24 });
+    const onState = vi.fn();
+    const session = openCarNativeAudio('', 'local:1', true, 24, onState, vi.fn(), undefined, live?.request);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onState).toHaveBeenCalledWith(expect.objectContaining({ position: 25, state: 'playing' }));
+    const notifyEnded = listen.mock.calls[0][1] as (event: { request: string }) => void;
+    notifyEnded({ request: 'running' });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(onState).toHaveBeenCalledTimes(2);
+    expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'ended' }));
+    for (const [command] of bridge.mock.calls.slice(1)) {
+        expect(command).toEqual({ action: 'state', request: 'running' });
+    }
+    session?.dispose();
+});
 
 it('leaves direct remote streams and blobs in the WebView', () => {
     expect(openCarNativeAudio('blob:test', 'x', true, 0, vi.fn(), vi.fn())).toBeNull();

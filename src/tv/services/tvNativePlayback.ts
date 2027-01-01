@@ -56,8 +56,18 @@ export type TvNativePlaybackPlugin = {
         songKey?: string;
         play?: boolean;
         position?: number;
+        items?: (Omit<TvNativePlaybackQueueItem, 'coverUrl' | 'index'> & { url?: string })[];
+        index?: number;
+        repeat?: boolean;
+        wrap?: boolean;
     }) => Promise<{
         accepted: boolean;
+        request?: string;
+        songKey?: string;
+        restoring?: boolean;
+        title?: string;
+        artist?: string;
+        album?: string;
         state?: 'loading' | 'playing' | 'paused' | 'ended' | 'error';
         playWhenReady?: boolean;
         position?: number;

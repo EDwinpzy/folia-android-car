@@ -14,6 +14,7 @@ import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
+import android.webkit.WebViewRenderProcess;
 
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.Lifecycle;
@@ -25,17 +26,92 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 @RunWith(AndroidJUnit4.class)
 public class CarAudioEngineTest {
+    @Test public void detachedQueueKeepsOrderAndNeverOpensUnregisteredSources() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        LocalAudioServer server = LocalAudioServer.forCar(context);
+        String base = "http://127.0.0.1:" + server.start();
+        JSONArray rows = new JSONArray()
+            .put(new JSONObject().put("songKey", "local:a"))
+            .put(new JSONObject().put("songKey", "local:b").put("url", base + "/audio/imported-b.wav"))
+            .put(new JSONObject().put("songKey", "invalid").put("url", "https://example.org/unregistered"));
+        CarBackgroundQueue queue = CarBackgroundQueue.fromBridge(server, rows, 0, false, false, "local:a", "/audio/imported-a.wav");
+        CarBackgroundQueue restored = CarBackgroundQueue.decode(queue.encode(), "local:a");
+        assertNull(CarBackgroundQueue.decode(queue.encode(), "other"));
+        assertNull(restored.step(-1, false));
+        CarBackgroundQueue next = restored.step(1, true);
+        assertEquals("local:b", next.current().getString("key"));
+        rows.getJSONObject(1).remove("url");
+        CarBackgroundQueue rebuilt = CarBackgroundQueue.fromBridge(server, rows, 0, false, false, "local:a", "/audio/imported-a.wav");
+        assertNull(rebuilt.step(1, true));
+        rebuilt.retainPrepared(restored);
+        assertEquals("local:b", rebuilt.step(1, true).current().getString("key"));
+        rows.getJSONObject(1).put("url", base + "/audio/imported-b.wav");
+        assertEquals("local:a", next.step(-1, false).current().getString("key"));
+        assertNull(next.step(1, true));
+        CarBackgroundQueue repeat = CarBackgroundQueue.fromBridge(server, rows, 0, true, false, "local:a", "/audio/imported-a.wav");
+        assertEquals("local:a", repeat.step(1, true).current().getString("key"));
+        assertEquals("local:b", repeat.step(1, false).current().getString("key"));
+    }
+
+    @Test public void recoveryIsOneShotAndNeverReusesHeadersOrAnOldBoot() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        LocalAudioServer server = LocalAudioServer.forCar(context);
+        String url = "https://music.126.net/qa-audio?expires=example";
+        Uri registered = Uri.parse(server.registerRemoteAudio(url));
+        assertEquals(url, server.recoverySource(registered));
+        Uri withHeaders = Uri.parse(server.registerRemoteAudio(url, Collections.singletonMap("X-Test", "demo"), false));
+        assertNull(server.recoverySource(withHeaders));
+        assertNull(server.recoverySource(Uri.parse("http://127.0.0.1:0/audio/1")));
+        assertTrue(CarPlaybackRecovery.recent(2, 2, 12_000L));
+        assertTrue(!CarPlaybackRecovery.recent(3, 2, 100L));
+        assertTrue(!CarPlaybackRecovery.recent(2, 2, 46_000L));
+        assertTrue(!CarPlaybackRecovery.recent(2, 2, -1L));
+
+        CarPlaybackRecovery writer = new CarPlaybackRecovery(context);
+        CarPlaybackRecovery reader = new CarPlaybackRecovery(context);
+        String path = "/audio/imported-qa.wav";
+        try {
+            writer.save(path, "local:qa", "Test", "", "", 12000L, 40000L, "");
+            CarPlaybackRecovery.Track track = consume(reader);
+            assertNotNull(track);
+            assertEquals(path, server.recoverySource(track.uri));
+            assertEquals(12000L, track.data.getLong("position"));
+            assertNull(consume(reader));
+            writer.save(path, "local:qa", "Test", "", "", 12000L, 40000L, "");
+            writer.clear();
+            assertNull(consume(reader));
+        } finally {
+            writer.clear();
+        }
+    }
+
+    private static CarPlaybackRecovery.Track consume(CarPlaybackRecovery recovery) throws InterruptedException {
+        AtomicReference<CarPlaybackRecovery.Track> result = new AtomicReference<>();
+        CountDownLatch ready = new CountDownLatch(1);
+        recovery.consume(track -> {
+            result.set(track);
+            ready.countDown();
+        });
+        assertTrue(ready.await(8, TimeUnit.SECONDS));
+        return result.get();
+    }
+
     @Test public void preparesPlaysSeeksAndReplacesLocalAudio() throws IOException {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         File first = silentClip(context, 8);
@@ -150,21 +226,45 @@ public class CarAudioEngineTest {
                 assertTrue(service.loadCarAudio(Uri.fromFile(file), "local:before-metadata", "test1", 0L, false));
                 assertNotNull(service.carAudioPlayer("test1"));
                 assertTrue(service.loadCarAudio(Uri.fromFile(file), "local:service-test", "test2", 1000L, true));
+                assertTrue(FoliaPlaybackService.getPowerDiagnostic(), FoliaPlaybackService.getPowerDiagnostic().contains("wake=held"));
                 assertNull(service.carAudioPlayer("test1"));
                 controller.set(new MediaController(context, service.getSessionToken()));
             });
             await(() -> mediaState(controller, PlaybackState.STATE_PLAYING));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                AtomicReference<CarActivity> original = new AtomicReference<>();
+                scenario.onActivity(activity -> {
+                    original.set(activity);
+                    WebViewRenderProcess renderer = activity.getBridge().getWebView().getWebViewRenderProcess();
+                    assertNotNull(renderer);
+                    assertTrue(renderer.terminate());
+                });
+                await(() -> original.get().isDestroyed());
+                await(() -> FoliaPlaybackService.foregroundInstance().carAudioPlayer("test2") != null
+                    && FoliaPlaybackService.foregroundInstance().carAudioPlayer("test2").getCurrentPosition() > 1800L);
+            }
             scenario.moveToState(Lifecycle.State.CREATED);
             await(() -> mediaState(controller, PlaybackState.STATE_PLAYING));
             onMain(() -> controller.get().getTransportControls().pause());
             await(() -> mediaState(controller, PlaybackState.STATE_PAUSED));
+            onMain(() -> assertTrue(FoliaPlaybackService.getPowerDiagnostic().contains("wake=released")));
             onMain(() -> controller.get().getTransportControls().seekTo(7000L));
             await(() -> Math.abs(controller.get().getPlaybackState().getPosition() - 7000L) <= 150L);
             onMain(() -> controller.get().getTransportControls().play());
             await(() -> mediaState(controller, PlaybackState.STATE_PLAYING));
-            onMain(FoliaPlaybackService::releaseCarAudioAfterRendererLoss);
+            onMain(() -> FoliaPlaybackService.foregroundInstance().onTaskRemoved(new Intent()));
+            await(() -> FoliaPlaybackService.foregroundInstance() != null
+                && FoliaPlaybackService.foregroundInstance().carAudioPlayer("test2").getCurrentPosition() > 8000L);
+            onMain(() -> {
+                FoliaPlaybackService service = FoliaPlaybackService.foregroundInstance();
+                assertEquals("test2", service.currentCarAudio().getString("request"));
+                assertTrue(service.currentCarAudio().getBoolean("playWhenReady", false));
+                controller.get().getTransportControls().pause();
+            });
             await(() -> mediaState(controller, PlaybackState.STATE_PAUSED));
-            onMain(() -> assertNull(FoliaPlaybackService.foregroundInstance().carAudioPlayer("test2")));
+            onMain(() -> FoliaPlaybackService.foregroundInstance().onTaskRemoved(new Intent()));
+            await(() -> FoliaPlaybackService.foregroundInstance() == null);
+            scenario.moveToState(Lifecycle.State.RESUMED);
         } finally {
             context.stopService(start);
             file.delete();

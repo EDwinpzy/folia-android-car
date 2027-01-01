@@ -1,7 +1,8 @@
 // src/tv/hooks/useTvPlaybackQueue.ts
 
 import { consumeBootResume } from '../../car/androidCarSettings';
-import { prebufferCarAudio } from '../../car/carNativeAudio';
+import { prebufferCarAudio, readCarNativeSession, songFromCarSession } from '../../car/carNativeAudio';
+import { sendCarBackgroundQueue } from '../../car/carBackgroundQueue';
 import { carFailureNext } from '../../car/carFailureSkip';
 import { isCarWeakConnection, watchCarNetwork } from '../../car/carNetworkRecovery';
 import { editUpcomingCarQueue, type CarQueueEdit } from '../../car/carQueueEdit';
@@ -706,10 +707,14 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         restoredRef.current = true;
         const initialRevision = playbackRevisionRef.current;
         void Promise.all([
-            getFromCache<SongResult>('last_song'),
-            getFromCache<SongResult[]>('last_queue'),
+            getFromCache<SongResult>('last_song').catch(() => null),
+            getFromCache<SongResult[]>('last_queue').catch(() => null),
             isCar ? consumeBootResume() : false,
-        ]).then(([lastSong, lastQueue, bootResume]) => {
+            isCar ? readCarNativeSession() : null,
+        ]).then(([savedSong, lastQueue, bootResume, live]) => {
+            const lastSong = live && (!savedSong || getPlaybackSongKey(savedSong) !== live.songKey)
+                ? lastQueue?.find(item => getPlaybackSongKey(item) === live.songKey) ?? songFromCarSession(live)
+                : savedSong;
             if (
                 !mountedRef.current
                 || !lastSong
@@ -720,7 +725,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             const carMatch = isCar ? matchCarQueue(lastSong, cachedQueue) : null;
             const restoredQueue = carMatch?.queue ?? cachedQueue;
             const bookmark = isCar ? readCarPosition(lastSong, restoredQueue) : null;
-            if (bookmark) currentTime.set(bookmark.seconds);
+            if (live || bookmark) currentTime.set(live?.position ?? bookmark?.seconds ?? 0);
             const restoredIndex = bookmark?.index ?? carMatch?.index ?? Math.max(0, restoredQueue.findIndex(song => (
                 isLocalPlaybackSong(song) && isLocalPlaybackSong(lastSong)
                     ? song.localRef?.songId === lastSong.localRef?.songId
@@ -728,7 +733,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
             )));
             const autoResume = playbackRevisionRef.current === initialRevision
                 && (bootResume || useCarPlaybackSettingsStore.getState().autoResumeOnLaunch);
-            if (isCar && (playBeforeRestore.current || autoResume)) {
+            if (isCar && !live && (playBeforeRestore.current || autoResume)) {
                 startPlayback(restoredQueue, restoredIndex, bookmark?.seconds ?? 0);
                 return;
             }
@@ -741,6 +746,46 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                 && requestIdRef.current === restoreRequestId
                 && tvSongRef.current === lastSong
             );
+            if (live) {
+                // This is an existing session, even when the user paused it via the car controls.
+                if (lastSong !== savedSong) void saveToCache('last_song', lastSong).catch(() => undefined);
+                const unchanged = playbackRevisionRef.current === initialRevision;
+                if (unchanged) wantsPlayback.current = live.playing;
+                pendingPosition.current = live.position;
+                let saved = -1;
+                loadSource('', live.playing, live.position, {
+                    songKey: live.songKey,
+                    existingRequest: live.request,
+                    onWeakNetworkStall: position => {
+                        if (!isRestoreCurrent() || !wantsPlayback.current) return false;
+                        const provider = getOnlineProviderIdForSong(lastSong);
+                        if (!provider) return false;
+                        const levels = omni.getAudioQualityLevels(provider);
+                        const index = levels.indexOf(omni.resolveAudioQuality(provider, audioQuality));
+                        if (index <= 0) return false;
+                        startPlayback(queueRef.current, indexRef.current, position, 1, [], levels[index - 1]);
+                        return true;
+                    },
+                    onPosition: seconds => {
+                        pendingPosition.current = seconds;
+                        if (seconds === saved || (seconds !== 0 && Math.abs(seconds - saved) < 1)) return;
+                        saved = seconds;
+                        saveCarPosition(live.songKey, restoredIndex, seconds);
+                    },
+                    onDisconnected: (position, play) => {
+                        if (!isRestoreCurrent()) return;
+                        if (play && wantsPlayback.current) startPlayback(queueRef.current, indexRef.current, position);
+                        else fail();
+                    },
+                });
+                if (!unchanged) {
+                    if (playBeforeRestore.current) {
+                        wantsPlayback.current = true;
+                        void resume();
+                    } else if (!wantsPlayback.current) pauseTransport();
+                }
+                playBeforeRestore.current = false;
+            }
             void (async () => {
                 const localSong = isLocalPlaybackSong(lastSong) && lastSong.localRef?.songId
                     ? (await getLocalSong(lastSong.localRef.songId)) ?? null
@@ -761,7 +806,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         }).catch(() => undefined).finally(() => {
             if (mountedRef.current && isCar) setQueueRestored(true);
         });
-    }, [commitQueue, currentTime, isCar, startPlayback, userId]);
+    }, [audioQuality, commitQueue, currentTime, fail, isCar, loadSource, pauseTransport, resume, startPlayback, userId]);
 
     useEffect(() => {
         mountedRef.current = true;
@@ -793,6 +838,18 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     useEffect(() => {
         currentStatusRef.current = transport.status;
     }, [transport.status]);
+
+    useEffect(() => {
+        if (!isCar || !transport.nativeMedia || transport.status !== 'playing' || currentIndex < 0) return;
+        const controller = new AbortController();
+        const shuffle = playMode === 'shuffle' && !personalFmActive && queue.length > 1;
+        const planned = shuffle ? resolvePlannedShuffleNext(queue, currentIndex) : undefined;
+        const cached = carPrefetchRef.current;
+        void sendCarBackgroundQueue(queue, currentIndex, playMode === 'single' && !personalFmActive,
+            personalFmActive, planned, controller.signal, cached?.account === prefetchAccount ? cached : undefined);
+        return () => controller.abort();
+    }, [isCar, queue, currentIndex, personalFmActive, playMode, prefetchAccount, resolvePlannedShuffleNext,
+        transport.nativeMedia, transport.status]);
 
     useEffect(() => {
         if (!isCar || transport.status !== 'playing' || (playMode !== 'list' && playMode !== 'shuffle') || currentIndex < 0
@@ -828,6 +885,9 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
                     audio,
                     audioUrlFetchedAt: Date.now(),
                 };
+                void sendCarBackgroundQueue(queue, currentIndex, false, personalFmRef.current !== null,
+                    playMode === 'shuffle' && !personalFmRef.current ? nextIndex : undefined,
+                    controller.signal, carPrefetchRef.current);
                 if (currentStatusRef.current === 'playing' && !isCarWeakConnection() && !document.hidden) {
                     prebufferCarAudio(audio.audioUrl, controller.signal);
                 }

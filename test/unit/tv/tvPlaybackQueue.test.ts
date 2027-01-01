@@ -54,6 +54,8 @@ import {
 import type { TvAudioTransport } from '@/tv/hooks/useTvAudioTransport';
 import { TvPlaybackSourceError } from '@/tv/services/tvPlaybackSource';
 import { useAudioSettingsStore } from '@/stores/useAudioSettingsStore';
+import { useCarPlaybackSettingsStore } from '@/stores/useCarPlaybackSettingsStore';
+import * as carNativeAudio from '@/car/carNativeAudio';
 import { useOnlineProviderAccountStore } from '@/stores/useOnlineProviderAccountStore';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -563,6 +565,54 @@ it('car preserves entitlement-required failure without silent quality downgrade'
 });
 
 describe('car cold media controls', () => {
+    it('attaches to native playback when the song and queue caches are unavailable', async () => {
+        const transport = createTransport();
+        transport.currentTime.set = vi.fn();
+        mocks.getFromCache.mockRejectedValue(new Error('unavailable'));
+        vi.spyOn(carNativeAudio, 'readCarNativeSession').mockResolvedValue({
+            request: 'active', songKey: 'online:netease:123', playing: true, position: 9,
+            title: 'Song', artist: 'Artist', album: 'Album', duration: 60,
+        });
+        await renderQueue(transport, true);
+        expect(queue.currentSong).toMatchObject({ name: 'Song', sourceRef: { providerId: 'netease', mediaId: '123' } });
+        expect(transport.loadSource).toHaveBeenCalledWith('', true, 9, expect.objectContaining({ existingRequest: 'active' }));
+        expect(vi.mocked(transport.loadSource).mock.calls[0][3]?.onWeakNetworkStall).toBeTypeOf('function');
+        expect(mocks.loadTvSongAudio).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])('uses the live service instead of the launch preference (playing=%s)', async playing => {
+        const transport = createTransport();
+        const setClock = vi.fn();
+        transport.currentTime.set = setClock;
+        const songs = [onlineSong('stale'), onlineSong('active')];
+        mocks.getFromCache.mockImplementation((key: string) => Promise.resolve(key === 'last_song' ? songs[0] : songs));
+        vi.spyOn(carNativeAudio, 'readCarNativeSession').mockResolvedValue({
+            request: 'running', songKey: 'online:netease:active', playing, position: 37,
+            title: 'active', artist: '', album: '', duration: 60,
+        });
+        const previous = useCarPlaybackSettingsStore.getState().autoResumeOnLaunch;
+        useCarPlaybackSettingsStore.setState({ autoResumeOnLaunch: !playing });
+        try {
+            await renderQueue(transport, true);
+            expect(queue.currentIndex).toBe(1);
+            expect(queue.currentSong?.id).toBe('active');
+            expect(mocks.saveToCache).toHaveBeenCalledWith('last_song', songs[1]);
+            expect(setClock).toHaveBeenCalledWith(37);
+            expect(transport.loadSource).toHaveBeenCalledWith('', playing, 37, expect.objectContaining({
+                existingRequest: 'running', songKey: 'online:netease:active',
+            }));
+            expect(mocks.loadTvSongAudio).not.toHaveBeenCalled();
+            expect(transport.resume).not.toHaveBeenCalled();
+            await act(async () => {
+                queue.handleEnded();
+                await settleQueue();
+            });
+            expect(mocks.loadTvSongAudio).toHaveBeenCalledTimes(playing ? 1 : 0);
+        } finally {
+            useCarPlaybackSettingsStore.setState({ autoResumeOnLaunch: previous });
+        }
+    });
+
     it.each([true, false])('keeps the last command during restore (pause=%s)', async paused => {
         const transport = createTransport();
         const song = onlineSong('saved');

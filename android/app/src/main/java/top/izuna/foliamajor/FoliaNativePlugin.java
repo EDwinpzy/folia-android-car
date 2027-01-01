@@ -153,6 +153,7 @@ public class FoliaNativePlugin extends Plugin {
     public void load() {
         instance = this;
         String surface = surfaceForActivity(getActivity());
+        if ("car".equals(surface)) localAudioServer = LocalAudioServer.forCar(getContext());
         if (!"auto".equals(surface)) {
             activePlugins.put(surface, this);
         }
@@ -165,6 +166,7 @@ public class FoliaNativePlugin extends Plugin {
         String surface = surfaceForActivity(getActivity());
         if (!"auto".equals(surface)) {
             if (activePlugins.remove(surface, this) && "car".equals(surface)) {
+                FoliaPlaybackService.carPageClosed();
                 CarMediaCatalog.get(getContext()).clearSessionGroups();
             }
         }
@@ -181,6 +183,10 @@ public class FoliaNativePlugin extends Plugin {
     static boolean hasMediaListener() {
         FoliaNativePlugin plugin = instance;
         return plugin != null && plugin.getActivity() != null && plugin.hasListeners("mediaAction");
+    }
+
+    static boolean hasCarPage() {
+        return activePlugins.containsKey("car");
     }
 
     static void emitMediaAction(String action) {
