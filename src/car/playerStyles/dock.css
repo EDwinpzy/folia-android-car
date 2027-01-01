@@ -244,6 +244,12 @@ html.legacy-flex-gap .tv-app.is-car .car-themed-player .tv-control-transport but
     margin-right: 4%;
 }
 
+.tv-app.is-car .car-themed-player:not([data-car-dock="liquidMesh"]) .car-control-actions [data-tv-focus-key="controls-like"] {
+    position: relative;
+    right: clamp(4px, 0.6vw, 10px);
+    right: clamp(4px, 0.6cqw, 10px);
+}
+
 .tv-app.is-car .car-themed-player .tv-control-buttons button:not(.is-primary) {
     width: min(var(--car-player-action-size), var(--car-control-width));
     min-width: 0;
