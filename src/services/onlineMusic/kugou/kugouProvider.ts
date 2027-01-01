@@ -495,7 +495,7 @@ const getKugouRecommendationPage = async (
     const data = collection?.providerData;
     const songs = (data ? kugouRecommendationTrackCache.get(data) : undefined)
         ?? (await getKugouRecommendationCard(cardId)).songs;
-    if (data) kugouRecommendationTrackCache.set(data, songs);
+    if (data && songs.length > 0) kugouRecommendationTrackCache.set(data, songs);
     const items = songs.slice(offset, offset + limit);
     return {
         items,

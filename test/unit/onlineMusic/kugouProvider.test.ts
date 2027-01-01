@@ -2019,6 +2019,7 @@ describe('kugouProvider', () => {
         requestMock.mockImplementation(async (operation: string, params: Record<string, unknown>) => {
             if (operation !== 'top_card_youth') return {};
             if (params.card_id === 3001 && batch === 'failed') throw new Error('unavailable');
+            if (batch === 'empty') return { data: { song_list: [] } };
             return { data: { song_list: [{ hash: batch, name: batch }] } };
         });
         const first = (await kugouProvider.recommendations?.getRecommendedCollections?.(30))
@@ -2034,6 +2035,8 @@ describe('kugouProvider', () => {
         const failed = (await kugouProvider.recommendations?.getRecommendedCollections?.(30))
             ?.find(item => item.id === 'kugou-card-3001');
         expect(failed?.recommendationKind).toBe('personal-exclusive');
+        batch = 'empty';
+        expect((await read(failed))?.items).toEqual([]);
         batch = 'retried';
         expect((await read(failed))?.items[0].id).toBe('RETRIED');
     });
