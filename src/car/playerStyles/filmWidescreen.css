@@ -8,7 +8,8 @@
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"],
 .tv-app.is-car.is-queue-open .car-themed-player[data-car-dock="filmWidescreen"] {
     --film-dock-h: calc(clamp(118px, 19.5vh, 156px) + env(safe-area-inset-bottom));
-    --film-fade-color: rgba(11, 10, 9, 0.46);
+    --film-backdrop-opacity: 0.94;
+    --film-fade-color: rgba(11, 10, 9, 0.95);
     grid-template-rows: minmax(0, 1fr) var(--film-dock-h);
 }
 
@@ -38,12 +39,9 @@ html[data-car-perf="eco"] .car-themed-player[data-car-dock="filmWidescreen"] .ca
 .car-themed-player[data-car-dock="filmWidescreen"] .car-backdrop-tint {
     background: linear-gradient(
         180deg,
-        rgba(11, 10, 9, 0.3) 0%,
-        rgba(11, 10, 9, 0.04) 8%,
-        rgba(11, 10, 9, 0.04) 24%,
-        rgba(11, 10, 9, 0.12) 52%,
-        rgba(11, 10, 9, 0.32) 76%,
-        rgba(11, 10, 9, 0.42) 91%,
+        rgba(11, 10, 9, var(--film-backdrop-opacity)) 0%,
+        rgba(11, 10, 9, var(--film-backdrop-opacity)) 52%,
+        var(--film-fade-color) 78%,
         var(--film-fade-color) 98%,
         var(--film-fade-color) 100%
     );
@@ -168,21 +166,19 @@ html[data-car-perf="eco"] .car-themed-player[data-car-dock="filmWidescreen"] .ca
 }
 
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] {
-    --film-fade-color: rgba(var(--liquid-base-rgb), 0.46);
+    --film-fade-color: rgba(var(--liquid-base-rgb), 0.95);
 }
 
 .car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] .car-backdrop-tint {
-    background: linear-gradient(
-        180deg,
-        rgba(var(--liquid-base-rgb), 0.34) 0%,
-        rgba(var(--liquid-glow-primary-rgb), 0.14) 16%,
-        rgba(var(--liquid-glow-secondary-rgb), 0.14) 38%,
-        rgba(var(--liquid-base-rgb), 0.2) 58%,
-        rgba(var(--liquid-base-rgb), 0.34) 78%,
-        rgba(var(--liquid-base-rgb), 0.42) 91%,
-        var(--film-fade-color) 98%,
-        var(--film-fade-color) 100%
-    );
+    background:
+        linear-gradient(
+            180deg,
+            transparent 0%,
+            rgba(var(--liquid-glow-primary-rgb), 0.10) 16%,
+            rgba(var(--liquid-glow-secondary-rgb), 0.10) 38%,
+            transparent 58%
+        ),
+        rgba(var(--liquid-base-rgb), var(--film-backdrop-opacity));
 }
 
 .car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] .car-player-title,
