@@ -20,8 +20,10 @@ import type { OnlineProviderId } from '../types/onlineMusic';
 import { useCarPlayerEntrance } from './carMotion';
 import { CarCrossfadeImage, useCarDockSoftTransitions } from './CarCrossfadeCover';
 import { CarPlayerCover } from './CarPlayerCover';
-import { resolveCarPerformanceTier } from './carPerformance';
+import { getCarTargetFps, resolveCarPerformanceTier } from './carPerformance';
 import { CarSpectrumCanvas } from './CarSpectrumCanvas';
+import { CarActiveLyric } from './CarActiveLyric';
+import { useCarLyricClock } from './useCarLyricClock';
 
 const LYRIC_ANCHOR_RATIO = 0.45;
 const SCRUB_SETTLE_MS = 280;
@@ -29,8 +31,6 @@ const DRAG_THRESHOLD_PX = 10;
 const EDGE_QUEUE_SWIPE_MIN_PX = 48;
 const EDGE_QUEUE_ZONE_MIN_PX = 72;
 const EDGE_QUEUE_ZONE_RATIO = 0.12;
-
-const clampProgress = (value: number): number => Math.min(1, Math.max(0, value));
 
 const hasCarDockMetaLayout = (dock: CarPlayerLook['dock']): boolean => (
     dock === 'vinyl' || dock === 'violetLyrics' || dock === 'filmWidescreen'
@@ -179,21 +179,25 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
         resolveCarPerformanceTier() === 'eco' ? TV_COVER_SIZE.card : TV_COVER_SIZE.backdrop);
     const coverPreview = resolveTvSongCoverUrl(song, TV_COVER_SIZE.card);
     const lines = player.status === 'error' ? undefined : player.lyrics?.lines;
+    const reducedMotion = useReducedMotion();
+    const [lyricFps] = useState(() => getCarTargetFps(resolveCarPerformanceTier()));
+    const lyricTime = useCarLyricClock(player.currentTime, {
+        playing: player.status === 'playing', enabled: Boolean(lines?.length), native: Boolean(player.nativeMedia),
+        reducedMotion: Boolean(reducedMotion), fps: lyricFps, trackKey: song ? getPlaybackSongKey(song) : '',
+    });
     const isVinyl = look.dock === 'vinyl';
     const isLiquidMesh = look.dock === 'liquidMesh';
     const isFilmWidescreen = look.dock === 'filmWidescreen';
     const hasCoverBackdrop = isLiquidMesh || isFilmWidescreen;
     const backdropUrl = cover || coverPreview;
-    const reducedMotion = useReducedMotion();
     const [cursor, setCursor] = useState(() => ({
-        lines, index: lines ? findTvActiveLineIndex(lines, player.currentTime.get()) : -1,
+        lines, index: lines ? findTvActiveLineIndex(lines, lyricTime.get()) : -1,
     }));
     const [scrubIndex, setScrubIndex] = useState<number | null>(null);
     const cursorRef = useRef(cursor);
     const scrubIndexRef = useRef<number | null>(null);
     const viewportRef = useRef<HTMLDivElement>(null);
     const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
-    const activeTextRef = useRef<HTMLSpanElement>(null);
     const userScrubbingRef = useRef(false);
     const pointerDownRef = useRef(false);
     const lyricDragRef = useRef<{ id: number; startY: number; startScrollTop: number; pointerType: string; moved: boolean } | null>(null);
@@ -201,7 +205,6 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
     const lastLinesRef = useRef(lines);
     const lastDockRef = useRef<string | null>(null);
     const rowCentersRef = useRef<number[]>([]);
-    const lastProgressCssRef = useRef<{ element: HTMLSpanElement; value: string } | null>(null);
 
     const clearSettleTimer = useCallback(() => {
         if (settleTimerRef.current !== null) {
@@ -210,32 +213,16 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
         }
     }, []);
 
-    const syncLyricProgress = useCallback((time: number, lineIndex: number) => {
-        const activeText = activeTextRef.current;
-        if (!activeText || !lines || lineIndex < 0 || lineIndex >= lines.length) return;
-        const line = lines[lineIndex];
-        const start = line.startTime;
-        const nextStart = lines[lineIndex + 1]?.startTime;
-        const rawEnd = line.endTime > start ? line.endTime : (nextStart && nextStart > start ? nextStart : start + 4);
-        const ratio = clampProgress((time - start) / Math.max(0.25, rawEnd - start));
-        const nextValue = `${(ratio * 100).toFixed(1)}%`;
-        if (lastProgressCssRef.current?.element !== activeText || lastProgressCssRef.current.value !== nextValue) {
-            lastProgressCssRef.current = { element: activeText, value: nextValue };
-            activeText.style.setProperty('--car-lyric-progress', nextValue);
-        }
-    }, [lines]);
-
     const updateCursor = (time: number) => {
         const nextIndex = lines ? findTvActiveLineIndex(lines, time) : -1;
         if (cursorRef.current.lines !== lines || cursorRef.current.index !== nextIndex) {
             cursorRef.current = { lines, index: nextIndex };
             setCursor(cursorRef.current);
         }
-        syncLyricProgress(time, nextIndex);
     };
-    useMotionValueEvent(player.currentTime, 'change', updateCursor);
+    useMotionValueEvent(lyricTime, 'change', updateCursor);
     useEffect(() => {
-        const time = player.currentTime.get();
+        const time = lyricTime.get();
         const nextIndex = lines ? findTvActiveLineIndex(lines, time) : -1;
         if (cursorRef.current.lines !== lines || cursorRef.current.index !== nextIndex) {
             cursorRef.current = { lines, index: nextIndex };
@@ -243,14 +230,12 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
         }
         if (lastLinesRef.current !== lines) {
             lastLinesRef.current = lines;
-            lastProgressCssRef.current = null;
             userScrubbingRef.current = false;
             scrubIndexRef.current = null;
             setScrubIndex(null);
             clearSettleTimer();
         }
-        syncLyricProgress(time, nextIndex);
-    }, [clearSettleTimer, lines, player.currentTime, syncLyricProgress]);
+    }, [clearSettleTimer, lines, lyricTime]);
 
     useEffect(() => () => clearSettleTimer(), [clearSettleTimer]);
 
@@ -447,14 +432,13 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
         const recenter = () => {
             if (userScrubbingRef.current) return;
             scrollToLine(index >= 0 ? index : 0, behavior);
-            syncLyricProgress(player.currentTime.get(), index);
         };
         recenter();
         if (typeof ResizeObserver === 'undefined') return;
         const observer = new ResizeObserver(recenter);
         observer.observe(viewport);
         return () => observer.disconnect();
-    }, [index, lines, look.dock, player.currentTime, scrollToLine, syncLyricProgress]);
+    }, [index, lines, look.dock, scrollToLine]);
 
     const songName = song?.name || t('tv.player.noSong');
     const artist = song ? getSongArtistLabel(song) || t('localMusic.unknownArtist') : t('tv.home.chooseSong');
@@ -593,17 +577,17 @@ const CarThemedStage = ({ player, look, dockMetaLayout, pageRef, queueOpen, artR
                                                 tabIndex={-1}
                                                 ref={node => { rowRefs.current[lineIndex] = node; }}
                                                 className={`car-lyric-line ${stateClass}`}
+                                                aria-label={((isActive || isScrubTarget) && line.translation)
+                                                    ? `${line.fullText}，${line.translation}` : line.fullText}
                                                 onClick={() => {
                                                     if (lyricDragRef.current?.moved) return;
                                                     commitScrubLine(lineIndex);
                                                 }}
                                             >
-                                                <span
-                                                    ref={isActive ? activeTextRef : undefined}
-                                                    className={isActive ? 'car-theme-current' : undefined}
-                                                >
-                                                    {line.fullText}
-                                                </span>
+                                                {isActive ? (
+                                                    <CarActiveLyric line={line} nextStartTime={lines[lineIndex + 1]?.startTime}
+                                                        currentTime={lyricTime} />
+                                                ) : <span>{line.fullText}</span>}
                                                 {(isActive || isScrubTarget) && line.translation && <small>{line.translation}</small>}
                                             </button>
                                         );

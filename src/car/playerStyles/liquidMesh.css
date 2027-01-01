@@ -68,7 +68,7 @@
     --tv-accent-strong: var(--car-accent);
     --tv-accent-soft: rgba(var(--liquid-lyric-rgb), 0.2);
     --car-lyric-color: var(--liquid-lyric);
-    --car-lyric-unsung: rgba(var(--liquid-lyric-rgb), 0.78);
+    --car-lyric-unsung: rgba(var(--liquid-lyric-rgb), 0.42);
 }
 
 .car-themed-player[data-car-dock="liquidMesh"] .car-backdrop-img {
