@@ -52,6 +52,7 @@ export type TvPlayerModel = {
     isLyricsLoading: boolean;
     queueRestored: boolean;
     readPlaybackRevision: () => number;
+    isCurrentQueue: (source: SongResult[]) => boolean;
     syncExternalCarPlayback: (playing: boolean) => void;
     playQueue: (songs: SongResult[], startIndex?: number) => void;
     playPersonalFm: (songs: SongResult[], launch: PersonalFmLaunch, startIndex?: number) => void;

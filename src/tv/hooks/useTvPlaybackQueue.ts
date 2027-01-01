@@ -94,6 +94,7 @@ export type TvPlaybackQueueModel = {
     isLyricsLoading: boolean;
     queueRestored: boolean;
     readPlaybackRevision: () => number;
+    isCurrentQueue: (source: SongResult[]) => boolean;
     syncExternalCarPlayback: (playing: boolean) => void;
     visualizerMode: VisualizerMode;
     backgroundMode: VisualizerBackgroundMode;
@@ -142,6 +143,9 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
     );
     const [playMode, setPlayModeState] = useState<TvPlayMode>(readPlayMode);
     const queueRef = useRef<SongResult[]>([]);
+    const queueSourceRef = useRef<SongResult[] | null>(null);
+    // Queue extensions and metadata updates keep the identity of the originally selected queue.
+    const isCurrentQueue = useCallback((source: SongResult[]) => queueSourceRef.current === source, []);
     const currentStatusRef = useRef(transport.status);
     const carPrefetchRef = useRef<{
         song: SongResult;
@@ -453,6 +457,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
 
     const playQueue = useCallback((songs: SongResult[], startIndex = 0) => {
         if (songs.length === 0) return;
+        queueSourceRef.current = songs;
         setPersonalFmSession(null);
         startPlayback(songs, startIndex);
     }, [setPersonalFmSession, startPlayback]);
@@ -463,6 +468,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         startIndex = 0,
     ) => {
         if (songs.length === 0) return;
+        queueSourceRef.current = songs;
         setPersonalFmSession(launch);
         startPlayback(songs, startIndex);
     }, [setPersonalFmSession, startPlayback]);
@@ -929,6 +935,7 @@ export const useTvPlaybackQueue = (transport: TvAudioTransport, isCar = false): 
         isLyricsLoading,
         queueRestored,
         readPlaybackRevision,
+        isCurrentQueue,
         syncExternalCarPlayback,
         visualizerMode,
         backgroundMode,
