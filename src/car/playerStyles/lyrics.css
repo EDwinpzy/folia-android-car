@@ -82,31 +82,46 @@
     opacity: 1;
     transform: scale(1);
     filter: none;
+    overflow: visible;
     white-space: normal;
     overflow-wrap: anywhere;
 }
 
 .car-lyric-line.is-active .car-theme-current {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    color: var(--car-lyric-color, var(--car-accent));
+    display: block;
+    overflow: visible;
+    color: var(--car-lyric-color, #f5f7f1);
+    text-shadow: none;
+}
+
+.car-lyric-glyph {
+    color: var(--car-lyric-unsung, rgba(245, 247, 241, .42));
+}
+
+.car-lyric-glyph[data-fill='sung'] {
+    color: var(--car-lyric-color, #f5f7f1);
+    text-shadow: 0 0 .28em rgba(237, 255, 237, .4), 0 0 .65em rgba(237, 255, 237, .2);
 }
 
 @supports (-webkit-background-clip: text) {
-    .car-lyric-line.is-active .car-theme-current {
+    .car-lyric-glyph[data-fill='active'] {
+        text-shadow: 0 0 .2em rgba(237, 255, 237, .25);
         background-image: linear-gradient(
             90deg,
-            var(--car-lyric-color, var(--car-accent)) 0%,
-            var(--car-lyric-color, var(--car-accent)) var(--car-lyric-progress, 0%),
-            var(--car-lyric-unsung, rgba(245, 241, 235, 0.42)) calc(var(--car-lyric-progress, 0%) + 7%),
-            var(--car-lyric-unsung, rgba(245, 241, 235, 0.42)) 100%
+            var(--car-lyric-color, #f5f7f1) calc(var(--car-glyph-fill, 0%) * 1.16 - 16%),
+            var(--car-lyric-unsung, rgba(245, 247, 241, .42)) calc(var(--car-glyph-fill, 0%) * 1.16)
         );
         -webkit-background-clip: text;
         background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 0 18px var(--tv-accent-soft));
+    }
+
+    .car-theme-current:dir(rtl) .car-lyric-glyph[data-fill='active'] {
+        background-image: linear-gradient(
+            270deg,
+            var(--car-lyric-color, #f5f7f1) calc(var(--car-glyph-fill, 0%) * 1.16 - 16%),
+            var(--car-lyric-unsung, rgba(245, 247, 241, .42)) calc(var(--car-glyph-fill, 0%) * 1.16)
+        );
     }
 }
 

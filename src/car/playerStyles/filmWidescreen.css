@@ -1,9 +1,3 @@
-.car-themed-player[data-car-dock="filmWidescreen"] .car-lyric-line.is-active .car-theme-current {
-    background-image: none;
-    -webkit-text-fill-color: currentColor;
-    filter: none;
-}
-
 /* 35mm widescreen: full-bleed top cinema frame, centered serif subtitles, dark letterbox control bar. */
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"],
 .tv-app.is-car.is-queue-open .car-themed-player[data-car-dock="filmWidescreen"] {
@@ -125,6 +119,8 @@ html[data-car-perf="eco"] .car-themed-player[data-car-dock="filmWidescreen"] .ca
 }
 
 .car-themed-player[data-car-dock="filmWidescreen"] .car-lyric-line.is-active {
+    --car-lyric-color: #fff6e0;
+    --car-lyric-unsung: rgba(244, 235, 216, .42);
     color: #fff6e0;
     font-size: clamp(26px, min(3.4vw, 5.8vh), 50px);
     font-size: clamp(26px, min(3.4cqw, 5.8vh), 50px);
@@ -185,6 +181,11 @@ html[data-car-perf="eco"] .car-themed-player[data-car-dock="filmWidescreen"] .ca
 .car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] .car-lyric-line.is-active,
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] .tv-control-main > .tv-control-song strong {
     color: var(--liquid-lyric);
+}
+
+.car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette]:not([data-liquid-palette="classic"]) .car-lyric-line.is-active {
+    --car-lyric-color: var(--liquid-lyric);
+    --car-lyric-unsung: rgba(var(--liquid-lyric-rgb), .42);
 }
 
 .tv-app.is-car .car-themed-player[data-car-dock="filmWidescreen"][data-liquid-palette] > .tv-control-dock {
