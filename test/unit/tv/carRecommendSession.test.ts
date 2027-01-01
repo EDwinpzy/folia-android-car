@@ -58,8 +58,8 @@ const Harness = ({ owner }: { owner: string | null }) => {
 const render = (owner: string | null = 'account-a') => {
     act(() => root.render(createElement(Harness, { owner })));
 };
-const open = async (target: Parameters<typeof session.open>[0]) => {
-    await act(() => { session.open(target); return Promise.resolve(); });
+const open = async (target: Parameters<typeof session.open>[0], refresh = false) => {
+    await act(() => { session.open(target, refresh); return Promise.resolve(); });
 };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -133,6 +133,36 @@ describe('car recommendation session', () => {
         expect(online.playPersonalFm).toHaveBeenCalledTimes(2);
         expect(player.playPersonalFm).toHaveBeenCalledTimes(1);
         expect(session.queue.map(item => item.id)).toEqual([1, 2]);
+    });
+
+    it('refreshes the selected list without interrupting the current song', async () => {
+        await open('personal-fm');
+        player.state.index = 1;
+        render();
+        online.playPersonalFm.mockResolvedValueOnce({ songs: [song(7), song(8)], launch });
+        await open('personal-fm', true);
+        expect(online.playPersonalFm).toHaveBeenLastCalledWith(undefined, { refresh: true });
+        expect(player.playPersonalFm).toHaveBeenCalledTimes(1);
+        expect(player.currentIndex).toBe(1);
+        expect(session.queue.map(item => item.id)).toEqual([7, 8]);
+        expect(session.currentIndex).toBe(-1);
+        await open('personal-fm');
+        expect(player.playPersonalFm).toHaveBeenCalledTimes(1);
+        act(() => session.select(1));
+        expect(player.playPersonalFm).toHaveBeenLastCalledWith([song(7), song(8)], launch, 1);
+    });
+
+    it('forces daily refresh and ignores superseded refresh responses', async () => {
+        await open('daily');
+        let finish: (songs: SongResult[]) => void = () => undefined;
+        online.playDailyRecommendations.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        act(() => session.open('daily', true));
+        online.playDailyRecommendations.mockResolvedValueOnce([song(10)]);
+        await open('daily', true);
+        await act(() => { finish([song(9)]); return Promise.resolve(); });
+        expect(online.playDailyRecommendations).toHaveBeenLastCalledWith(true);
+        expect(session.queue.map(item => item.id)).toEqual([10]);
+        expect(player.playQueue).toHaveBeenCalledTimes(1);
     });
 
     it('fetches again after a full remount and caches each target separately', async () => {

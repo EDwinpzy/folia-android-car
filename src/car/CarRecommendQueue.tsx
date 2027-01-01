@@ -29,11 +29,14 @@ export const CarRecommendQueue = ({
 }) => {
     const { t } = useTranslation();
     return (
-        <main className="car-library-body" data-tv-focus-container="home-body" data-car-recommend-queue={target}>
+        <main className="car-library-body" data-tv-focus-container="home-body" data-car-recommend-queue={target}
+            aria-busy={loading}>
             <div className="car-section-heading">
                 <h2>{t(CAR_RECOMMEND_TARGET_LABEL_KEY[target])}</h2>
-                <span>{queue.length > 0 ? t('tv.common.trackCount', { count: queue.length }) : ''}</span>
+                <span role="status">{loading && queue.length > 0 ? t('tv.home.loading')
+                    : queue.length > 0 ? t('tv.common.trackCount', { count: queue.length }) : ''}</span>
             </div>
+            {error && queue.length > 0 && <p role="alert">{t('tv.home.radioPlaybackError')}</p>}
             {loading && queue.length === 0 ? (
                 <div className="car-empty-state" role="status">
                     <Loader2 size={28} className="tv-spin" />

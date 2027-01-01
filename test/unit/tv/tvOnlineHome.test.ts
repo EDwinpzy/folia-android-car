@@ -14,6 +14,7 @@ import type { PersonalFmLaunch } from '@/types/personalFm';
 
 const mocks = vi.hoisted(() => ({
     createTvOnlineHomeResources: vi.fn(),
+    getDailySongs: vi.fn(),
     loadTvPersonalFmBatch: vi.fn(),
 }));
 
@@ -23,7 +24,7 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@/services/onlineMusic/omni', () => ({
     omni: {
-        getDailySongs: vi.fn(),
+        getDailySongs: mocks.getDailySongs,
     },
 }));
 
@@ -132,6 +133,25 @@ afterEach(() => {
 });
 
 describe('TV online home radio playback', () => {
+    it('bypasses cached recommendation feeds when explicitly refreshed', async () => {
+        const cached = onlineSong('cached');
+        const fresh = onlineSong('fresh');
+        mocks.createTvOnlineHomeResources.mockReturnValue({
+            favoriteAlbums: createFeed([]),
+            radioFeed: createFeed({ feed: null, personalFmSongs: [cached], dailySongs: [cached] }),
+        });
+        mocks.getDailySongs.mockResolvedValue([fresh]);
+        mocks.loadTvPersonalFmBatch.mockResolvedValue([fresh]);
+        act(() => root.render(createElement(Probe)));
+        await act(async () => {
+            expect(await online.playDailyRecommendations()).toEqual([cached]);
+            expect(await online.playDailyRecommendations(true)).toEqual([fresh]);
+            expect((await online.playPersonalFm(undefined, { refresh: true }))?.songs).toEqual([fresh]);
+        });
+        expect(mocks.getDailySongs).toHaveBeenCalledWith(true);
+        expect(mocks.loadTvPersonalFmBatch).toHaveBeenCalledOnce();
+    });
+
     it('drops a Personal FM result that arrives after cancellation', async () => {
         let finish!: (songs: SongResult[]) => void;
         mocks.loadTvPersonalFmBatch.mockReturnValue(new Promise<SongResult[]>(resolve => {

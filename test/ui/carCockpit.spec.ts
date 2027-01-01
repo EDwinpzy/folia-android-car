@@ -1263,7 +1263,9 @@ test('clicking recommend opens its queue in the right pane, focuses the recommen
                             return async () => ({ personalFm: [], dailySongs, recommendedCollections: [] });
                         }
                         if (prop === 'getDailySongs') {
-                            return async () => dailySongs;
+                            return async refresh => refresh ? [
+                                { ...dailySongs[0], id: 903, name: '雨后晚风', sourceRef: { kind: 'local', mediaId: '903' } },
+                            ] : dailySongs;
                         }
                         const value = Reflect.get(target, prop, receiver);
                         return typeof value === 'function' ? value.bind(target) : value;
@@ -1291,6 +1293,13 @@ test('clicking recommend opens its queue in the right pane, focuses the recommen
 
     await key('recommend-queue-1').click();
     await expect(page.locator('.car-song-copy strong')).toHaveText('午后晴空');
+
+    await key('car-section-radio').tap();
+    await expect(rightQueue.locator('.car-row')).toHaveCount(1);
+    await expect(rightQueue).toContainText('雨后晚风');
+    await expect(page.locator('.car-song-copy strong')).toHaveText('午后晴空');
+    await key('recommend-queue-0').click();
+    await expect(page.locator('.car-song-copy strong')).toHaveText('雨后晚风');
 });
 
 test('all four player themes keep circular dock buttons in both modern and legacy WebView fallback modes', async ({ page }) => {

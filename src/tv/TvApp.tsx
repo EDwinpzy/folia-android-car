@@ -740,10 +740,12 @@ export const TvApp = ({ variant = 'tv' }: { variant?: 'tv' | 'car' } = {}) => {
         }
 
         const target = useCarPlaybackSettingsStore.getState().recommendTarget;
+        const refresh = routeRef.current.page === 'home' && routeRef.current.overlay === 'recommend-queue'
+            && carRecommend.target === target;
         setRoute({ page: 'home', overlay: 'recommend-queue' });
         focusRecommendMenu();
-        openCarRecommend(target);
-    }, [account.isAuthenticated, cancelRadioPlayback, focusKey, openCarRecommend]);
+        openCarRecommend(target, refresh);
+    }, [account.isAuthenticated, cancelRadioPlayback, carRecommend.target, focusKey, openCarRecommend]);
 
     return (
         <div

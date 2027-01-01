@@ -13,6 +13,7 @@ type Recommendation = {
     songs: SongResult[];
     launch: PersonalFmLaunch | null;
     index: number;
+    started: boolean;
 };
 
 type RecommendOnline = Pick<TvOnlineHomeModel,
@@ -33,6 +34,7 @@ export const useCarRecommendSession = ({ owner, online, player }: {
     const pending = useRef<CarRecommendTarget | null>(null);
     const [target, setTarget] = useState<CarRecommendTarget>('guess-you-like');
     const [loading, setLoading] = useState(false);
+    const [, setRevision] = useState(0);
 
     const cancelPending = useCallback(() => {
         if (pending.current === null) return;
@@ -54,7 +56,7 @@ export const useCarRecommendSession = ({ owner, online, player }: {
 
     useLayoutEffect(() => {
         for (const entry of entries.current.values()) {
-            if (!isCurrentQueue(entry.source)) continue;
+            if (!entry.started || !isCurrentQueue(entry.source)) continue;
             entry.songs = queue;
             entry.index = currentIndex;
         }
@@ -62,23 +64,29 @@ export const useCarRecommendSession = ({ owner, online, player }: {
 
     const startEntry = (entry: Recommendation, index: number) => {
         online.cancelRadioPlayback();
+        const firstPlay = !entry.started;
+        entry.started = true;
         entry.source = entry.songs;
         entry.index = index;
-        if (entry.launch) player.playPersonalFm(entry.songs, entry.launch, index);
+        if (entry.launch) {
+            player.playPersonalFm(entry.songs, entry.launch, index);
+            if (firstPlay) player.prefetchPersonalFmBatch();
+        }
         else player.playQueue(entry.songs, index);
     };
 
-    const open = (next: CarRecommendTarget) => {
+    const open = (next: CarRecommendTarget, refresh = false) => {
         if (owner === null) return;
         setTarget(next);
-        if (pending.current === next) return;
+        if (pending.current === next && !refresh) return;
         if (pending.current !== null) {
             cancelPending();
             online.cancelRadioPlayback();
         }
         const saved = entries.current.get(next);
-        if (saved) {
-            if (!player.isCurrentQueue(saved.source)) startEntry(saved, saved.index);
+        if (saved && !refresh) {
+            if (!saved.started) online.cancelRadioPlayback();
+            else if (!player.isCurrentQueue(saved.source)) startEntry(saved, saved.index);
             else {
                 online.cancelRadioPlayback();
                 if ((player.status === 'paused' || player.status === 'error')
@@ -92,14 +100,16 @@ export const useCarRecommendSession = ({ owner, online, player }: {
         setLoading(true);
         const receive = (songs: SongResult[], launch: PersonalFmLaunch | null, index = 0) => {
             if (id !== requestId.current || songs.length === 0) return;
-            const entry = { source: songs, songs, launch, index };
+            const keepPlaying = refresh && entries.current.has(next);
+            const entry = { source: songs, songs, launch, index, started: false };
             entries.current.set(next, entry);
-            startEntry(entry, index);
-            if (launch) player.prefetchPersonalFmBatch();
+            if (!keepPlaying) startEntry(entry, index);
+            setRevision(revision => revision + 1);
         };
         void playCarRecommendTarget({
             target: next,
             online,
+            refresh,
             onPlayPersonalFm: (songs, launch) => receive(songs, launch),
             onPlayTracks: (songs, index) => receive(songs, null, index),
         }).catch((error: unknown) => {
@@ -112,12 +122,16 @@ export const useCarRecommendSession = ({ owner, online, player }: {
     };
 
     const entry = cacheOwner.current === owner ? entries.current.get(target) : undefined;
-    const active = Boolean(entry && player.isCurrentQueue(entry.source));
+    const active = Boolean(entry?.started && player.isCurrentQueue(entry.source));
     const select = (index: number) => {
         if (!entry) return;
         const songs = active ? player.queue : entry.songs;
         if (index < 0 || index >= songs.length) return;
-        if (active) player.playQueueItem(index, getPlaybackSongKey(songs[index]));
+        cancelPending();
+        if (active) {
+            online.cancelRadioPlayback();
+            player.playQueueItem(index, getPlaybackSongKey(songs[index]));
+        }
         else startEntry(entry, index);
     };
 
