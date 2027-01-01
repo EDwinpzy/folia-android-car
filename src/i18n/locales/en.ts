@@ -302,7 +302,7 @@ export default {
                 refreshFailed: 'Refresh failed. Showing the previous report.',
                 diagnostics: 'Car diagnostics',
                 mediaDiagnostics: 'Collect and upload media diagnostics',
-                mediaDiagnosticsHint: 'Automatically uploads system version, visible music apps and media services after collection. The report excludes unique device IDs and song content.',
+                mediaDiagnosticsHint: 'Automatically uploads system version, visible music apps and media services after collection. The report excludes unique device IDs and song content. Also includes BYD media center version, public interface matches and up to 32 media events from the last 15 minutes.',
                 mediaUploaded: 'Diagnostic report uploaded.',
                 reportId: 'Report ID: {{id}}',
                 mediaUnconfigured: 'Report collected. The cloud receiver is not configured.',

@@ -23,6 +23,7 @@
         android:xlargeScreens="true" />
 
     <queries>
+        <package android:name="com.byd.mediacenter" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.APP_MUSIC" />

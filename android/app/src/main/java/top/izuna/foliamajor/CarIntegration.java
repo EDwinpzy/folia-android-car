@@ -75,6 +75,7 @@ final class CarIntegration {
     // Called on the main thread together with the playback service state.
     static JSObject mediaDiagnosticsState() {
         JSObject result = new JSObject();
+        result.put("events", CarMediaDiagnostics.snapshot());
         result.put("browserClients", new org.json.JSONArray(browserClients));
         FoliaPlaybackService service = FoliaPlaybackService.foregroundInstance();
         result.put("foliaSession", service == null ? "foregroundPlayback=false" : service.carStatus());

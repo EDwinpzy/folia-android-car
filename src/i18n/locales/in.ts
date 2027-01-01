@@ -95,7 +95,7 @@ export default {
                 refreshFailed: 'Gagal menyegarkan. Laporan sebelumnya masih ditampilkan.',
                 diagnostics: 'Diagnostik mobil',
                 mediaDiagnostics: 'Kumpulkan dan unggah diagnostik media',
-                mediaDiagnosticsHint: 'Setelah dikumpulkan, versi sistem, aplikasi musik yang terlihat, dan layanan media otomatis diunggah. Laporan tidak memuat ID perangkat unik atau isi lagu.',
+                mediaDiagnosticsHint: 'Setelah dikumpulkan, versi sistem, aplikasi musik yang terlihat, dan layanan media otomatis diunggah. Laporan tidak memuat ID perangkat unik atau isi lagu. Juga mencakup versi pusat media BYD, antarmuka publik yang cocok dan hingga 32 peristiwa media dalam 15 menit terakhir.',
                 mediaUploaded: 'Laporan diagnostik telah diunggah.',
                 reportId: 'ID laporan: {{id}}',
                 mediaUnconfigured: 'Laporan dibuat. Penerima cloud belum dikonfigurasi.',
